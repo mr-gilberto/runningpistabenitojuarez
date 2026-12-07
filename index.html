@@ -22,15 +22,13 @@
     <div class="workspace">
 
       <section class="panel map-panel" aria-labelledby="map-heading">
-        <div class="map-heading"><div><span class="step-label">TU RECORRIDO EN EL MAPA</span><h2 id="map-heading">Recorrer 100 m</h2></div><div id="target-badge" class="target-badge"><span id="target-badge-label">OBJETIVO · SERIE 1</span><strong id="selected-time">0:30</strong><small id="selected-pace">5:00 /km</small></div></div>
-        <div class="map-toolbar">
-          <div class="map-view-buttons" role="group" aria-label="Vista del mapa"><button type="button" data-view="distance" aria-pressed="true">Una distancia</button><button type="button" data-view="all" aria-pressed="false">Mis series</button><button type="button" data-view="km" aria-pressed="false">Por kilómetro</button></div>
+        <div class="map-heading"><h2 id="map-heading">Recorrer 100 m</h2></div>
+        <div class="map-toolbar"><div class="map-view-buttons" role="group" aria-label="Vista del mapa"><button type="button" data-view="distance" aria-pressed="true">Una distancia</button><button type="button" data-view="all" aria-pressed="false">Mis series</button><button type="button" data-view="km" aria-pressed="false">Por kilómetro</button></div><button id="expand-map" class="button secondary expand-map" type="button" aria-pressed="false" aria-controls="track-map" aria-label="Ampliar mapa" title="Ampliar mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Ampliar mapa</span></button></div>
+        <div class="planning-layout">
           <div class="map-options">
-            <label>Carril<select id="map-lane-select"><option value="0">1 · 350 m</option><option value="1" selected>2 · 357 m · Medio</option><option value="2">3 · 364 m</option></select></label>
-            <label id="marker-filter-field">Marcas<select id="marker-filter"><option value="finishes" selected>Llegadas</option><option value="starts">Salidas</option><option value="both">Ambas</option></select></label>
-            <button id="expand-map" class="button secondary" type="button" aria-pressed="false" aria-controls="track-map">Ampliar mapa</button>
+            <label><span id="lane-label">Carril</span><select id="map-lane-select" aria-labelledby="lane-label" aria-describedby="lane-description"><option value="0">1 · 350 m</option><option value="1" selected>2 · 357 m</option><option value="2">3 · 364 m</option></select><small id="lane-description">Medio</small></label>
+            <label id="marker-filter-field">Marcas<select id="marker-filter"><option value="finishes" selected>Llegadas</option><option value="starts">Salidas</option><option value="both">Todas</option></select></label>
           </div>
-        </div>
         <div id="distance-controls" class="distance-controls">
           <div id="distance-presets" class="distance-presets" role="group" aria-label="Distancia a recorrer"><button type="button" data-distance="100" aria-pressed="true">100 m</button><button type="button" data-distance="200" aria-pressed="false">200 m</button><button type="button" data-distance="300" aria-pressed="false">300 m</button><button type="button" data-distance="400" aria-pressed="false">400 m</button><button type="button" data-distance="600" aria-pressed="false">600 m</button><button type="button" data-distance="800" aria-pressed="false">800 m</button><button type="button" data-distance="1000" aria-pressed="false">1000 m</button></div>
           <div id="recent-controls" class="recent-controls" hidden><span>Tus distancias</span><div id="recent-distances" class="distance-presets" role="group" aria-label="Tus últimas distancias personalizadas"></div></div>
@@ -38,42 +36,16 @@
           <p id="distance-error" class="error" role="alert" hidden></p>
           <div class="distance-result" aria-live="polite" aria-atomic="true"><span>Desde tu salida</span><strong id="distance-laps">100 m de recorrido</strong><small id="distance-zone"></small></div>
         </div>
-        <div id="workout-controls" class="workout-controls" hidden>
-          <h3>Tu sesión</h3><p id="workout-summary" class="workout-summary"></p><div id="workout-laps" class="workout-laps"></div>
-          <div class="workout-feedback"><p id="workout-status" role="status">Los cambios se guardan en este navegador.</p><button id="review-fields" class="button secondary" type="button" hidden>Revisar dato</button></div>
-          <details id="workout-editor"><summary>Armar o editar sesión</summary>
-        <form id="plan-form" novalidate>
-          <p class="builder-help">Indica cuántas veces correrás cada distancia. El carril se elige arriba.</p>
-          <label>Empezar con un ejemplo<select id="preset"><option value="custom">Mi sesión</option><option value="100">8 series de 100 m</option><option value="200">10 series de 200 m</option><option value="400">6 series de 400 m</option><option value="800">4 series de 800 m</option><option value="1000">3 series de 1,000 m</option><option value="ladder">Escalera · 100, 200, 300, 400 m y regreso</option></select></label>
-          <div class="block-editor"><div class="field-heading"><span>¿Qué vas a correr?</span><span class="muted">Ejemplo: 6 veces 400 m</span></div><div id="blocks"></div><button id="add-block" class="button secondary" type="button">+ Agregar otra distancia</button></div>
-          <datalist id="distances"><option value="100"></option><option value="200"></option><option value="300"></option><option value="400"></option><option value="600"></option><option value="800"></option><option value="1000"></option><option value="1200"></option><option value="1600"></option></datalist>
-          <div class="recovery-options"><label>¿Dónde empieza la siguiente serie?<select id="recovery-mode" aria-describedby="recovery-help"><option value="stay">Donde termino la anterior</option><option value="fixed">En la salida inicial</option><option value="jog">Después de un trote</option></select></label><p id="recovery-help" class="builder-help"></p>
-            <label id="recovery-field" hidden><span id="recovery-distance-label">Metros de trote entre series</span><input id="recovery-distance" type="number" value="100" min="0" max="10000" step="0.1" inputmode="decimal" aria-labelledby="recovery-distance-label" aria-describedby="recovery-distance-help"><small id="recovery-distance-help">En el mismo carril y sentido de carrera.</small></label>
-          </div>
-          <details class="form-optional"><summary>Ritmo o tiempo objetivo</summary><p class="builder-help">Solo estima los tiempos. Las marcas de llegada dependen de los metros.</p>
-          <div class="target-fields">
-            <label>Calcular tiempos con<select id="target-mode"><option value="pace">Ritmo por kilómetro</option><option value="seconds">Segundos por serie</option></select></label>
-            <label id="pace-field"><span id="pace-label">Ritmo (min:seg/km)</span><input id="pace" type="text" inputmode="text" value="5:00" placeholder="5:00" maxlength="5" autocomplete="off" aria-labelledby="pace-label" aria-describedby="pace-help"><small id="pace-help">Ejemplo: 5:00 significa cinco minutos por km.</small></label>
-            <label id="seconds-field" hidden><span id="seconds-label">Segundos por serie</span><input id="seconds" type="number" value="30" min="0.1" max="36000" step="0.1" inputmode="decimal" aria-labelledby="seconds-label"></label>
-          </div>
-          </details>
-          <details class="advanced form-optional"><summary>Ajustar salida y sentido</summary><div class="details-content">
-            <label><span id="start-label">Salida desde la referencia 0 (m)</span><input id="start" type="number" value="0" min="0" max="349.9" step="0.1" inputmode="decimal" aria-labelledby="start-label" aria-describedby="start-help"><small id="start-help">También puedes mover al corredor en la pista. Esta referencia crece en sentido antihorario.</small></label>
-            <button id="choose-start" class="button secondary" type="button" aria-pressed="false">Elegir salida en el mapa</button>
-            <label>Sentido de carrera<select id="direction"><option value="1">Antihorario</option><option value="-1">Horario</option></select></label>
-          </div></details>
-          <span id="form-error" class="error" role="alert" hidden></span>
-          <button id="show-session" class="button primary" type="submit">Ver en la pista</button>
-        </form>
-          </details>
-        <div id="totals" class="totals"><div><strong id="total-reps">8</strong><span>series</span></div><div><strong id="total-distance">800 m</strong><span>de esfuerzo</span></div><div><strong id="total-time">4:00</strong><span>tiempo objetivo*</span></div></div>
-        <p class="footnote">*Suma del esfuerzo, sin descansos ni calentamiento.</p>
+        <div id="session-overview" class="session-overview" hidden>
+          <div class="session-overview-heading"><p id="workout-summary" class="workout-summary"></p><button id="edit-session" class="button text-button" type="button" aria-controls="workout-editor">Editar sesión</button></div>
+          <div id="workout-laps" class="workout-laps"></div>
         </div>
         <div id="km-controls" class="km-controls" hidden>
           <div class="playback-heading"><button id="play-preview" class="button primary" type="button" aria-controls="track-map">Animar recorrido</button><label>Distancia total<select id="km-distance"><option value="1000">1 km</option><option value="2000">2 km</option><option value="3000">3 km</option><option value="5000" selected>5 km</option><option value="10000">10 km</option></select></label></div>
           <label class="progress-label" for="distance-progress">Distancia recorrida <output id="progress-value">0 m</output></label><input id="distance-progress" type="range" min="0" max="5000" value="0" step="1" list="km-ticks"><datalist id="km-ticks"></datalist>
           <p id="play-status" role="status">Simulación acelerada · arrastra el deslizador para explorar.</p>
         </div>
+        <div class="map-stage">
         <div class="map-wrapper">
           <svg id="track-map" viewBox="0 0 1148 1393" role="group" tabindex="-1" aria-labelledby="map-title map-description">
             <title id="map-title">Salida y llegada de tu serie</title>
@@ -98,23 +70,25 @@
               <g id="stop-labels"></g><g id="stop-markers"></g>
               <g id="runner-marker" class="runner-marker" hidden><circle r="17" class="runner-halo"></circle><use href="#runner-person" x="-12" y="-13" width="24" height="26"></use></g>
               <g id="initial-start-handle" class="initial-start-handle" role="slider" tabindex="0" aria-label="Tu salida. Arrastra al corredor o usa las flechas para moverla." aria-valuemin="0" aria-valuemax="356.9" aria-valuenow="0">
-                <circle id="start-hit" fill="transparent"></circle><circle id="start-grip" class="start-grip"></circle><use id="start-person" href="#runner-person"></use><text id="start-caption" class="start-caption" text-anchor="middle">TU SALIDA</text>
+                <circle id="start-hit" fill="transparent"></circle><circle id="start-grip" class="start-grip"></circle><use id="start-person" href="#runner-person"></use><text id="start-caption" class="start-caption" text-anchor="middle">Salida inicial</text>
               </g>
             </g>
           </svg>
           <div class="map-top-label"><span id="map-lane">CARRIL 1 · 350 m</span><span id="map-direction">Antihorario</span></div>
           <div id="map-action" class="map-action" role="status" hidden><span id="map-action-text"></span><button id="cancel-map-action" type="button">Cancelar</button></div>
-          <div class="map-legend"><span><i class="legend-start"></i>Tu salida</span><span><i class="legend-finish"></i><span id="finish-legend">Vuelta de llegada</span></span><span id="shared-legend" hidden>+ = varias</span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote de descanso</span><span id="runner-legend" hidden><i class="legend-runner"></i>Corredor simulado</span></div>
+          <div class="map-legend"><span><svg class="legend-person" viewBox="0 0 24 24" aria-hidden="true"><use href="#runner-person"></use></svg>Salida inicial</span><span id="start-legend"><i class="legend-series-start"></i>Salida de serie</span><span><i class="legend-finish"></i><span id="finish-legend">Vuelta de llegada</span></span><span id="marker-unit" hidden>Número de serie</span><span id="shared-legend" hidden>+ = varias</span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote</span><span id="runner-legend" hidden><i class="legend-runner"></i>Simulación</span></div>
         </div>
-        <div class="map-explanation"><p id="map-context">Aquí termina cada una de tus series.</p><p id="map-position-help">Arrastra al corredor para mover tu salida. Los metros indican la posición dentro de una vuelta desde donde arrancas.</p></div>
+        <div class="map-explanation"><p id="map-context">Aquí termina cada una de tus series.</p></div>
         <div id="point-detail" class="point-detail" hidden><strong id="point-title" tabindex="-1"></strong><p id="point-summary"></p><label id="point-series-field">Abrir una serie de este punto<select id="point-series"></select></label></div>
         <div class="selected-guide" id="selected-guide" aria-live="polite">
           <div><span id="guide-start-label">SALE LA SERIE 1 EN</span><strong id="selected-start">0 m</strong></div><div class="guide-middle"><span id="selected-route">0 vueltas + 100 m</span><small id="next-start">Siguiente salida: 100 m</small></div><div><span id="guide-finish-label">LLEGA LA SERIE 1 EN</span><strong id="selected-finish">100 m</strong></div>
         </div>
+        <p id="position-caption" class="position-caption">Posiciones dentro de la vuelta, desde tu salida inicial.</p>
         <div id="map-navigation" class="map-navigation"><button id="previous" class="button secondary" type="button" disabled>Serie anterior</button><span id="step-counter">1 / 8</span><button id="next" class="button primary" type="button">Siguiente serie</button></div>
-        <p class="map-precision">Esquema orientativo · longitudes de vuelta medidas físicamente.</p>
-        <p class="remember-note">Tu distancia, carril y salida se recuerdan en este navegador.</p>
+        <p class="map-precision">Esquema orientativo. Mantén el carril donde se midió.</p>
         <details id="map-settings" class="map-settings"><summary>Referencias y opciones del mapa</summary>
+        <p class="remember-note">Tu distancia, carril y salida se recuerdan en este navegador.</p>
+
         <div class="map-settings-actions"><button id="usual-start" class="button secondary" type="button" aria-label="Volver al inicio habitual en la curva superior derecha">Inicio habitual</button></div>
         <div class="map-point-controls"><label id="point-picker-field">Puntos del mapa<select id="point-picker"><option value="">Elige una referencia para ver sus series</option></select></label><label class="tick-toggle"><input id="show-ticks" type="checkbox" checked>Marcas cada 50 m</label><p id="point-density" hidden></p></div>
         <div class="calibration-note"><span class="status-dot warning"></span><p id="calibration-status">Esquema orientativo. Registra referencias físicas para ajustar las ubicaciones.</p></div>
@@ -125,13 +99,47 @@
           <button id="reset-anchors" class="button text-button" type="button">Restablecer mapa aproximado del carril</button>
         </div></details>
         </details>
+        </div>
+        <div id="workout-controls" class="workout-controls" hidden>
+          <div class="workout-feedback"><p id="workout-status" role="status">Los cambios se guardan en este navegador.</p><button id="review-fields" class="button secondary" type="button" hidden>Revisar dato</button></div>
+          <details id="workout-editor"><summary>Armar o editar sesión</summary>
+        <form id="plan-form" novalidate>
+          <p class="builder-help">Indica cuántas veces correrás cada distancia. El carril se elige arriba.</p>
+          <label>Empezar con un ejemplo<select id="preset"><option value="custom">Mi sesión</option><option value="100">8 series de 100 m</option><option value="200">10 series de 200 m</option><option value="400">6 series de 400 m</option><option value="800">4 series de 800 m</option><option value="1000">3 series de 1,000 m</option><option value="ladder">Escalera · 100, 200, 300, 400 m y regreso</option></select></label>
+          <div class="block-editor"><div class="field-heading"><span>¿Qué vas a correr?</span><span class="muted">Ejemplo: 6 veces 400 m</span></div><div id="blocks"></div><button id="add-block" class="button secondary" type="button">+ Agregar otra distancia</button></div>
+          <datalist id="distances"><option value="100"></option><option value="200"></option><option value="300"></option><option value="400"></option><option value="600"></option><option value="800"></option><option value="1000"></option><option value="1200"></option><option value="1600"></option></datalist>
+          <div class="recovery-options"><label>¿Dónde empieza la siguiente serie?<select id="recovery-mode" aria-describedby="recovery-help"><option value="stay">Donde termino la anterior</option><option value="fixed">En la salida inicial</option><option value="jog">Después de un trote</option></select></label><p id="recovery-help" class="builder-help"></p>
+            <label id="recovery-field" hidden><span id="recovery-distance-label">Metros de trote entre series</span><input id="recovery-distance" type="number" value="100" min="0" max="10000" step="0.1" inputmode="decimal" aria-labelledby="recovery-distance-label" aria-describedby="recovery-distance-help"><small id="recovery-distance-help">En el mismo carril y sentido de carrera.</small></label>
+          </div>
+          <details class="form-optional"><summary>Ritmo o tiempo objetivo</summary><p class="builder-help">Solo estima los tiempos. Las marcas de llegada dependen de los metros.</p>
+          <div class="target-fields">
+            <label>Calcular tiempos con<select id="target-mode"><option value="pace">Ritmo por kilómetro</option><option value="seconds">Segundos por serie</option></select></label>
+            <label id="pace-field"><span id="pace-label">Ritmo (min:seg/km)</span><input id="pace" type="text" inputmode="text" value="5:00" placeholder="5:00" maxlength="5" autocomplete="off" aria-labelledby="pace-label" aria-describedby="pace-help"><small id="pace-help">Ejemplo: 5:00 significa cinco minutos por km.</small></label>
+            <label id="seconds-field" hidden><span id="seconds-label">Segundos por serie</span><input id="seconds" type="number" value="30" min="0.1" max="36000" step="0.1" inputmode="decimal" aria-labelledby="seconds-label"></label>
+          </div>
+          <div id="target-badge" class="target-badge"><span id="target-badge-label">Tiempo objetivo · serie 1</span><strong id="selected-time">0:30</strong><small id="selected-pace">5:00 /km</small></div>
+          </details>
+          <details class="advanced form-optional"><summary>Ajustar salida y sentido</summary><div class="details-content">
+            <label><span id="start-label">Salida desde la referencia 0 (m)</span><input id="start" type="number" value="0" min="0" max="349.9" step="0.1" inputmode="decimal" aria-labelledby="start-label" aria-describedby="start-help"><small id="start-help">También puedes mover al corredor en la pista. Esta referencia crece en sentido antihorario.</small></label>
+            <button id="choose-start" class="button secondary" type="button" aria-pressed="false">Elegir salida en el mapa</button>
+            <label>Sentido de carrera<select id="direction"><option value="1">Antihorario</option><option value="-1">Horario</option></select></label>
+          </div></details>
+          <span id="form-error" class="error" role="alert" hidden></span>
+          <button id="show-session" class="button primary" type="submit">Ver en la pista</button>
+        </form>
+          </details>
+        </div>
+        </div>
       </section>
     </div>
-    <section class="panel session-panel" id="session-panel">
-      <div class="section-heading"><div><span class="step-label">03 / TU RECORRIDO</span><h2>La sesión completa</h2></div><p id="session-description">Descanso en cada llegada.</p></div>
+    <details class="panel session-panel" id="session-panel">
+      <summary id="session-details-title">Detalle de las series</summary><div class="session-detail-body">
+        <div id="totals" class="totals"><div><strong id="total-reps">8</strong><span>series</span></div><div><strong id="total-distance">800 m</strong><span>de esfuerzo</span></div><div><strong id="total-time">4:00</strong><span>tiempo objetivo*</span></div></div>
+        <p class="footnote">*Suma del esfuerzo, sin descansos ni calentamiento.</p>
+      <p id="session-description">Descanso en cada llegada.</p>
       <div class="table-wrapper"><table><thead><tr><th>Serie</th><th>Distancia</th><th>Salida</th><th>Llegada</th><th>Tiempo objetivo</th><th>Vueltas + tramo</th></tr></thead><tbody id="session-rows"></tbody></table></div>
-    </section>
-    <footer>Salida y llegada indican metros dentro de una vuelta desde donde arrancas, en tu sentido de carrera. Mantén el carril donde se midió.</footer>
+      </div>
+    </details>
   </main>
 </body>
 </html>

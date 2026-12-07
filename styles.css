@@ -10,6 +10,14 @@
   --start: #6ce6c5;
   --finish: #d9fc71;
   --jog: #e2bbff;
+  --series-1: #75e0bf;
+  --series-2: #8ccfff;
+  --series-3: #f5c467;
+  --series-4: #c7adff;
+  --series-5: #ffa293;
+  --series-6: #6fdcdf;
+  --series-7: #f1abd1;
+  --series-8: #c5e87b;
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   background: var(--paper);
@@ -104,8 +112,8 @@ details summary { font-size: 12px; font-weight: 650; min-height: 30px; display: 
 #track-map .field-lines path { vector-effect: none; }
 .lane-line { stroke: #ffffff80; stroke-width: 1; }
 .lane-line.active { stroke: #d9fc71b3; stroke-width: 1.5; }
-.work-path { stroke: var(--finish); stroke-width: 4; }
-.full-work { stroke: var(--finish); stroke-width: 7; opacity: .42; }
+.work-path { stroke: var(--route-color, var(--finish)); stroke-width: 4; }
+.full-work { stroke: var(--route-color, var(--finish)); stroke-width: 7; opacity: .42; }
 .jog-path { stroke: var(--jog); stroke-width: 3; stroke-dasharray: 7 7; }
 .full-jog { opacity: .4; }
 .start-marker { fill: var(--forest); stroke: var(--start); stroke-width: 3; vector-effect: non-scaling-stroke; }
@@ -117,11 +125,13 @@ details summary { font-size: 12px; font-weight: 650; min-height: 30px; display: 
 .zero-label { fill: #fff; paint-order: stroke; stroke: #102b21; stroke-width: 5px; font-weight: 700; }
 .map-top-label { position: absolute; top: 16px; left: 18px; right: 18px; display: flex; justify-content: space-between; gap: 12px; pointer-events: none; }
 .map-top-label span { color: #f2f9e9; background: #123426e6; padding: 8px 10px; border-radius: 5px; font-size: 10px; font-weight: 650; letter-spacing: .03em; }
-.map-legend { position: absolute; bottom: 14px; left: 10px; right: 10px; display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; color: #fff; padding: 10px 12px; border-radius: 6px; background: #102b21ed; pointer-events: none; }
+.map-legend { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; color: #fff; padding: 12px; background: #102b21ed; pointer-events: none; }
 .map-legend > span { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; }
 .map-legend i { display: block; width: 9px; height: 9px; }
 .legend-start { border: 2px solid var(--start); }
-.legend-finish { border-radius: 50%; background: var(--finish); }
+.legend-finish { border-radius: 50%; background: var(--route-color, var(--finish)); }
+.legend-series-start { border: 2px solid var(--route-color, var(--finish)); border-radius: 50%; }
+.legend-person { width: 13px; height: 15px; color: var(--start); }
 .map-legend i.legend-jog { width: 14px; height: 0; border-top: 2px dashed var(--jog); }
 .legend-other { border-radius: 50%; background: #d9fc7190; }
 .map-action { position: absolute; left: 18px; right: 18px; top: 63px; background: #eef9d7; color: var(--forest); padding: 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; line-height: 1.4; }
@@ -152,8 +162,8 @@ table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12p
 th { color: var(--muted); font-size: 10px; font-weight: 600; background: #f7f9f3; white-space: nowrap; padding: 12px; }
 td { border-bottom: 1px solid #edf0e9; padding: 11px 12px; white-space: nowrap; }
 tr.selected td { background: #f1f8e4; }
-td button { border: 0; border-radius: 5px; background: #e9eee4; color: var(--forest); min-width: 34px; min-height: 34px; font-size: 12px; font-weight: 700; }
-tr.selected td button { background: var(--forest); color: var(--lime); }
+td button { border: 1px solid var(--forest); border-radius: 50%; background: var(--series-color, var(--paper)); color: var(--forest); min-width: 44px; min-height: 44px; font-size: 13px; font-weight: 700; }
+tr.selected td button { outline: 2px solid var(--forest); outline-offset: 2px; }
 footer { color: var(--muted); font-size: 10px; line-height: 1.7; text-align: center; padding: 24px 10px 10px; }
 .notice { padding: 12px 16px; background: #e9f3db; border: 1px solid #c2d9ad; border-radius: 9px; margin-bottom: 18px; font-size: 13px; line-height: 1.5; }
 .error { color: #a1332b; font-size: 12px; line-height: 1.5; }
@@ -221,16 +231,18 @@ footer { color: var(--muted); font-size: 10px; line-height: 1.7; text-align: cen
 .map-explanation button { justify-self: start; border: 0; padding: 5px 0; background: none; color: var(--forest); font-size: 11px; text-decoration: underline; }
 .stop-label { cursor: pointer; }
 .stop-label rect { fill: #153c2fdc; stroke: #91b590b0; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: all; }
-.stop-label:hover rect, .stop-label:focus-visible rect, .stop-label.active rect { fill: #dff4bd; stroke: #dff4bd; }
+.stop-label:hover rect, .stop-label:focus-visible rect, .stop-label.active rect { fill: var(--series-color, var(--finish)); stroke: var(--series-color, var(--finish)); }
 .stop-distance { fill: #f0f9df; font-weight: 750; pointer-events: none; }
 .stop-description { fill: #d0e5ca; pointer-events: none; }
 .stop-label:hover text, .stop-label:focus-visible text, .stop-label.active text { fill: #163c2d; }
 .stop-dot { fill: #e6f6c8; stroke: #163c2d; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 .stop-marker { cursor: pointer; }
 .stop-hit { fill: transparent; pointer-events: all; }
-.stop-badge { fill: #d9e9bd; stroke: #173c2d; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.stop-badge { fill: var(--series-color, var(--finish)); stroke: #173c2d; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .stop-badge-number { fill: #123426; font-weight: 750; font-variant-numeric: tabular-nums; pointer-events: none; }
-.stop-marker.active .stop-badge, .stop-marker:hover .stop-badge, .stop-marker:focus-visible .stop-badge { fill: var(--finish); stroke: #fff; stroke-width: 2; }
+.stop-marker.is-start .stop-badge { fill: var(--forest); stroke: var(--series-color, var(--finish)); stroke-width: 2; }
+.stop-marker.is-start .stop-badge-number { fill: var(--series-color, var(--finish)); }
+.stop-marker.active .stop-badge, .stop-marker:hover .stop-badge, .stop-marker:focus-visible .stop-badge { stroke: #fff; stroke-width: 2; }
 .stop-leader { stroke: #d8ecc19c; stroke-width: 1; }
 .direction-arrow { stroke: #f4f9d6; stroke-width: 2.5; }
 .reference-tick { stroke: #f0e5ce99; stroke-width: 1.5; }
@@ -377,4 +389,70 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border: 2px solid #a13
   .map-precision, .map-settings > summary, .map-settings-actions, .remember-note { padding-left: 16px; padding-right: 16px; }
   .site-header { padding-top: 12px; padding-bottom: 12px; }
   main { padding-top: 14px; }
+}
+
+/* The track leads; the controls support the same task at either viewport. */
+.map-toolbar { display: flex; align-items: stretch; gap: 12px; }
+.map-view-buttons { flex: 1; max-width: 540px; }
+.expand-map { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.expand-map svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.planning-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: min-content min-content 1fr; grid-template-areas: 'options map' 'overview map' 'editor map'; align-items: start; }
+.planning-layout > .map-options { grid-area: options; padding: 0 20px 16px; }
+.map-options label { min-width: 0; font-size: 12px; }
+.map-options select { font-size: 16px; }
+#lane-description { font-size: 12px; }
+.distance-controls, .session-overview, .km-controls { grid-area: overview; padding: 0 20px 18px; }
+#distance-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.distance-presets button { padding: 10px 5px; font-size: 12px; }
+.session-overview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.session-overview h3 { font-size: 14px; margin: 0; }
+.session-overview .text-button { font-size: 13px; }
+.session-overview .workout-laps { margin-bottom: 12px; }
+.target-badge { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; text-align: left; }
+.target-badge span { font-size: 11px; letter-spacing: 0; font-weight: 500; }
+.target-badge strong { font-size: 16px; }
+.target-badge small { font-size: 12px; }
+.workout-controls { grid-area: editor; background: var(--surface); border-top: 1px solid var(--line); padding: 16px 20px 20px; }
+#plan-form { margin-bottom: 0; }
+.map-stage { grid-area: map; min-width: 0; border-left: 1px solid var(--line); }
+.map-explanation p { font-size: 12px; }
+.position-caption { padding: 0 25px 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.selected-guide { border-top: 1px solid var(--line); }
+.selected-guide > div > span:first-child:not(#selected-route) { font-size: 11px; letter-spacing: 0; }
+.guide-middle > small { font-size: 11px; }
+.session-panel { padding: 0; }
+.session-panel > summary { padding: 18px 20px; min-height: 44px; font-size: 14px; }
+.session-detail-body { padding: 0 20px 20px; }
+.session-detail-body .totals { margin-top: 0; padding-top: 12px; }
+#session-description { color: var(--muted); font-size: 13px; margin: 18px 0; }
+.workspace.map-expanded .planning-layout { grid-template-columns: 320px minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .planning-layout, .workspace.map-expanded .planning-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: 'options' 'overview' 'map' 'editor'; }
+  .map-stage { border-left: 0; }
+  .planning-layout > .map-options { padding-left: 16px; padding-right: 16px; }
+  .distance-controls, .session-overview, .km-controls, .workout-controls { padding-left: 16px; padding-right: 16px; }
+  .position-caption { padding-left: 16px; padding-right: 16px; }
+}
+@media (max-width: 740px) {
+  .map-toolbar { gap: 8px; }
+  .map-view-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .expand-map { width: 44px; padding: 10px; flex-shrink: 0; }
+  .expand-map > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .map-options select { font-size: 16px; }
+  .playback-heading { align-items: stretch; flex-direction: column; }
+  .playback-heading label { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .playback-heading select { width: auto; min-width: 100px; }
+  .map-legend { gap: 10px 12px; }
+}
+.planning-layout > .map-options { align-items: start; }
+.session-overview-heading .workout-summary { flex: 1; }
+.session-overview-heading .text-button { flex-shrink: 0; }
+.form-optional .target-badge { margin-top: 12px; }
+.site-header { padding-top: 16px; padding-bottom: 16px; }
+@media (min-width: 901px) {
+  .map-stage #track-map { height: clamp(430px, calc(100svh - 280px), 740px); }
+  .workspace.map-expanded .map-stage #track-map { height: max(600px, 76vh); }
+}
+@media (max-width: 740px) {
+  .site-header { padding-top: 12px; padding-bottom: 12px; }
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, buildSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
 import { TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, pointAtFraction, pointAtDistance, describeTrackPoint } from '../map.js';
-import { groupSessionStops, groupKilometerStops, layoutLabels, markerNumber } from '../map-presentation.js';
+import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutLabels, markerNumber } from '../map-presentation.js';
 
 test('new sessions use the middle lane and an upper-right origin', () => {
   assert.equal(DEFAULT_PLAN.lane, 1);
@@ -88,6 +88,29 @@ test('start and finish filters preserve series numbers', () => {
   const finish = groupSessionStops([rows[4]], 'finishes')[0];
   assert.deepEqual(finish.finishes, [5]);
   assert.equal(finish.station, rows[4].finish);
+});
+
+test('the selected series keeps distinct start and finish markers in either filter', () => {
+  const rows = buildSession({ ...structuredClone(DEFAULT_PLAN), lane: 0 }).rows;
+  for (const filter of ['starts', 'finishes', 'both']) {
+    const stops = sessionMarkerStops(rows, filter, 2);
+    assert.ok(stops.some(stop => stop.kind === 'start' && stop.station === rows[2].start && stop.starts.includes(3)));
+    assert.ok(stops.some(stop => stop.kind === 'finish' && stop.station === rows[2].finish && stop.finishes.includes(3)));
+    assert.equal(new Set(stops.map(stop => stop.key)).size, stops.length);
+    stops.forEach(stop => assert.ok(stop.starts.length === 0 || stop.finishes.length === 0));
+  }
+  const both = sessionMarkerStops(rows, 'both', 0).filter(stop => stop.station === 100);
+  assert.deepEqual(both.map(stop => [stop.kind, stop.starts, stop.finishes]), [['start', [2], []], ['finish', [], [1, 8]]]);
+});
+
+test('whole laps keep two roles at the same measured point and stable series colors', () => {
+  const rows = buildSession({ ...structuredClone(DEFAULT_PLAN), lane: 0, blocks: [{ count: 2, distance: 350 }] }).rows;
+  const stops = sessionMarkerStops(rows, 'finishes', 1);
+  assert.equal(stops.length, 2);
+  assert.equal(stops[0].station, stops[1].station);
+  assert.notEqual(stops[0].kind, stops[1].kind);
+  assert.notEqual(seriesColorToken(1), seriesColorToken(2));
+  for (let number = 1; number <= 200; number++) assert.equal(seriesColorToken(number), seriesColorToken(number + 8));
 });
 
 test('kilometer endpoints account for lane, start and direction', () => {

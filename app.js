@@ -2,6 +2,7 @@ import { DEFAULT_PLAN, LAP_LENGTHS, validatePlan, buildSession, formatMeters, fo
 import { TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint } from './map.js';
 import { renderTrackMap, renderPreviewPosition } from './map-view.js';
 import { readPreferences, QUICK_DISTANCES } from './preferences.js';
+import { seriesColorToken } from './map-presentation.js';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'pista-bj-session-v1';
@@ -259,7 +260,8 @@ function render() {
   $('session-panel').hidden = mapView !== 'all' && mapView !== 'one';
   $('distance-controls').hidden = !distanceMode;
   $('point-picker-field').hidden = distanceMode;
-  $('map-position-help').hidden = distanceMode;
+  $('session-overview').hidden = mapView !== 'all' && mapView !== 'one';
+  $('position-caption').hidden = distanceMode;
   $('workout-controls').hidden = mapView !== 'all' && mapView !== 'one';
   $('totals').hidden = false;
   $('share').disabled = !valid && (mapView === 'all' || mapView === 'one');
@@ -274,18 +276,19 @@ function render() {
   $('point-picker').disabled = distanceMode && !distanceValid;
   if (distanceMode && !distanceValid) $('point-detail').hidden = true;
   $('map-heading').textContent = distanceMode ? 'Recorrer ' + formatMeters(exploreDistance) + ' m'
-    : mapView === 'all' ? (markerFilter === 'starts' ? 'Dónde empiezan tus ' : markerFilter === 'both' ? 'Inicio y final de tus ' : 'Dónde terminan tus ') + session.rows.length + ' series'
-    : mapView === 'km' ? 'Dónde termina cada kilómetro' : formatMeters(row.distance) + ' m · Serie ' + (selected + 1) + ' de ' + session.rows.length;
+    : mapView === 'all' ? session.rows.length + ' series en la pista'
+    : mapView === 'km' ? 'Dónde termina cada kilómetro' : 'Serie ' + (selected + 1) + ' · ' + formatMeters(row.distance) + ' m';
   $('target-badge').hidden = mapView === 'km' || distanceMode;
-  $('target-badge-label').textContent = 'OBJETIVO · SERIE ' + (selected + 1);
+  $('target-badge-label').textContent = 'Tiempo objetivo · serie ' + (selected + 1);
   $('map-context').textContent = distanceMode ? 'El número indica en qué vuelta terminas. Arrastra al corredor para mover tu salida.'
-    : mapView === 'all' ? (markerFilter === 'starts' ? 'Los números indican qué serie empieza allí.' : markerFilter === 'both' ? 'Los números indican las series que empiezan o terminan allí.' : 'Los números indican qué serie termina allí.') + ' Toca una marca para ver sus metros.'
+    : mapView === 'all' ? 'Toca un número para elegir la serie. Arrastra al corredor para mover tu salida inicial.'
     : mapView === 'km' ? 'Recorrido continuo desde tu salida, sin pausas ni regresos. Cada etiqueta indica dónde completas un kilómetro.'
       : 'Recorrido de la serie ' + (selected + 1) + '. Selecciona otra serie en la tabla o en sus referencias.';
   $('marker-filter-field').hidden = mapView === 'km' || distanceMode;
   $('map-navigation').hidden = mapView === 'km' || distanceMode;
   $('km-controls').hidden = mapView !== 'km';
   $('map-lane-select').value = plan.lane;
+  $('lane-description').textContent = ['Interior', 'Medio', 'Exterior'][plan.lane];
   document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === mapView || (mapView === 'one' && button.dataset.view === 'all'))));
   document.querySelectorAll('[data-distance]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.distance) === exploreDistance && distanceValid)));
   const shortcuts = readPreferences({ ...preferences, distance: exploreDistance }).customDistances;
@@ -312,8 +315,8 @@ function render() {
   const fromStart = station => positionInLap(station, plan.start, session.length, plan.direction);
   $('selected-start').textContent = formatMeters(fromStart(row.start)) + ' m';
   $('selected-finish').textContent = formatMeters(fromStart(row.finish)) + ' m';
-  $('guide-start-label').textContent = 'SALE LA SERIE ' + (selected + 1) + ' EN';
-  $('guide-finish-label').textContent = 'LLEGA LA SERIE ' + (selected + 1) + ' EN';
+  $('guide-start-label').textContent = 'Salida · serie ' + (selected + 1);
+  $('guide-finish-label').textContent = 'Llegada · serie ' + (selected + 1);
   $('selected-route').textContent = formatTrackDistance(row.distance, session.length);
   $('next-start').textContent = selected === session.rows.length - 1 ? 'Fin del entrenamiento' : 'Próxima serie empieza en ' + formatMeters(fromStart(row.next)) + ' m de la vuelta';
   $('step-counter').textContent = (selected + 1) + ' / ' + session.rows.length;
@@ -322,12 +325,13 @@ function render() {
   $('total-reps').textContent = session.rows.length;
   $('total-distance').textContent = formatMeters(session.workDistance) + ' m';
   $('total-time').textContent = formatTime(session.targetSeconds);
-  $('map-lane').textContent = 'CARRIL ' + (plan.lane + 1) + ' · ' + session.length + ' m';
+  $('map-lane').textContent = 'Carril ' + (plan.lane + 1) + ' · ' + session.length + ' m';
   $('map-direction').textContent = plan.direction === 1 ? 'Antihorario' : 'Horario';
   $('session-description').textContent = plan.recovery.mode === 'stay' ? 'Descanso en cada llegada.'
     : plan.recovery.mode === 'fixed' ? 'Cada serie vuelve a la misma salida.'
       : formatMeters(plan.recovery.distance) + ' m de trote entre series · ' + formatMeters(session.recoveryDistance) + ' m en total.';
-  $('session-rows').innerHTML = session.rows.map(item => '<tr class="' + (item.index === selected ? 'selected' : '') + '"><td><button type="button" data-select="' + item.index
+  $('session-details-title').textContent = 'Detalle de las ' + session.rows.length + ' series';
+  $('session-rows').innerHTML = session.rows.map(item => '<tr class="' + (item.index === selected ? 'selected' : '') + '"><td><button type="button" style="--series-color:' + seriesColorToken(item.index + 1) + '" data-select="' + item.index
     + '" aria-label="Ver serie ' + (item.index + 1) + '"' + (item.index === selected ? ' aria-current="step"' : '') + '>' + (item.index + 1) + '</button></td>'
     + '<td>' + formatMeters(item.distance) + ' m</td><td>' + formatMeters(fromStart(item.start)) + ' m</td><td>' + formatMeters(fromStart(item.finish))
     + ' m</td><td>' + formatTime(item.seconds) + '</td><td>' + formatTrackDistance(item.distance, session.length) + '</td></tr>').join('');
@@ -504,6 +508,12 @@ $('plan-form').addEventListener('focusout', event => {
   if (draftError && !activatingControl) showFormError();
 });
 $('review-fields').addEventListener('click', () => showFormError(true));
+$('edit-session').addEventListener('click', () => {
+  if (draftError) { showFormError(true); return; }
+  $('workout-editor').open = true;
+  $('workout-editor').scrollIntoView({ block: 'start', behavior: 'auto' });
+  $('blocks').querySelector('.block-count').focus({ preventScroll: true });
+});
 $('plan-form').addEventListener('input', event => {
   if (event.target.id !== 'preset') {
     if (event.target.classList.contains('block-count') || event.target.classList.contains('block-distance')) $('preset').value = 'custom';
@@ -536,11 +546,15 @@ $('blocks').addEventListener('click', event => {
   updateFromForm();
   $('blocks').children[Math.min(index, $('blocks').children.length - 1)].querySelector('.block-count').focus();
 });
-$('previous').addEventListener('click', () => { selected = Math.max(0, selected - 1); mapView = 'one'; activePoint = ''; render(); });
-$('next').addEventListener('click', () => { selected = Math.min(session.rows.length - 1, selected + 1); mapView = 'one'; activePoint = ''; render(); });
+$('previous').addEventListener('click', () => { selected = Math.max(0, selected - 1); mapView = 'all'; activePoint = ''; render(); });
+$('next').addEventListener('click', () => { selected = Math.min(session.rows.length - 1, selected + 1); mapView = 'all'; activePoint = ''; render(); });
 $('session-rows').addEventListener('click', event => {
   const button = event.target.closest('[data-select]');
-  if (button) { selected = Number(button.dataset.select); mapView = 'one'; activePoint = ''; pausePlayback(); render(); }
+  if (button) {
+    selected = Number(button.dataset.select); mapView = 'all'; activePoint = ''; pausePlayback(); render();
+    $('track-map').focus({ preventScroll: true });
+    $('track-map').scrollIntoView({ block: 'start', behavior: 'auto' });
+  }
 });
 $('choose-start').addEventListener('click', () => beginMapAction({ type: 'start' }, 'Toca la pista para elegir tu salida aproximada.'));
 $('place-anchor').addEventListener('click', () => {
@@ -597,7 +611,7 @@ $('point-picker').addEventListener('change', () => choosePoint($('point-picker')
 $('point-series').addEventListener('change', () => {
   if ($('point-series').value === '') return;
   selected = Number($('point-series').value);
-  setView('one');
+  setView('all');
 });
 $('map-lane-select').addEventListener('change', () => {
   const lane = Number($('map-lane-select').value);
@@ -613,7 +627,11 @@ $('expand-map').addEventListener('click', () => {
   const expanded = document.querySelector('.workspace').classList.toggle('map-expanded');
   document.body.classList.toggle('map-focus', expanded);
   $('expand-map').setAttribute('aria-pressed', String(expanded));
-  $('expand-map').textContent = expanded ? 'Reducir mapa' : 'Ampliar mapa';
+  const label = expanded ? 'Reducir mapa' : 'Ampliar mapa';
+  $('expand-map').querySelector('span').textContent = label;
+  $('expand-map').setAttribute('aria-label', label);
+  $('expand-map').title = label;
+  $('track-map').setAttribute('viewBox', expanded ? '90 30 940 1280' : '0 0 1148 1393');
   requestAnimationFrame(drawMap);
 });
 $('initial-start-handle').addEventListener('pointerdown', startDrag);

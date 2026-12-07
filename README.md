@@ -19,7 +19,7 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - **Una distancia** es la vista inicial para usuarios nuevos: elige 100, 200, 300, 400, 600, 800 o 1,000 m. **Otra distancia** permite escribir otros metros. Muestra la llegada y las vueltas sin pedir repeticiones, ritmo ni descansos.
 - Al volver, recupera la última vista, distancia, carril, salida, marcas cada 50 m, filtro de puntos y distancia del explorador por kilómetros. Las tres últimas distancias personalizadas quedan como botones. Se guarda en el mismo navegador, sin cuentas.
 - Consultar una distancia no modifica los bloques del entrenamiento guardado. El carril y la salida se comparten entre las vistas.
-- **Mis series** conserva el entrenamiento completo. Su editor empieza cerrado para reutilizar la sesión guardada. Al abrirlo permite editar repeticiones, metros por serie, ritmo y recuperación. El resumen de repeticiones, distancias y vueltas sigue visible al ampliar el mapa o cerrar el editor.
+- **Mis series** conserva el entrenamiento completo. Su editor empieza cerrado para reutilizar la sesión guardada. En escritorio queda al lado del mapa; en móvil, después de la pista. **Editar sesión** abre el editor y enfoca el primer campo. El resumen de repeticiones, distancias y vueltas permanece junto al mapa.
 - **Armar o editar sesión** presenta grupos con número de series y metros por serie. El carril se elige una sola vez, arriba del mapa. Los ejemplos permiten precargar una sesión y **Agregar otra distancia** crea otro grupo.
 - **¿Dónde empieza la siguiente serie?** explica las tres recuperaciones con lenguaje directo. Ritmo, tiempo, salida precisa y sentido permanecen en secciones plegables.
 - **Ver en la pista** cierra el editor y lleva el foco al mapa; también funciona con Enter. Agregar o quitar grupos mantiene el foco en un campo disponible. Los campos tienen etiquetas propias y los botones del editor miden al menos 44 px de alto.
@@ -30,6 +30,7 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Recuperación en la llegada, trote de distancia conocida o regreso a la salida inicial.
 - Ambos sentidos de carrera. La calibración física se mide en sentido antihorario; las posiciones del entrenamiento siguen el sentido de carrera elegido.
 - Selección manual de la serie, persistencia local y enlaces que precargan el entrenamiento y la calibración.
+- **Detalle de las series** despliega la tabla y los totales. El objetivo de tiempo de la serie elegida aparece dentro de **Ritmo o tiempo objetivo**, donde se modifica.
 
 ## Mapa interactivo
 
@@ -38,9 +39,11 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Pista con dos rectas paralelas largas y dos curvas redondeadas, inclinada como la referencia visual. Conserva tres carriles y flechas de sentido.
 - Las dos canchas interiores ayudan a orientarse. Al seleccionar una marca, el detalle identifica la recta o curva y su relación con las canchas.
 - **Una distancia** muestra una sola llegada con los metros del tramo y sus vueltas. **Mis series** muestra el final de todas las repeticiones y permite cambiar a inicios, ambos extremos o una sola serie.
-- Los círculos de 18 px contienen números ajustados a su tamaño: número de serie en **Mis series**, kilómetro en **Por kilómetro** y vuelta de llegada en **Una distancia**. Por ejemplo, 800 m en el carril medio termina durante la vuelta 3, después de 2 vueltas completas y 86 m.
-- El mapa conserva los círculos y abre un solo recuadro de detalle. Tocar una serie resalta su recorrido. Las etiquetas muestran metros dentro de una vuelta desde la salida del entrenamiento: por ejemplo, «100 m · Final serie 1».
-- Las coincidencias exactas se agrupan; «+» indica varias series o kilómetros en ese punto. El detalle conserva todos sus números. Si un círculo queda cerca de otro o de la salida, una línea lo conecta con su posición exacta en la pista.
+- Los círculos de 18 px contienen números ajustados a su tamaño: número de serie en **Mis series**, kilómetro en **Por kilómetro** y vuelta de llegada en **Una distancia**. Por ejemplo, 800 m en el carril medio termina durante la vuelta 3, después de 2 vueltas completas y 86 m. La ampliación conserva el tamaño de los círculos y recuadra la pista.
+- Cada serie conserva su color en el mapa, el recorrido resaltado y el botón de la tabla. Se usan ocho colores que se repiten; el número sigue identificando cada serie sin depender del color.
+- Los círculos huecos indican salidas y los rellenos, llegadas. La serie elegida muestra ambos extremos incluso si el filtro muestra solo las salidas o las llegadas. El corredor representa la salida inicial de toda la sesión.
+- El mapa conserva las demás series al elegir una, usar anterior/siguiente o abrirla desde la tabla. Solo aparece un recuadro de detalle. Las etiquetas muestran metros dentro de una vuelta desde la salida del entrenamiento: por ejemplo, «100 m · Llegada de la serie 1».
+- Las coincidencias exactas del mismo tipo se agrupan; «+» indica varias series o kilómetros en ese punto. Salidas y llegadas se mantienen separadas. El detalle conserva todos sus números. Si un círculo queda cerca de otro o de la salida, una línea lo conecta con su posición exacta en la pista.
 - La tabla y el resumen usan esa misma distancia relativa, también después de arrastrar el inicio o cambiar el sentido. La posición de calibración sigue disponible en la configuración avanzada.
 - Selecciona una etiqueta para consultar todas sus series. En sesiones con más de 16 posiciones, el selector permite acceder a todos los puntos sin saturar el mapa.
 - Arrastra la figura del corredor para mover la salida de todo el entrenamiento. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
@@ -60,6 +63,10 @@ La reproducción es una simulación acelerada de 1 km cada 5 segundos, con pausa
 Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kilómetros 1 a 5 terminan en 286, 215, 144, 73 y 2 m, respectivamente.
 
 El tiempo mostrado es un objetivo calculado. La aplicación no detecta la posición real del corredor ni mide su velocidad.
+
+## Criterio de la revisión visual
+
+La revisión aplicó la skill abierta [frontend-design](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md): prioridad al mapa, significado en las formas y colores, y controles secundarios fuera del recorrido principal. Se conservaron el sistema visual, las mediciones, la orientación, los datos guardados y las funciones de cálculo. La consulta de referencias en Mobbin no estuvo disponible porque requiere un plan de pago; no se usaron referencias de su catálogo.
 
 ## Precisión de las referencias
 

@@ -12,6 +12,26 @@ export function groupSessionStops(rows, filter = 'both') {
   return [...groups.values()].sort((a, b) => a.station - b.station);
 }
 
+export function sessionMarkerStops(rows, filter, selectedIndex) {
+  const stops = groupSessionStops(rows, filter).flatMap(stop => [
+    ...(stop.starts.length ? [{ ...stop, key: 'start-' + stop.key, kind: 'start', finishes: [] }] : []),
+    ...(stop.finishes.length ? [{ ...stop, key: 'finish-' + stop.key, kind: 'finish', starts: [] }] : []),
+  ]);
+  const selected = rows.find(row => row.index === selectedIndex);
+  if (selected && filter !== 'both') {
+    const isStart = filter === 'finishes';
+    const station = isStart ? selected.start : selected.finish;
+    stops.push({ key: (isStart ? 'start-' : 'finish-') + station.toFixed(4), station,
+      kind: isStart ? 'start' : 'finish', starts: isStart ? [selected.index + 1] : [], finishes: isStart ? [] : [selected.index + 1] });
+  }
+  return stops;
+}
+
+export function seriesColorToken(series) {
+  const number = Number.isInteger(series) && series > 0 ? series : 1;
+  return 'var(--series-' + ((number - 1) % 8 + 1) + ')';
+}
+
 export function seriesText(values, max = 4) {
   return values.slice(0, max).join(', ') + (values.length > max ? ' +' + (values.length - max) : '');
 }

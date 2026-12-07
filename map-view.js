@@ -1,6 +1,6 @@
 import { formatMeters, formatTrackDistance, positionInLap, kilometerStops, mod } from './core.js';
 import { MAP_WIDTH, MAP_HEIGHT, TRACK_SHAPE, TRACES, pointAtDistance, describeTrackPoint, routePath } from './map.js';
-import { groupSessionStops, groupKilometerStops, layoutLabels, markerNumber } from './map-presentation.js';
+import { sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutLabels, markerNumber } from './map-presentation.js';
 
 const $ = id => document.getElementById(id);
 const attributes = (element, values) => Object.entries(values).forEach(([name, value]) => element.setAttribute(name, value));
@@ -19,8 +19,8 @@ export function renderPreviewPosition({ plan, session, calibration, distance }) 
   $('selected-finish').textContent = formatMeters(remainder) + ' m';
   $('selected-route').textContent = formatTrackDistance(distance, session.length);
   $('next-start').textContent = 'Recorrido continuo · ' + formatMeters(distance) + ' m desde tu salida';
-  $('guide-start-label').textContent = 'SALIDA DEL RECORRIDO';
-  $('guide-finish-label').textContent = 'POSICIÓN SIMULADA';
+  $('guide-start-label').textContent = 'Salida del recorrido';
+  $('guide-finish-label').textContent = 'Posición simulada';
   $('distance-progress').value = distance;
   $('distance-progress').setAttribute('aria-valuetext', formatMeters(distance) + ' metros recorridos. Posición ' + formatMeters(remainder) + ' metros dentro de la vuelta.');
   $('progress-value').textContent = formatMeters(distance) + ' m';
@@ -32,9 +32,9 @@ function stopLines(stop) {
   if (stop.distance !== undefined) lines.push(stop.route);
   if (stop.kilometers?.length) lines.push(stop.kilometers.length > 1 ? 'Coinciden en este punto' : stop.lapCount + ' vueltas + ' + formatMeters(stop.remainder) + ' m');
   const phrase = (word, values) => values.length > 2 ? word + ' de ' + values.length + ' series'
-    : word + (values.length === 1 ? ' serie ' : ' series ') + values.join(', ');
-  if (stop.finishes?.length) lines.push(phrase('Final', stop.finishes));
-  if (stop.starts?.length) lines.push(phrase('Inicio', stop.starts));
+    : word + (values.length === 1 ? ' de la serie ' : ' de las series ') + values.join(', ');
+  if (stop.finishes?.length) lines.push(phrase('Llegada', stop.finishes));
+  if (stop.starts?.length) lines.push(phrase('Salida', stop.starts));
   return lines;
 }
 
@@ -45,9 +45,10 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const relative = station => positionInLap(station, plan.start, session.length, plan.direction);
   const tracePath = (start, distance) => routePath(plan.lane, start, distance, plan.direction, session.length, anchors);
   const svg = $('track-map');
+  svg.closest('.map-stage').style.setProperty('--route-color', view === 'distance' ? 'var(--finish)' : view === 'km' ? 'var(--start)' : seriesColorToken(selected + 1));
   const bounds = svg.getBoundingClientRect();
   const matrix = svg.getScreenCTM();
-  const scale = Math.max(.1, Math.min(bounds.width / MAP_WIDTH, bounds.height / MAP_HEIGHT));
+  const scale = Math.max(.1, matrix ? Math.abs(matrix.a) : Math.min(bounds.width / MAP_WIDTH, bounds.height / MAP_HEIGHT));
   const local = item => ({ x: item.x * scale + (matrix?.e || bounds.left) - bounds.left, y: item.y * scale + (matrix?.f || bounds.top) - bounds.top });
   const natural = item => ({ x: (item.x - (matrix?.e || bounds.left) + bounds.left) / scale, y: (item.y - (matrix?.f || bounds.top) + bounds.top) / scale });
   $('track-infield').setAttribute('d', outlinePath(TRACES[0]) + 'Z');
@@ -59,7 +60,10 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   $('full-jog').setAttribute('d', showJog && plan.recovery.distance >= session.length ? tracePath(0, session.length) : '');
   $('jog-path').setAttribute('d', showJog ? tracePath(row.finish, mod(plan.recovery.distance, session.length)) : '');
   $('jog-legend').hidden = !showJog;
-  $('finish-legend').textContent = view === 'distance' ? 'Vuelta de llegada' : view === 'km' ? 'N.º de kilómetro' : 'N.º de serie';
+  $('finish-legend').textContent = 'Llegada';
+  $('start-legend').hidden = view === 'distance' || view === 'km';
+  $('marker-unit').hidden = false;
+  $('marker-unit').textContent = view === 'distance' ? 'Número = vuelta' : view === 'km' ? 'Número = km' : 'Número = serie';
   $('runner-legend').hidden = view !== 'km';
   $('runner-marker').toggleAttribute('hidden', view !== 'km');
   $('other-finishes').replaceChildren();
@@ -83,11 +87,14 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
       route: formatTrackDistance(row.distance, session.length), starts: [], finishes: [] }];
   } else if (view === 'km') {
     stops = groupKilometerStops(kilometerStops(plan.start, session.length, plan.direction, previewMax), session.length);
-  } else stops = groupSessionStops(view === 'one' ? [row] : session.rows, filter);
+  } else stops = sessionMarkerStops(view === 'one' ? [row] : session.rows, filter, selected);
+  const colorFor = stop => stop.distance !== undefined ? 'var(--finish)' : seriesColorToken(parseInt(markerNumber(stop, selected + 1, session.length), 10));
   const focused = stops.find(stop => stop.key === activePoint)
+    || (filter === 'starts' ? stops.find(stop => stop.starts.includes(selected + 1)) : stops.find(stop => stop.finishes.includes(selected + 1)))
     || stops.find(stop => stop.finishes.includes(selected + 1))
     || stops.find(stop => stop.starts.includes(selected + 1)) || stops[0];
-  const priority = [...stops].sort((a, b) => Number(b.key === focused?.key) - Number(a.key === focused?.key));
+  const rank = stop => Number(stop.key === focused?.key) * 4 + Number(stop.finishes.includes(selected + 1) || stop.starts.includes(selected + 1));
+  const priority = [...stops].sort((a, b) => rank(b) - rank(a));
   const visible = priority.slice(0, 16);
   const initialLocal = local(initial);
   const startBlocker = { x: initialLocal.x - 40, y: initialLocal.y - 25, width: 80, height: 64 };
@@ -108,7 +115,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     const title = marker.distance !== undefined ? 'Vuelta ' + number + ' de llegada. Final de ' + formatMeters(marker.distance) + ' metros'
       : marker.kilometers ? 'Kilómetro ' + marker.kilometers.join(', ') : formatMeters(relative(marker.station)) + ' metros. ' + stopLines(marker).join('. ');
     const displaced = Math.hypot(local(mark).x - marker.x - 9, local(mark).y - marker.y - 9) > 1;
-    return '<g class="stop-marker' + (marker.key === focused?.key ? ' active' : '') + '" data-point="' + marker.key + '" role="button" tabindex="0" aria-label="' + title + '">'
+    return '<g class="stop-marker' + (marker.kind === 'start' ? ' is-start' : '') + (marker.key === focused?.key ? ' active' : '') + '" data-kind="' + (marker.kind || 'finish') + '" style="--series-color:' + colorFor(marker) + '" data-point="' + marker.key + '" role="button" tabindex="0" aria-label="' + title + '">'
       + (displaced ? '<path class="stop-leader" d="M' + mark.x + ',' + mark.y + 'L' + center.x + ',' + center.y + '"/><circle class="stop-dot" cx="' + mark.x + '" cy="' + mark.y + '" r="' + 2 / scale + '"/>' : '')
       + '<circle class="stop-hit" cx="' + center.x + '" cy="' + center.y + '" r="' + 14 / scale + '"/>'
       + '<circle class="stop-badge" cx="' + center.x + '" cy="' + center.y + '" r="' + 9 / scale + '"/>'
@@ -117,8 +124,8 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   }).join('');
   $('shared-legend').hidden = !stops.some(stop => markerNumber(stop, selected + 1, session.length).endsWith('+'));
   $('landmark-labels').innerHTML = [
-    { label: 'CANCHA SUPERIOR', offset: -210 },
-    { label: 'CANCHA INFERIOR', offset: 210 },
+    { label: 'Cancha superior', offset: -210 },
+    { label: 'Cancha inferior', offset: 210 },
   ].map(item => ({ ...item, x: TRACK_SHAPE.centerX - item.offset * Math.sin(TRACK_SHAPE.rotation), y: TRACK_SHAPE.centerY + item.offset * Math.cos(TRACK_SHAPE.rotation) })).filter(item => {
     const mark = local(item);
     return !labels.some(label => mark.x + 60 > label.x && mark.x - 60 < label.x + label.width && mark.y + 10 > label.y && mark.y - 10 < label.y + label.height);
@@ -133,7 +140,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
       x: Math.max(label.x, Math.min(label.x + label.width, local(mark).x)),
       y: Math.max(label.y, Math.min(label.y + label.height, local(mark).y)),
     });
-    return '<g class="stop-label active" data-point="' + label.key
+    return '<g class="stop-label active" style="--series-color:' + colorFor(label) + '" data-point="' + label.key
       + '" role="button" tabindex="0" aria-label="' + text + '"><path class="stop-leader" d="M' + mark.x + ',' + mark.y + 'L' + edge.x + ',' + edge.y + '"/>'
       + '<rect x="' + box.x + '" y="' + box.y + '" width="' + label.width / scale + '" height="' + label.height / scale + '" rx="' + 7 / scale + '"/>'
       + '<text x="' + (box.x + 10 / scale) + '" y="' + (box.y + 18 / scale) + '" font-size="' + 13 / scale + '" class="stop-distance">' + title + '</text>'
@@ -192,7 +199,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     if (active.kilometers?.length > 1) descriptions.push(...active.kilometers.map(kilometer => kilometer + ' km: ' + formatTrackDistance(kilometer * 1000, session.length) + '.'));
     if (active.starts.length) descriptions.push(active.starts.length === 1 ? 'Aquí empieza la serie ' + active.starts[0] + '.' : 'Aquí empiezan las series ' + active.starts.join(', ') + '.');
     if (active.finishes.length) descriptions.push(active.finishes.length === 1 ? 'Aquí termina la serie ' + active.finishes[0] + '.' : 'Aquí terminan las series ' + active.finishes.join(', ') + '.');
-    const samePoint = active.starts.filter(number => active.finishes.includes(number));
+    const samePoint = [...new Set([...active.starts, ...active.finishes])].filter(number => Math.abs(session.rows[number - 1].start - session.rows[number - 1].finish) < 1e-7);
     if (samePoint.length) {
       const example = session.rows[samePoint[0] - 1];
       descriptions.push('La serie ' + samePoint[0] + ' recorre ' + formatMeters(example.distance) + ' m y regresa a este punto después de ' + (example.laps === 1 ? 'una vuelta completa.' : example.laps + ' vueltas completas.'));
