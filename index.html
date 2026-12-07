@@ -48,17 +48,17 @@
           <div class="block-editor"><div class="field-heading"><span>¿Qué vas a correr?</span><span class="muted">Ejemplo: 6 veces 400 m</span></div><div id="blocks"></div><button id="add-block" class="button secondary" type="button">+ Agregar otra distancia</button></div>
           <datalist id="distances"><option value="100"></option><option value="200"></option><option value="300"></option><option value="400"></option><option value="600"></option><option value="800"></option><option value="1000"></option><option value="1200"></option><option value="1600"></option></datalist>
           <div class="recovery-options"><label>¿Dónde empieza la siguiente serie?<select id="recovery-mode" aria-describedby="recovery-help"><option value="stay">Donde termino la anterior</option><option value="fixed">En la salida inicial</option><option value="jog">Después de un trote</option></select></label><p id="recovery-help" class="builder-help"></p>
-            <label id="recovery-field" hidden>Metros de trote entre series<input id="recovery-distance" type="number" value="100" min="0" max="10000" step="0.1" inputmode="decimal"><small>En el mismo carril y sentido de carrera.</small></label>
+            <label id="recovery-field" hidden><span id="recovery-distance-label">Metros de trote entre series</span><input id="recovery-distance" type="number" value="100" min="0" max="10000" step="0.1" inputmode="decimal" aria-labelledby="recovery-distance-label" aria-describedby="recovery-distance-help"><small id="recovery-distance-help">En el mismo carril y sentido de carrera.</small></label>
           </div>
           <details class="form-optional"><summary>Ritmo o tiempo objetivo</summary><p class="builder-help">Solo estima los tiempos. Las marcas de llegada dependen de los metros.</p>
           <div class="target-fields">
-            <label>Usar<select id="target-mode"><option value="pace">Ritmo por kilómetro</option><option value="seconds">Segundos por serie</option></select></label>
-            <label id="pace-field">Ritmo (min:seg/km)<input id="pace" type="text" inputmode="text" value="5:00" placeholder="5:00" maxlength="5" autocomplete="off" aria-describedby="pace-help"><small id="pace-help">Ejemplo: 5:00 significa cinco minutos por km.</small></label>
-            <label id="seconds-field" hidden>Segundos por serie<input id="seconds" type="number" value="30" min="0.1" max="36000" step="0.1" inputmode="decimal"></label>
+            <label>Calcular tiempos con<select id="target-mode"><option value="pace">Ritmo por kilómetro</option><option value="seconds">Segundos por serie</option></select></label>
+            <label id="pace-field"><span id="pace-label">Ritmo (min:seg/km)</span><input id="pace" type="text" inputmode="text" value="5:00" placeholder="5:00" maxlength="5" autocomplete="off" aria-labelledby="pace-label" aria-describedby="pace-help"><small id="pace-help">Ejemplo: 5:00 significa cinco minutos por km.</small></label>
+            <label id="seconds-field" hidden><span id="seconds-label">Segundos por serie</span><input id="seconds" type="number" value="30" min="0.1" max="36000" step="0.1" inputmode="decimal" aria-labelledby="seconds-label"></label>
           </div>
           </details>
           <details class="advanced form-optional"><summary>Ajustar salida y sentido</summary><div class="details-content">
-            <label>Salida desde la referencia 0 (m)<input id="start" type="number" value="0" min="0" max="349.9" step="0.1" inputmode="decimal" aria-describedby="start-help"><small id="start-help">También puedes mover al corredor en la pista. Esta referencia crece en sentido antihorario.</small></label>
+            <label><span id="start-label">Salida desde la referencia 0 (m)</span><input id="start" type="number" value="0" min="0" max="349.9" step="0.1" inputmode="decimal" aria-labelledby="start-label" aria-describedby="start-help"><small id="start-help">También puedes mover al corredor en la pista. Esta referencia crece en sentido antihorario.</small></label>
             <button id="choose-start" class="button secondary" type="button" aria-pressed="false">Elegir salida en el mapa</button>
             <label>Sentido de carrera<select id="direction"><option value="1">Antihorario</option><option value="-1">Horario</option></select></label>
           </div></details>
