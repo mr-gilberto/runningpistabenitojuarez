@@ -13,6 +13,8 @@ let selected = 0;
 let session;
 let mapAction = null;
 let valid = true;
+let draftError = null;
+let nextBlockId = 0;
 let storageWarningShown = false;
 let mapView = 'distance';
 let exploreDistance = 100;
@@ -104,10 +106,13 @@ function persist() {
 
 function addBlock(block) {
   const row = document.createElement('div');
-  row.className = 'block-row';
-  row.innerHTML = '<label>Repeticiones<input class="block-count" type="number" min="1" max="50" step="1" aria-label="Repeticiones del bloque"></label>'
-    + '<span aria-hidden="true">×</span><label>Metros por serie<input class="block-distance" type="number" min="1" max="10000" step="1" list="distances" aria-label="Distancia del bloque en metros"></label>'
-    + '<button class="remove-block" type="button" aria-label="Eliminar bloque">×</button>';
+  const labelId = 'block-label-' + ++nextBlockId;
+  row.className = 'block-card';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-labelledby', labelId);
+  row.innerHTML = '<div class="block-heading"><strong id="' + labelId + '"></strong><button class="remove-block" type="button">Quitar</button></div>'
+    + '<div class="block-row"><label>Series<input class="block-count" type="number" min="1" max="50" step="1" inputmode="numeric" required></label>'
+    + '<span aria-hidden="true">×</span><label>Metros por serie<input class="block-distance" type="number" min="1" max="10000" step="1" inputmode="decimal" list="distances" required></label></div>';
   row.querySelector('.block-count').value = block.count;
   row.querySelector('.block-distance').value = block.distance;
   $('blocks').appendChild(row);
@@ -117,15 +122,20 @@ function addBlock(block) {
 function updateBlockLabels() {
   const rows = [...$('blocks').children];
   rows.forEach((row, index) => {
-    row.querySelector('.block-count').setAttribute('aria-label', 'Repeticiones del bloque ' + (index + 1));
-    row.querySelector('.block-distance').setAttribute('aria-label', 'Distancia del bloque ' + (index + 1) + ' en metros');
+    row.querySelector('.block-heading strong').textContent = 'Grupo ' + (index + 1);
+    row.querySelector('.block-count').setAttribute('aria-label', 'Series en el grupo ' + (index + 1));
+    row.querySelector('.block-distance').setAttribute('aria-label', 'Metros por serie del grupo ' + (index + 1));
+    row.querySelector('.remove-block').setAttribute('aria-label', 'Quitar grupo ' + (index + 1));
     row.querySelector('.remove-block').disabled = rows.length === 1;
   });
   $('add-block').disabled = rows.length >= 20;
 }
 
 function writeForm() {
-  $('plan-form').querySelector('input[name="lane"][value="' + plan.lane + '"]').checked = true;
+  clearFormErrors();
+  valid = true;
+  draftError = null;
+  $('map-lane-select').value = plan.lane;
   $('start').value = plan.start;
   $('direction').value = plan.direction;
   $('target-mode').value = plan.target.mode;
@@ -143,15 +153,18 @@ function updateFieldVisibility() {
   $('pace-field').hidden = $('target-mode').value !== 'pace';
   $('seconds-field').hidden = $('target-mode').value !== 'seconds';
   $('recovery-field').hidden = $('recovery-mode').value !== 'jog';
-  const lane = Number($('plan-form').querySelector('input[name="lane"]:checked').value);
+  const lane = Number($('map-lane-select').value);
   $('start').max = LAP_LENGTHS[lane] - 0.1;
   $('anchor-distance').max = LAP_LENGTHS[lane] - 0.1;
+  $('recovery-help').textContent = $('recovery-mode').value === 'stay' ? 'Cada serie continúa desde la llegada anterior. Puedes descansar allí.'
+    : $('recovery-mode').value === 'fixed' ? 'Todas las series empiezan en el mismo punto de salida.'
+      : 'El trote mueve la salida de la siguiente serie por el mismo carril.';
 }
 
 function formPlan() {
   const value = id => $(id).value.trim() === '' ? NaN : Number($(id).value);
   return {
-    lane: Number($('plan-form').querySelector('input[name="lane"]:checked').value),
+    lane: Number($('map-lane-select').value),
     start: value('start'), direction: value('direction'),
     blocks: [...$('blocks').children].map(row => ({
       count: row.querySelector('.block-count').valueAsNumber,
@@ -162,44 +175,72 @@ function formPlan() {
   };
 }
 
-function updateFromForm() {
+function clearFormErrors() {
+  document.querySelectorAll('.field-error').forEach(element => element.remove());
+  document.querySelectorAll('[aria-describedby~="field-feedback"]').forEach(field => {
+    field.removeAttribute('aria-invalid');
+    const remaining = field.getAttribute('aria-describedby').split(' ').filter(id => id !== 'field-feedback').join(' ');
+    if (remaining) field.setAttribute('aria-describedby', remaining);
+    else field.removeAttribute('aria-describedby');
+  });
+  $('form-error').hidden = true;
+}
+
+function fieldForError(error) {
+  const block = /^blocks\.(\d+)\.(count|distance)$/.exec(error?.field || '');
+  if (block) return $('blocks').children[Number(block[1])]?.querySelector('.block-' + block[2]);
+  const ids = { lane: 'map-lane-select', start: 'start', direction: 'direction', 'target.mode': 'target-mode', 'target.pace': 'pace', 'target.seconds': 'seconds', 'recovery.mode': 'recovery-mode', 'recovery.distance': 'recovery-distance' };
+  return $(ids[error?.field]) || $('blocks').querySelector('.block-count');
+}
+
+function showFormError(focus = false) {
+  if (!draftError) return;
+  clearFormErrors();
+  const field = fieldForError(draftError);
+  if (field) {
+    const feedback = document.createElement('span');
+    feedback.id = 'field-feedback';
+    feedback.className = 'field-error';
+    feedback.setAttribute('role', 'alert');
+    feedback.textContent = draftError.message;
+    field.closest('label').appendChild(feedback);
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), feedback.id].filter(Boolean).join(' '));
+    if (focus) {
+      for (let parent = field.parentElement; parent; parent = parent.parentElement) {
+        if (parent.tagName === 'DETAILS') parent.open = true;
+      }
+      field.focus();
+    }
+  } else {
+    $('form-error').textContent = draftError.message;
+    $('form-error').hidden = false;
+  }
+}
+
+function updateFromForm({ report = false } = {}) {
   updateFieldVisibility();
   cancelMapAction();
   pausePlayback();
   previewDistance = 0;
   activePoint = '';
+  clearFormErrors();
   try {
     plan = validatePlan(formPlan());
     valid = true;
-    $('form-error').hidden = true;
+    draftError = null;
     render();
     persist();
   } catch (error) {
     valid = false;
-    $('form-error').textContent = error.message;
-    $('form-error').hidden = false;
-    $('route-group').style.display = 'none';
-    $('selected-guide').hidden = true;
-    $('session-panel').hidden = true;
-    $('totals').hidden = true;
-    $('previous').disabled = true;
-    $('next').disabled = true;
-    $('share').disabled = true;
-    $('choose-start').disabled = true;
-    $('place-anchor').disabled = true;
-    $('usual-start').disabled = true;
-    $('play-preview').disabled = true;
-    $('distance-progress').disabled = true;
-    $('point-picker').disabled = true;
-    $('map-heading').textContent = 'Revisa los datos del plan';
-    $('selected-time').textContent = '—';
-    $('selected-pace').textContent = '';
-    $('step-counter').textContent = '—';
+    draftError = error;
+    render();
+    if (report) showFormError();
   }
 }
 
 function drawMap() {
-  if (!valid || !session || (mapView === 'distance' && !distanceValid)) return;
+  if (!session || (mapView === 'distance' && !distanceValid)) return;
   const displayed = mapView === 'distance' ? buildSession({ ...plan, blocks: [{ count: 1, distance: exploreDistance }] }) : session;
   mapStops = renderTrackMap({ plan, session: displayed, selected: mapView === 'distance' ? 0 : selected, calibration, view: mapView,
     filter: markerFilter, activePoint, previewDistance, previewMax,
@@ -221,7 +262,10 @@ function render() {
   $('map-position-help').hidden = distanceMode;
   $('workout-controls').hidden = mapView !== 'all' && mapView !== 'one';
   $('totals').hidden = false;
-  $('share').disabled = false;
+  $('share').disabled = !valid && (mapView === 'all' || mapView === 'one');
+  $('workout-status').textContent = valid ? (storageWarningShown ? 'No se pudo guardar en este navegador. Usa Compartir vista.' : 'Los cambios se guardan en este navegador.') : 'Hay un dato pendiente. El mapa conserva tu última sesión válida.';
+  $('workout-status').classList.toggle('pending', !valid);
+  $('review-fields').hidden = valid;
   $('choose-start').disabled = false;
   $('place-anchor').disabled = false;
   $('usual-start').disabled = false;
@@ -298,7 +342,6 @@ function cancelMapAction() {
 }
 
 function beginMapAction(action, message) {
-  if (!valid) return;
   pausePlayback();
   mapAction = action;
   $('map-action').hidden = false;
@@ -309,7 +352,7 @@ function beginMapAction(action, message) {
 }
 
 function clickMap(event) {
-  if (!mapAction || !valid) return;
+  if (!mapAction) return;
   const transform = $('track-map').getScreenCTM();
   if (!transform) return;
   const rawPoint = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
@@ -318,8 +361,8 @@ function clickMap(event) {
   if (mapAction.type === 'start') {
     const station = distanceAtFraction(nearest.fraction, session.length, calibration[plan.lane]);
     // Rounding must not turn a valid point just before zero into a full lap.
-    $('start').value = mod(Math.round(station * 10) / 10, session.length);
-    updateFromForm();
+    setInitialStart(mod(Math.round(station * 10) / 10, session.length));
+    cancelMapAction();
     notify('Salida elegida en el mapa. Su ubicación es aproximada entre referencias medidas.');
     return;
   }
@@ -342,7 +385,7 @@ function pausePlayback(message) {
   if (wasPlaying) cancelAnimationFrame(animationFrame);
   animationFrame = null;
   lastFrame = 0;
-  $('play-preview').textContent = previewDistance >= previewMax ? 'Repetir recorrido' : 'Reproducir recorrido';
+  $('play-preview').textContent = previewDistance >= previewMax ? 'Volver a animar' : 'Animar recorrido';
   $('play-preview').setAttribute('aria-pressed', 'false');
   $('selected-guide').setAttribute('aria-live', drag ? 'off' : 'polite');
   if (message || wasPlaying) $('play-status').textContent = message || 'Pausado · explora cualquier distancia con el deslizador.';
@@ -366,7 +409,6 @@ function animatePreview(timestamp) {
 }
 
 function setView(view) {
-  if (!valid) return;
   pausePlayback();
   cancelMapAction();
   activePoint = '';
@@ -382,7 +424,8 @@ function setInitialStart(station, save = true) {
   pausePlayback();
   previewDistance = 0;
   activePoint = '';
-  render();
+  if (draftError?.field === 'start') updateFromForm();
+  else render();
   if (save) persist();
 }
 
@@ -395,7 +438,7 @@ function stationAtPointer(event) {
 }
 
 function startDrag(event) {
-  if (!valid || mapAction || !event.isPrimary || event.button !== 0) return;
+  if (mapAction || !event.isPrimary || event.button !== 0) return;
   event.preventDefault();
   event.stopPropagation();
   pausePlayback();
@@ -426,7 +469,6 @@ function finishDrag(event, cancelled = false) {
 }
 
 function choosePoint(key, keyboard = false) {
-  if (!valid) return;
   const stop = mapStops.find(item => item.key === key);
   if (!stop) { activePoint = ''; drawMap(); return; }
   activePoint = key;
@@ -446,7 +488,22 @@ writeForm();
 render();
 if (loadedMessage) notify(loadedMessage);
 
-$('plan-form').addEventListener('submit', event => event.preventDefault());
+$('plan-form').addEventListener('submit', event => {
+  event.preventDefault();
+  updateFromForm({ report: true });
+  if (!valid) { showFormError(true); return; }
+  setView('all');
+  $('workout-editor').open = false;
+  $('track-map').focus({ preventScroll: true });
+  $('track-map').scrollIntoView({ block: 'start', behavior: 'auto' });
+});
+$('plan-form').addEventListener('focusout', event => {
+  // Keep a pointer action stable: inserting an error before mouseup can move
+  // the button away from the pointer and swallow the user's click.
+  const activatingControl = event.relatedTarget?.closest('button, summary, select, a, [role="button"]');
+  if (draftError && !activatingControl) showFormError();
+});
+$('review-fields').addEventListener('click', () => showFormError(true));
 $('plan-form').addEventListener('input', event => {
   if (event.target.id !== 'preset') {
     if (event.target.classList.contains('block-count') || event.target.classList.contains('block-distance')) $('preset').value = 'custom';
@@ -462,19 +519,28 @@ $('preset').addEventListener('change', () => {
   selected = 0;
   updateFromForm();
 });
-$('add-block').addEventListener('click', () => { if ($('blocks').children.length >= 20) return; addBlock({ count: 1, distance: 200 }); $('preset').value = 'custom'; updateFromForm(); });
+$('add-block').addEventListener('click', () => {
+  if ($('blocks').children.length >= 20) return;
+  addBlock({ count: 1, distance: 200 });
+  $('preset').value = 'custom';
+  updateFromForm();
+  $('blocks').lastElementChild.querySelector('.block-count').focus();
+});
 $('blocks').addEventListener('click', event => {
   if (!event.target.closest('.remove-block') || $('blocks').children.length <= 1) return;
-  event.target.closest('.block-row').remove();
+  const row = event.target.closest('.block-card');
+  const index = [...$('blocks').children].indexOf(row);
+  row.remove();
   updateBlockLabels();
   $('preset').value = 'custom';
   updateFromForm();
+  $('blocks').children[Math.min(index, $('blocks').children.length - 1)].querySelector('.block-count').focus();
 });
-$('previous').addEventListener('click', () => { if (valid) { selected = Math.max(0, selected - 1); mapView = 'one'; activePoint = ''; render(); } });
-$('next').addEventListener('click', () => { if (valid) { selected = Math.min(session.rows.length - 1, selected + 1); mapView = 'one'; activePoint = ''; render(); } });
+$('previous').addEventListener('click', () => { selected = Math.max(0, selected - 1); mapView = 'one'; activePoint = ''; render(); });
+$('next').addEventListener('click', () => { selected = Math.min(session.rows.length - 1, selected + 1); mapView = 'one'; activePoint = ''; render(); });
 $('session-rows').addEventListener('click', event => {
   const button = event.target.closest('[data-select]');
-  if (button && valid) { selected = Number(button.dataset.select); mapView = 'one'; activePoint = ''; pausePlayback(); render(); }
+  if (button) { selected = Number(button.dataset.select); mapView = 'one'; activePoint = ''; pausePlayback(); render(); }
 });
 $('choose-start').addEventListener('click', () => beginMapAction({ type: 'start' }, 'Toca la pista para elegir tu salida aproximada.'));
 $('place-anchor').addEventListener('click', () => {
@@ -488,7 +554,7 @@ $('reset-anchors').addEventListener('click', () => {
   calibration[plan.lane] = defaultAnchors(plan.lane);
   cancelMapAction();
   persist();
-  if (valid) render();
+  render();
 });
 $('cancel-map-action').addEventListener('click', cancelMapAction);
 $('track-map').addEventListener('click', event => {
@@ -525,20 +591,23 @@ $('distance-controls').addEventListener('click', event => {
 });
 $('explore-distance').addEventListener('input', () => chooseDistance($('explore-distance').value, false));
 $('explore-distance').addEventListener('change', () => chooseDistance($('explore-distance').value));
-$('marker-filter').addEventListener('change', () => { markerFilter = $('marker-filter').value; activePoint = ''; if (valid) { render(); persist(); } });
+$('marker-filter').addEventListener('change', () => { markerFilter = $('marker-filter').value; activePoint = ''; render(); persist(); });
 $('show-ticks').addEventListener('change', () => { drawMap(); persist(); });
 $('point-picker').addEventListener('change', () => choosePoint($('point-picker').value));
 $('point-series').addEventListener('change', () => {
-  if ($('point-series').value === '' || !valid) return;
+  if ($('point-series').value === '') return;
   selected = Number($('point-series').value);
   setView('one');
 });
 $('map-lane-select').addEventListener('change', () => {
-  $('plan-form').querySelector('input[name="lane"][value="' + $('map-lane-select').value + '"]').checked = true;
+  const lane = Number($('map-lane-select').value);
+  plan = validatePlan({ ...plan, lane, start: mod(plan.start, LAP_LENGTHS[lane]) });
+  if (draftError?.field !== 'start') $('start').value = plan.start;
   updateFromForm();
+  if (!valid) persist();
 });
 $('usual-start').addEventListener('click', () => {
-  if (valid) setInitialStart(distanceAtFraction(defaultAnchors(plan.lane)[0].fraction, session.length, calibration[plan.lane]));
+  setInitialStart(distanceAtFraction(defaultAnchors(plan.lane)[0].fraction, session.length, calibration[plan.lane]));
 });
 $('expand-map').addEventListener('click', () => {
   const expanded = document.querySelector('.workspace').classList.toggle('map-expanded');
@@ -553,7 +622,7 @@ $('initial-start-handle').addEventListener('pointerup', event => finishDrag(even
 $('initial-start-handle').addEventListener('pointercancel', event => finishDrag(event, true));
 $('initial-start-handle').addEventListener('lostpointercapture', event => finishDrag(event, true));
 $('initial-start-handle').addEventListener('keydown', event => {
-  if (!valid || !['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
   const step = event.shiftKey ? 10 : 1;
   const station = event.key === 'Home' ? 0 : event.key === 'End' ? session.length - .1
@@ -561,12 +630,12 @@ $('initial-start-handle').addEventListener('keydown', event => {
   setInitialStart(station);
 });
 $('play-preview').addEventListener('click', () => {
-  if (!valid || mapView !== 'km') return;
+  if (mapView !== 'km') return;
   if (animationFrame !== null) { pausePlayback(); return; }
   if (previewDistance >= previewMax) previewDistance = 0;
   activePoint = '';
   drawMap();
-  $('play-preview').textContent = 'Pausar recorrido';
+  $('play-preview').textContent = 'Pausar animación';
   $('play-preview').setAttribute('aria-pressed', 'true');
   $('selected-guide').setAttribute('aria-live', 'off');
   $('play-status').textContent = 'Simulación acelerada · 1 km cada 5 segundos. No representa tu posición real.';
@@ -578,10 +647,9 @@ $('km-distance').addEventListener('change', () => {
   previewDistance = Math.min(previewDistance, previewMax);
   updateKilometerRange();
   activePoint = '';
-  if (valid) { render(); persist(); }
+  render(); persist();
 });
 $('distance-progress').addEventListener('input', () => {
-  if (!valid) return;
   pausePlayback();
   activePoint = '';
   $('point-detail').hidden = true;
@@ -592,7 +660,7 @@ $('distance-progress').addEventListener('input', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { finishDrag(null, true); pausePlayback(); } });
 $('share').addEventListener('click', async () => {
-  if (!valid) return;
+  if ($('share').disabled) return;
   const url = new URL(location.href);
   url.hash = new URLSearchParams({ session: JSON.stringify(packageState()) }).toString();
   try {

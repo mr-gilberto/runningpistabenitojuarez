@@ -80,6 +80,18 @@ test('time formatting carries into minutes before adding a decimal', () => {
   assert.equal(formatPace(299.8), '5:00 /km');
 });
 
+test('validation identifies the exact field so a form can explain and focus an error', () => {
+  const cases = [
+    [{ blocks: [{ count: 2, distance: 100 }, { count: 0, distance: 400 }] }, 'blocks.1.count'],
+    [{ blocks: [{ count: 6, distance: NaN }] }, 'blocks.0.distance'],
+    [{ target: { mode: 'pace', pace: '4:', seconds: 30 } }, 'target.pace'],
+    [{ target: { mode: 'seconds', pace: '5:00', seconds: -1 } }, 'target.seconds'],
+    [{ recovery: { mode: 'jog', distance: NaN } }, 'recovery.distance'],
+    [{ start: 350 }, 'start'],
+  ];
+  for (const [changes, field] of cases) assert.throws(() => validatePlan(plan(changes)), error => error.field === field);
+});
+
 test('calibration interpolates through measured points and wraps around a displaced origin', () => {
   const anchors = validateAnchors([
     { distance: 0, fraction: 0.8, measured: true },

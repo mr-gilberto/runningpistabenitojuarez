@@ -23,38 +23,41 @@ export function parsePace(value) {
   return seconds;
 }
 
-function numberIn(value, min, max, message, integer = false) {
+const invalidPlan = (message, field) => Object.assign(new Error(message), { field });
+
+function numberIn(value, min, max, message, integer = false, field = '') {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
-    throw new Error(message);
+    throw invalidPlan(message, field);
   }
   return value;
 }
 
 export function validatePlan(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('El entrenamiento no es válido.');
-  const lane = numberIn(raw.lane, 0, 2, 'Selecciona un carril válido.', true);
-  const start = numberIn(raw.start, 0, LAP_LENGTHS[lane], 'Revisa la posición de salida.');
-  if (start >= LAP_LENGTHS[lane]) throw new Error('La salida debe ser menor que la longitud de una vuelta.');
-  if (![1, -1].includes(raw.direction)) throw new Error('Selecciona el sentido de carrera.');
-  if (!Array.isArray(raw.blocks) || !raw.blocks.length || raw.blocks.length > 20) throw new Error('Agrega entre 1 y 20 bloques.');
-  const blocks = raw.blocks.map(block => ({
-    count: numberIn(block?.count, 1, 50, 'Cada bloque necesita entre 1 y 50 repeticiones enteras.', true),
-    distance: numberIn(block?.distance, 1, 10000, 'Cada serie debe medir entre 1 y 10,000 metros.'),
+  const lane = numberIn(raw.lane, 0, 2, 'Selecciona un carril válido.', true, 'lane');
+  const start = numberIn(raw.start, 0, LAP_LENGTHS[lane], 'Revisa la posición de salida.', false, 'start');
+  if (start >= LAP_LENGTHS[lane]) throw invalidPlan('La salida debe ser menor que la longitud de una vuelta.', 'start');
+  if (![1, -1].includes(raw.direction)) throw invalidPlan('Selecciona el sentido de carrera.', 'direction');
+  if (!Array.isArray(raw.blocks) || !raw.blocks.length || raw.blocks.length > 20) throw invalidPlan('Agrega entre 1 y 20 grupos de series.', 'blocks');
+  const blocks = raw.blocks.map((block, index) => ({
+    count: numberIn(block?.count, 1, 50, 'Escribe entre 1 y 50 repeticiones enteras.', true, 'blocks.' + index + '.count'),
+    distance: numberIn(block?.distance, 1, 10000, 'Escribe entre 1 y 10,000 metros por serie.', false, 'blocks.' + index + '.distance'),
   }));
-  if (blocks.reduce((total, block) => total + block.count, 0) > 200) throw new Error('El máximo es de 200 series por entrenamiento.');
-  if (!['pace', 'seconds'].includes(raw.target?.mode)) throw new Error('Selecciona ritmo o segundos.');
+  if (blocks.reduce((total, block) => total + block.count, 0) > 200) throw invalidPlan('El máximo es de 200 series por entrenamiento.', 'blocks');
+  if (!['pace', 'seconds'].includes(raw.target?.mode)) throw invalidPlan('Selecciona ritmo o segundos.', 'target.mode');
   const target = {
     mode: raw.target.mode,
     pace: typeof raw.target.pace === 'string' ? raw.target.pace : '5:00',
     seconds: typeof raw.target.seconds === 'number' ? raw.target.seconds : 30,
   };
-  if (target.mode === 'pace') parsePace(target.pace);
-  else numberIn(target.seconds, 0.1, 36000, 'El tiempo por serie debe estar entre 0.1 y 36,000 segundos.');
-  if (!['stay', 'jog', 'fixed'].includes(raw.recovery?.mode)) throw new Error('Selecciona cómo te recuperas.');
+  if (target.mode === 'pace') {
+    try { parsePace(target.pace); } catch (error) { throw invalidPlan(error.message, 'target.pace'); }
+  } else numberIn(target.seconds, 0.1, 36000, 'El tiempo por serie debe estar entre 0.1 y 36,000 segundos.', false, 'target.seconds');
+  if (!['stay', 'jog', 'fixed'].includes(raw.recovery?.mode)) throw invalidPlan('Selecciona cómo te recuperas.', 'recovery.mode');
   const recovery = {
     mode: raw.recovery.mode,
     distance: raw.recovery.mode === 'jog'
-      ? numberIn(raw.recovery.distance, 0, 10000, 'El trote debe medir entre 0 y 10,000 metros.')
+      ? numberIn(raw.recovery.distance, 0, 10000, 'El trote debe medir entre 0 y 10,000 metros.', false, 'recovery.distance')
       : 0,
   };
   return { lane, start, direction: raw.direction, blocks, target, recovery };

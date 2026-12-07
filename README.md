@@ -20,6 +20,10 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Al volver, recupera la última vista, distancia, carril, salida, marcas cada 50 m, filtro de puntos y distancia del explorador por kilómetros. Las tres últimas distancias personalizadas quedan como botones. Se guarda en el mismo navegador, sin cuentas.
 - Consultar una distancia no modifica los bloques del entrenamiento guardado. El carril y la salida se comparten entre las vistas.
 - **Mis series** conserva el entrenamiento completo. Su editor empieza cerrado para reutilizar la sesión guardada. Al abrirlo permite editar repeticiones, metros por serie, ritmo y recuperación. El resumen de repeticiones, distancias y vueltas sigue visible al ampliar el mapa o cerrar el editor.
+- **Armar o editar sesión** presenta grupos con número de series y metros por serie. El carril se elige una sola vez, arriba del mapa. Los ejemplos permiten precargar una sesión y **Agregar otra distancia** crea otro grupo.
+- **¿Dónde empieza la siguiente serie?** explica las tres recuperaciones con lenguaje directo. Ritmo, tiempo, salida precisa y sentido permanecen en secciones plegables.
+- **Ver en la pista** cierra el editor y lleva el foco al mapa; también funciona con Enter. Agregar o quitar grupos mantiene el foco en un campo disponible. Los campos tienen etiquetas propias y los botones del editor miden al menos 44 px de alto.
+- Un campo incompleto conserva el último mapa válido y muestra un estado pendiente. Al salir del campo o intentar ver la sesión, el error se asocia al control correspondiente mediante `aria-describedby` y `aria-invalid`. **Revisar dato** abre la sección necesaria y enfoca el campo. Los borradores inválidos no reemplazan la sesión guardada; las consultas de distancia y kilómetros siguen disponibles.
 - Carril interior: 350 m. Medio: 357 m. Exterior: 364 m. Longitudes proporcionadas por el usuario, medidas físicamente.
 - Bloques editables de repeticiones y distancia. Incluye plantillas de 100, 200, 400, 800 y 1,000 m y una escalera.
 - Objetivo por ritmo en min:seg/km o por segundos para cada repetición.
@@ -92,4 +96,4 @@ Con Node.js 18 o posterior:
 
     npm test
 
-Las pruebas cubren las tres longitudes, continuidad entre series, recuperación, sentido inverso, ritmo y tiempo, validación, vueltas completas, calibración circular, coincidencias de puntos, kilómetros, distribución de etiquetas en móvil y escritorio, y recuperación y validación de preferencias.
+Las pruebas cubren las tres longitudes, continuidad entre series, recuperación, sentido inverso, ritmo y tiempo, validación e identificación del campo incorrecto, vueltas completas, calibración circular, coincidencias de puntos, kilómetros, distribución de etiquetas en móvil y escritorio, y recuperación y validación de preferencias.
