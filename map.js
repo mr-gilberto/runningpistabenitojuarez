@@ -3,18 +3,37 @@ import { mod } from './core.js';
 export const MAP_WIDTH = 1148;
 export const MAP_HEIGHT = 1393;
 
-// Regular, rotated ellipses make the schematic easy to read. Pixel arc length
-// is a visual estimate; it is not a ground survey or a georeferenced measurement.
+// The reference has two long parallel straights joined by round bends.
+// Pixel arc length is a visual estimate; it is not a ground survey or a
+// georeferenced measurement. Measured lap lengths remain in core.js.
+export const TRACK_SHAPE = { centerX: 558, centerY: 663, radius: 344, straight: 411, rotation: 8.7 * Math.PI / 180 };
+
 function makeTrace(lane) {
-  const radiusX = 330 + lane * 9;
-  const radiusY = 560 + lane * 9;
-  const rotation = 7 * Math.PI / 180;
+  const radius = TRACK_SHAPE.radius + lane * 9;
+  const straight = TRACK_SHAPE.straight;
+  const quarter = Math.PI * radius / 2;
+  const total = 2 * straight + 4 * quarter;
   const points = Array.from({ length: 720 }, (_, index) => {
-    const angle = Math.PI / 2 - index / 720 * 2 * Math.PI;
-    const x = radiusX * Math.cos(angle);
-    const y = radiusY * Math.sin(angle);
-    return { x: 570 + x * Math.cos(rotation) - y * Math.sin(rotation),
-      y: 690 + x * Math.sin(rotation) + y * Math.cos(rotation) };
+    let distance = index / 720 * total;
+    let x; let y; let angle;
+    if (distance < quarter) {
+      angle = Math.PI / 2 - distance / radius;
+      x = radius * Math.cos(angle); y = straight / 2 + radius * Math.sin(angle);
+    } else if ((distance -= quarter) < straight) {
+      x = radius; y = straight / 2 - distance;
+    } else if ((distance -= straight) < 2 * quarter) {
+      angle = -distance / radius;
+      x = radius * Math.cos(angle); y = -straight / 2 + radius * Math.sin(angle);
+    } else if ((distance -= 2 * quarter) < straight) {
+      x = -radius; y = -straight / 2 + distance;
+    } else {
+      distance -= straight;
+      angle = Math.PI - distance / radius;
+      x = radius * Math.cos(angle); y = straight / 2 + radius * Math.sin(angle);
+    }
+    const rotation = TRACK_SHAPE.rotation;
+    return { x: TRACK_SHAPE.centerX + x * Math.cos(rotation) - y * Math.sin(rotation),
+      y: TRACK_SHAPE.centerY + x * Math.sin(rotation) + y * Math.cos(rotation) };
   });
   points.push({ ...points[0] });
   const cumulative = [0];
@@ -28,10 +47,12 @@ export const TRACES = [0, 1, 2].map(makeTrace);
 const usualStart = { x: 873, y: 287 };
 export const defaultAnchors = (lane = 0) => [{ distance: 0, fraction: nearestFraction(TRACES[lane], usualStart).fraction, measured: false }];
 export const defaultCalibration = () => [0, 1, 2].map(defaultAnchors);
+const ellipseDefaultFractions = [0.4034807687498705, 0.4023491333384299, 0.4012387348426536];
 
 export function upgradeDefaultAnchors(anchors, lane) {
   // Only replace the original unmeasured default. Preserve all user measurements.
-  return anchors.length === 1 && !anchors[0].measured && anchors[0].fraction === 0
+  return anchors.length === 1 && !anchors[0].measured
+    && (anchors[0].fraction === 0 || Math.abs(anchors[0].fraction - ellipseDefaultFractions[lane]) < 1e-8)
     ? defaultAnchors(lane) : anchors;
 }
 
@@ -117,6 +138,18 @@ export function nearestFraction(trace, point) {
 
 export function pointAtDistance(lane, station, length, anchors) {
   return pointAtFraction(TRACES[lane], fractionAtDistance(station, length, anchors));
+}
+
+export function describeTrackPoint(lane, station, length, anchors) {
+  const point = pointAtDistance(lane, station, length, anchors);
+  const dx = point.x - TRACK_SHAPE.centerX;
+  const dy = point.y - TRACK_SHAPE.centerY;
+  const rotation = TRACK_SHAPE.rotation;
+  const x = dx * Math.cos(rotation) + dy * Math.sin(rotation);
+  const y = -dx * Math.sin(rotation) + dy * Math.cos(rotation);
+  if (y < -TRACK_SHAPE.straight / 2 - 1) return 'Curva superior · lado ' + (x >= 0 ? 'derecho' : 'izquierdo');
+  if (y > TRACK_SHAPE.straight / 2 + 1) return 'Curva inferior · lado ' + (x >= 0 ? 'derecho' : 'izquierdo');
+  return 'Recta ' + (x >= 0 ? 'derecha' : 'izquierda') + (Math.abs(y) < 60 ? ' · entre las canchas' : y < 0 ? ' · cancha superior' : ' · cancha inferior');
 }
 
 export function routePath(lane, start, distance, direction, length, anchors) {

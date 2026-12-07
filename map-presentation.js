@@ -21,7 +21,7 @@ function overlap(a, b) {
     * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 }
 
-export function layoutLabels(items, width, height, blockers = []) {
+export function layoutLabels(items, width, height, blockers = [], trackAreas = []) {
   const margin = 8;
   const top = 53;
   const bottom = height - 47;
@@ -51,7 +51,8 @@ export function layoutLabels(items, width, height, blockers = []) {
       const edgeY = Math.max(candidate.y, Math.min(candidate.y + candidate.height, item.y));
       const collision = [...placed, ...blockers].reduce((total, box) => total + overlap(candidate, box), 0);
       if (collision > .001) continue;
-      const cost = (edgeX - item.x) ** 2 + (edgeY - item.y) ** 2;
+      const trackCover = trackAreas.reduce((total, box) => total + overlap(candidate, box), 0);
+      const cost = (edgeX - item.x) ** 2 + (edgeY - item.y) ** 2 + trackCover * 24;
       if (cost < bestCost) { best = candidate; bestCost = cost; }
     }
     if (best) placed.push({ ...item, ...best });

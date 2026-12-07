@@ -20,14 +20,15 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Bloques editables de repeticiones y distancia. Incluye plantillas de 100, 200, 400, 800 y 1,000 m y una escalera.
 - Objetivo por ritmo en min:seg/km o por segundos para cada repetición.
 - Recuperación en la llegada, trote de distancia conocida o regreso a la salida inicial.
-- Ambos sentidos de carrera. Las referencias de posición siempre crecen en sentido antihorario.
+- Ambos sentidos de carrera. La calibración física se mide en sentido antihorario; las posiciones del entrenamiento siguen el sentido de carrera elegido.
 - Selección manual de la serie, persistencia local y enlaces que precargan el entrenamiento y la calibración.
 
 ## Mapa interactivo
 
 - Carril medio como valor inicial para sesiones nuevas. Las sesiones guardadas conservan el carril elegido.
 - Referencia 0 habitual en la curva superior derecha del esquema. La actualización conserva las referencias físicas registradas.
-- Óvalo regular inclinado, con tres carriles y flechas de sentido.
+- Pista con dos rectas paralelas largas y dos curvas redondeadas, inclinada como la referencia visual. Conserva tres carriles y flechas de sentido.
+- Las dos canchas interiores ayudan a orientarse. Al seleccionar una marca, el detalle identifica la recta o curva y su relación con las canchas.
 - La vista inicial muestra el final de todas las series. Se puede cambiar a inicios, ambos extremos o una sola serie.
 - Las etiquetas muestran metros dentro de una vuelta desde la salida del entrenamiento: por ejemplo, «100 m · Final serie 1». Las coincidencias se agrupan y su detalle explica las series relacionadas con frases completas.
 - La tabla y el resumen usan esa misma distancia relativa, también después de arrastrar el inicio o cambiar el sentido. La posición de calibración sigue disponible en la configuración avanzada.
@@ -52,7 +53,9 @@ El tiempo mostrado es un objetivo calculado. La aplicación no detecta la posici
 
 El cálculo usa la longitud de cada carril. Por ejemplo, 400 m equivalen a una vuelta más 50, 43 o 36 m, respectivamente.
 
-La pista vectorial usa óvalos regulares con la orientación general de la referencia visual, pero no es un levantamiento topográfico. La longitud total no permite localizar con precisión un punto sobre una imagen o esquema.
+La pista vectorial aproxima la forma y orientación de la referencia mediante rectas y curvas, pero no es un levantamiento topográfico. La longitud total no permite localizar con precisión un punto sobre una imagen o esquema.
+
+Las referencias físicas registradas se conservan al actualizar el dibujo. Los orígenes predeterminados sin medir se ajustan al inicio habitual de la curva superior derecha.
 
 Para afinar el esquema de cada carril:
 

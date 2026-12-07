@@ -75,12 +75,11 @@
             </defs>
             <rect width="1148" height="1393" fill="url(#grass)"></rect>
             <path id="track-infield" class="track-infield"></path>
-            <g class="field-lines" transform="rotate(7 570 670)" aria-hidden="true">
-              <rect x="353" y="262" width="434" height="815"></rect><path d="M353 669.5H787"></path>
-              <circle cx="570" cy="669.5" r="69"></circle><circle class="field-spot" cx="570" cy="669.5" r="4"></circle>
-              <path d="M442 262V397H698V262M442 1077V942H698V1077M506 262V311H634V262M506 1077V1028H634V1077"></path>
-              <path d="M540 262V247H600V262M540 1077V1092H600V1077"></path>
+            <g class="field-lines" transform="translate(-12 -7) rotate(8.7 570 670)" aria-hidden="true">
+              <g id="upper-court"><rect x="353" y="280" width="434" height="360"></rect><path d="M353 460H787M442 280V350H698V280M442 640V570H698V640M530 280V305H610V280M530 640V615H610V640"></path><circle cx="570" cy="460" r="45"></circle><circle class="field-spot" cx="570" cy="460" r="3"></circle></g>
+              <g transform="translate(0 420)"><use href="#upper-court"></use></g>
             </g>
+            <g id="landmark-labels" aria-hidden="true"></g>
             <path id="track-surface" class="track-surface"></path>
             <g id="lane-lines"></g><g id="route-group">
               <path id="full-work" class="full-work"></path><path id="work-path" class="work-path"></path>

@@ -1,5 +1,5 @@
 import { formatMeters, formatTrackDistance, positionInLap, kilometerStops, mod } from './core.js';
-import { MAP_WIDTH, MAP_HEIGHT, TRACES, pointAtDistance, routePath } from './map.js';
+import { MAP_WIDTH, MAP_HEIGHT, TRACK_SHAPE, TRACES, pointAtDistance, describeTrackPoint, routePath } from './map.js';
 import { groupSessionStops, layoutLabels, seriesText } from './map-presentation.js';
 
 const $ = id => document.getElementById(id);
@@ -101,7 +101,16 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const labels = layoutLabels(visible.map(stop => ({
     ...stop, ...local(point(stop.station)), width: bounds.width < 450 ? 124 : 132,
     height: Math.max(44, 28 + stopLines(stop).length * 13),
-  })), bounds.width, bounds.height, blockers);
+  })), bounds.width, bounds.height, blockers, TRACES[plan.lane].points.filter((_, index) => index % 11 === 0).map(item => {
+    const mark = local(item); return { x: mark.x - 11, y: mark.y - 11, width: 22, height: 22 };
+  }));
+  $('landmark-labels').innerHTML = [
+    { label: 'CANCHA SUPERIOR', offset: -210 },
+    { label: 'CANCHA INFERIOR', offset: 210 },
+  ].map(item => ({ ...item, x: TRACK_SHAPE.centerX - item.offset * Math.sin(TRACK_SHAPE.rotation), y: TRACK_SHAPE.centerY + item.offset * Math.cos(TRACK_SHAPE.rotation) })).filter(item => {
+    const mark = local(item);
+    return !labels.some(label => mark.x + 60 > label.x && mark.x - 60 < label.x + label.width && mark.y + 10 > label.y && mark.y - 10 < label.y + label.height);
+  }).map(item => '<text class="landmark-label" x="' + item.x + '" y="' + item.y + '" text-anchor="middle" font-size="' + 10 / scale + '">' + item.label + '</text>').join('');
   $('stop-labels').innerHTML = labels.map(label => {
     const mark = point(label.station);
     const box = natural(label);
@@ -137,7 +146,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     const dx = after.x - before.x; const dy = after.y - before.y;
     const norm = Math.hypot(dx, dy);
     let nx = -dy / norm; let ny = dx / norm;
-    if (nx * (a.x - 570) + ny * (a.y - 670) < 0) { nx = -nx; ny = -ny; }
+    if (nx * (a.x - TRACK_SHAPE.centerX) + ny * (a.y - TRACK_SHAPE.centerY) < 0) { nx = -nx; ny = -ny; }
     const tag = { x: a.x + nx * 21 / scale, y: a.y + ny * 21 / scale };
     const tagLocal = local(tag);
     const clear = !labels.some(label => tagLocal.x > label.x - 20 && tagLocal.x < label.x + label.width + 20 && tagLocal.y > label.y - 12 && tagLocal.y < label.y + label.height + 12)
@@ -151,7 +160,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   }).join('');
   const measured = anchors.filter(anchor => anchor.measured).length;
   $('calibration-status').textContent = measured
-    ? measured + ' referencias físicas en este carril. Las posiciones entre referencias son interpoladas.'
+    ? measured + (measured === 1 ? ' referencia física en este carril.' : ' referencias físicas en este carril.') + ' Las posiciones entre referencias son interpoladas.'
     : 'Esquema orientativo. El inicio habitual está en la curva superior derecha. Las marcas físicas medidas ayudan a afinar las posiciones.';
   $('anchor-list').innerHTML = anchors.filter(anchor => anchor.measured).map(anchor => '<span>' + formatMeters(anchor.distance) + ' m</span>').join('');
   const priorPicker = $('point-picker').value;
@@ -163,7 +172,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   $('point-detail').hidden = !active;
   if (active) {
     $('point-title').textContent = active.kilometers ? 'Aquí terminas el kilómetro ' + active.kilometers.join(', ') : formatMeters(relative(active.station)) + ' m dentro de la vuelta desde tu salida';
-    const descriptions = [];
+    const descriptions = [describeTrackPoint(plan.lane, active.station, session.length, anchors) + '.'];
     if (active.kilometers) descriptions.push('Final del kilómetro ' + active.kilometers.join(', ') + '.');
     if (active.starts.length) descriptions.push(active.starts.length === 1 ? 'Aquí empieza la serie ' + active.starts[0] + '.' : 'Aquí empiezan las series ' + active.starts.join(', ') + '.');
     if (active.finishes.length) descriptions.push(active.finishes.length === 1 ? 'Aquí termina la serie ' + active.finishes[0] + '.' : 'Aquí terminan las series ' + active.finishes.join(', ') + '.');

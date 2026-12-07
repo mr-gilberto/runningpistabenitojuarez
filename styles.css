@@ -239,6 +239,7 @@ footer { color: var(--muted); font-size: 10px; line-height: 1.7; text-align: cen
 .runner-marker { color: #afd9ff; pointer-events: none; }
 .runner-halo { fill: #acd7ff26; stroke: #b8e0ff8f; stroke-width: 1.2; }
 .runner-marker use { color: #b5ddff; }
+.landmark-label { fill: #cbe0c0; opacity: .58; letter-spacing: .04em; pointer-events: none; }
 .start-letter { fill: #0f392a; font-weight: 800; pointer-events: none; }
 .initial-start-handle:focus-visible .start-grip { stroke: #fff; stroke-width: 5; }
 .runner-marker { fill: #9bceff; stroke: #102b21; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }

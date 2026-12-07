@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, buildSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
-import { TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, pointAtDistance } from '../map.js';
+import { TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, pointAtFraction, pointAtDistance, describeTrackPoint } from '../map.js';
 import { groupSessionStops, layoutLabels } from '../map-presentation.js';
 
 test('new sessions use the middle lane and an upper-right origin', () => {
@@ -13,14 +13,30 @@ test('new sessions use the middle lane and an upper-right origin', () => {
   });
 });
 
-test('the oval is centrally symmetric rather than a hand-traced outline', () => {
-  for (const trace of TRACES) {
+test('the shape has parallel long straights and round ends rather than elliptical sides', () => {
+  const unrotate = point => {
+    const dx = point.x - TRACK_SHAPE.centerX; const dy = point.y - TRACK_SHAPE.centerY;
+    return { x: dx * Math.cos(TRACK_SHAPE.rotation) + dy * Math.sin(TRACK_SHAPE.rotation),
+      y: -dx * Math.sin(TRACK_SHAPE.rotation) + dy * Math.cos(TRACK_SHAPE.rotation) };
+  };
+  TRACES.forEach((trace, lane) => {
+    const radius = TRACK_SHAPE.radius + lane * 9;
+    const right = [.20, .25, .30].map(fraction => unrotate(pointAtFraction(trace, fraction)));
+    const left = [.70, .75, .80].map(fraction => unrotate(pointAtFraction(trace, fraction)));
+    right.forEach(point => assert.ok(Math.abs(point.x - radius) < 1e-6));
+    left.forEach(point => assert.ok(Math.abs(point.x + radius) < 1e-6));
+    assert.ok(Math.abs(right[0].y - right[2].y) > 250);
+    for (const fraction of [.05, .45, .55, .95]) {
+      const point = unrotate(pointAtFraction(trace, fraction));
+      const centerY = point.y < 0 ? -TRACK_SHAPE.straight / 2 : TRACK_SHAPE.straight / 2;
+      assert.ok(Math.abs(Math.hypot(point.x, point.y - centerY) - radius) < .02);
+    }
     const half = (trace.points.length - 1) / 2;
     for (let index = 0; index < half; index += 30) {
-      assert.ok(Math.abs(trace.points[index].x + trace.points[index + half].x - 1140) < 1e-8);
-      assert.ok(Math.abs(trace.points[index].y + trace.points[index + half].y - 1380) < 1e-8);
+      assert.ok(Math.abs(trace.points[index].x + trace.points[index + half].x - 2 * TRACK_SHAPE.centerX) < 1e-8);
+      assert.ok(Math.abs(trace.points[index].y + trace.points[index + half].y - 2 * TRACK_SHAPE.centerY) < 1e-8);
     }
-  }
+  });
 });
 
 test('origin upgrade preserves measured and custom references', () => {
@@ -29,6 +45,29 @@ test('origin upgrade preserves measured and custom references', () => {
   assert.equal(upgradeDefaultAnchors(measured, 1), measured);
   const custom = [{ distance: 0, fraction: .45, measured: false }];
   assert.equal(upgradeDefaultAnchors(custom, 1), custom);
+  assert.deepEqual(upgradeDefaultAnchors([{ distance: 0, fraction: .4023491333384299, measured: false }], 1), defaultAnchors(1));
+  const measuredEllipse = [{ distance: 0, fraction: .4023491333384299, measured: true }];
+  assert.equal(upgradeDefaultAnchors(measuredEllipse, 1), measuredEllipse);
+});
+
+test('point details describe recognizable track zones', () => {
+  const anchors = [{ distance: 0, fraction: 0, measured: true }];
+  assert.equal(describeTrackPoint(0, 350 * .25, 350, anchors), 'Recta derecha · entre las canchas');
+  assert.equal(describeTrackPoint(0, 350 * .75, 350, anchors), 'Recta izquierda · entre las canchas');
+  assert.ok(describeTrackPoint(0, 175, 350, anchors).startsWith('Curva superior'));
+  assert.ok(describeTrackPoint(0, 0, 350, defaultAnchors(0)).startsWith('Curva superior'));
+});
+
+test('label placement prefers leaving the running route unobstructed', () => {
+  const items = [{ x: 60, y: 100, width: 60, height: 44 }];
+  const blockers = [{ x: 52, y: 92, width: 16, height: 16 }];
+  const track = { x: 10, y: 115, width: 70, height: 100 };
+  const cover = box => Math.max(0, Math.min(box.x + box.width, track.x + track.width) - Math.max(box.x, track.x))
+    * Math.max(0, Math.min(box.y + box.height, track.y + track.height) - Math.max(box.y, track.y));
+  const baseline = layoutLabels(items, 300, 570, blockers)[0];
+  const preferred = layoutLabels(items, 300, 570, blockers, [track])[0];
+  assert.ok(cover(baseline) > 0);
+  assert.ok(cover(preferred) < cover(baseline));
 });
 
 test('shared positions retain all start and finish identities', () => {
