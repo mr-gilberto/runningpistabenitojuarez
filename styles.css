@@ -463,6 +463,20 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border: 2px solid #a13
 .series-quick-controls > p { margin-bottom: 8px; font-size: 12px; font-weight: 650; }
 .series-quick-controls input { font-size: 16px; }
 .series-counter:has(input:focus-visible) label { color: var(--forest); }
+.distance-counter { display: grid; gap: 8px; margin-bottom: 14px; }
+.distance-counter > label { font-size: 13px; }
+.large-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.large-stepper button, .large-stepper input { min-height: 56px; font-size: 26px; }
+.large-stepper button { font-size: 30px; }
+.quick-distance-label { font-size: 12px; font-weight: 650; margin-bottom: 8px; }
+.quick-recovery-note { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 12px; }
+.block-card .block-row { grid-template-columns: 132px minmax(0, 1fr); gap: 8px; }
+.block-card .block-row label { min-height: 32px; grid-template-rows: 32px auto; }
+.block-card .block-row [data-field] > label { display: block; height: 32px; margin-bottom: 8px; }
+.workout-summary > span { display: inline-block; white-space: nowrap; }
+.block-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; }
+.block-presets button { min-width: 0; }
+#mixed-series-controls { margin-top: 14px; }
 .form-optional .target-badge { margin-top: 12px; }
 .site-header { padding-top: 16px; padding-bottom: 16px; }
 @media (min-width: 901px) {

@@ -8,7 +8,8 @@ export function readPreferences(raw, fallbackDistance = 100) {
   const recent = Array.isArray(data.customDistances) ? data.customDistances.slice(0, 20) : [];
   return {
     distance,
-    view: data.view === 'one' ? 'all' : ['distance', 'all', 'km'].includes(data.view) ? data.view : 'distance',
+    distanceCount: Number.isInteger(data.distanceCount) && data.distanceCount >= 1 && data.distanceCount <= 50 ? data.distanceCount : 1,
+    view: data.view === 'one' ? 'all' : ['distance', 'all', 'km'].includes(data.view) ? data.view : 'all',
     customDistances: [...new Set([distance, ...recent].filter(value => validDistance(value) && !QUICK_DISTANCES.includes(value)))].slice(0, 3),
     showTicks: typeof data.showTicks === 'boolean' ? data.showTicks : true,
     markerFilter: ['finishes', 'starts', 'both'].includes(data.markerFilter) ? data.markerFilter : 'finishes',
