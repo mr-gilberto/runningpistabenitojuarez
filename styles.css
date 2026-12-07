@@ -264,7 +264,6 @@ footer { color: var(--muted); font-size: 10px; line-height: 1.7; text-align: cen
 input[type="range"] { padding: 0; border: 0; background: transparent; accent-color: var(--forest); }
 #play-status { color: var(--muted); font-size: 10px; line-height: 1.5; }
 .workspace.map-expanded { grid-template-columns: minmax(0, 1fr); }
-.workspace.map-expanded .planner { display: none; }
 .workspace.map-expanded #track-map { height: max(600px, 76vh); }
 .map-focus .site-header, .map-focus .intro, .map-focus .session-panel, .map-focus footer { display: none; }
 .map-focus main { padding: 8px; }
@@ -288,4 +287,38 @@ input[type="range"] { padding: 0; border: 0; background: transparent; accent-col
   .intro h1 { font-size: 24px; }
   .intro { margin-bottom: 16px; }
   .measured { margin-top: 8px; }
+}
+.workspace { grid-template-columns: minmax(0, 1fr); }
+.distance-controls, .workout-controls { padding: 0 25px 18px; }
+.distance-presets { display: flex; flex-wrap: wrap; gap: 7px; }
+.distance-presets button { border: 1px solid var(--line); border-radius: 8px; background: #f7f9f2; color: var(--forest); padding: 10px 14px; min-height: 44px; font-weight: 650; font-size: 13px; }
+.distance-presets button[aria-pressed="true"] { background: var(--forest); color: var(--lime); border-color: var(--forest); }
+.distance-entry { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center; margin-top: 15px; }
+.distance-entry label { font-size: 11px; }
+.distance-result { display: grid; gap: 6px; }
+.distance-result > span { color: var(--muted); font-size: 11px; }
+.distance-result strong { font-size: 23px; letter-spacing: -.025em; }
+.distance-result small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.distance-controls .error { margin-top: 12px; }
+.workout-controls { background: #f8fbf3; border-top: 1px solid var(--line); padding-top: 18px; }
+.workout-controls h3 { font-size: 14px; margin: 0 0 8px; }
+.workout-summary { font-size: 21px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.workout-laps { display: grid; gap: 5px; margin: 9px 0 16px; }
+.workout-laps p { font-size: 13px; line-height: 1.5; color: #49624f; }
+#workout-editor > summary { min-height: 40px; padding-top: 8px; }
+#plan-form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+#plan-form .block-editor, #plan-form .target-fields, #plan-form .advanced, #form-error { grid-column: 1 / -1; }
+.block-row { grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1.5fr) 28px; align-items: end; }
+.block-row > span { padding-bottom: 14px; }
+.block-row label { font-size: 11px; }
+.block-row input { text-align: left; padding-left: 11px; }
+@media (max-width: 740px) {
+  .distance-controls, .workout-controls { padding-left: 16px; padding-right: 16px; }
+  .distance-presets { gap: 6px; }
+  .distance-presets button { padding: 10px 12px; font-size: 12px; }
+  .distance-entry { grid-template-columns: 105px minmax(0, 1fr); gap: 14px; }
+  .distance-result strong { font-size: 20px; }
+  .distance-result small { font-size: 11px; }
+  #plan-form { grid-template-columns: minmax(0, 1fr); }
+  .workout-summary { font-size: 19px; }
 }

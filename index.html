@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#163c2d">
   <meta name="description" content="Planea tus series en la pista Benito Juárez. Tres carriles, referencias visuales y tiempos objetivo.">
-  <title>Pista BJ · Planea tus series</title>
+  <title>Pista BJ · Encuentra tu llegada</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
@@ -16,12 +16,30 @@
     <button id="share" class="button secondary" type="button">Compartir entrenamiento</button>
   </header>
   <main>
-    <div class="intro"><div><p class="eyebrow">TU PISTA. TUS REFERENCIAS.</p><h1>Cada serie tiene su lugar.</h1><p>Planea tus distancias y encuentra tu siguiente llegada.</p></div><div class="measured"><span class="status-dot"></span>Vueltas medidas físicamente</div></div>
+    <div class="intro"><div><p class="eyebrow">TU PISTA. TUS REFERENCIAS.</p><h1>Elige tu distancia. Ubica tu llegada.</h1><p>Consulta un tramo o prepara tus series con referencias en la pista.</p></div><div class="measured"><span class="status-dot"></span>Vueltas medidas físicamente</div></div>
     <div id="message" class="notice" role="status" hidden></div>
     <label id="share-fallback" class="share-fallback" hidden>Enlace del entrenamiento<input id="share-url" readonly></label>
     <div class="workspace">
-      <aside class="panel planner">
-        <div class="section-heading"><h2>Arma tu sesión</h2><span class="step-label">01 / PLAN</span></div>
+
+      <section class="panel map-panel" aria-labelledby="map-heading">
+        <div class="map-heading"><div><span class="step-label">TU RECORRIDO EN EL MAPA</span><h2 id="map-heading">Recorrer 100 m</h2></div><div id="target-badge" class="target-badge"><span id="target-badge-label">OBJETIVO · SERIE 1</span><strong id="selected-time">0:30</strong><small id="selected-pace">5:00 /km</small></div></div>
+        <div class="map-toolbar">
+          <div class="map-view-buttons" role="group" aria-label="Vista del mapa"><button type="button" data-view="distance" aria-pressed="true">Una distancia</button><button type="button" data-view="all" aria-pressed="false">Mis series</button><button type="button" data-view="km" aria-pressed="false">Por kilómetro</button></div>
+          <div class="map-options">
+            <label>Carril<select id="map-lane-select"><option value="0">1 · 350 m</option><option value="1" selected>2 · 357 m · Medio</option><option value="2">3 · 364 m</option></select></label>
+            <label id="marker-filter-field">Ver<select id="marker-filter"><option value="finishes" selected>Finales</option><option value="starts">Inicios</option><option value="both">Ambos</option></select></label>
+            <button id="usual-start" class="button secondary" type="button" aria-label="Volver al inicio habitual en la curva superior derecha">Inicio habitual</button>
+            <button id="expand-map" class="button secondary" type="button" aria-pressed="false">Ampliar mapa</button>
+          </div>
+        </div>
+        <div id="distance-controls" class="distance-controls">
+          <div id="distance-presets" class="distance-presets" role="group" aria-label="Distancia a recorrer"><button type="button" data-distance="100" aria-pressed="true">100 m</button><button type="button" data-distance="200" aria-pressed="false">200 m</button><button type="button" data-distance="300" aria-pressed="false">300 m</button><button type="button" data-distance="400" aria-pressed="false">400 m</button><button type="button" data-distance="600" aria-pressed="false">600 m</button><button type="button" data-distance="800" aria-pressed="false">800 m</button><button type="button" data-distance="1000" aria-pressed="false">1000 m</button></div>
+          <div class="distance-entry"><label>Otra distancia (m)<input id="explore-distance" type="number" min="1" max="10000" step="1" value="100" inputmode="decimal" aria-describedby="distance-error"></label><div class="distance-result"><span>Recorrido desde tu salida</span><strong id="distance-laps">100 m de recorrido</strong><small id="distance-zone"></small></div></div>
+          <p id="distance-error" class="error" role="alert" hidden></p>
+        </div>
+        <div id="workout-controls" class="workout-controls" hidden>
+          <h3>Tu entrenamiento</h3><p id="workout-summary" class="workout-summary"></p><div id="workout-laps" class="workout-laps"></div>
+          <details id="workout-editor" open><summary>Editar repeticiones, metros, ritmo y recuperación</summary>
         <form id="plan-form" novalidate>
           <fieldset class="lane-field"><legend>¿En qué carril corres?</legend><div class="lanes">
             <label><input type="radio" name="lane" value="0"><span>1<small>350 m · Interior</small></span></label>
@@ -29,7 +47,7 @@
             <label><input type="radio" name="lane" value="2"><span>3<small>364 m · Exterior</small></span></label>
           </div></fieldset>
           <label>Plantilla de distancias<select id="preset"><option value="custom">Personalizada</option><option value="100" selected>8 × 100 m</option><option value="200">10 × 200 m</option><option value="400">6 × 400 m</option><option value="800">4 × 800 m</option><option value="1000">3 × 1,000 m</option><option value="ladder">Escalera · 100 a 400 m y regreso</option></select></label>
-          <div><div class="field-heading"><span>Bloques de series</span><span class="muted">repeticiones × metros</span></div><div id="blocks"></div><button id="add-block" class="button text-button" type="button">+ Agregar bloque</button></div>
+          <div class="block-editor"><div class="field-heading"><span>Bloques de series</span><span class="muted">repeticiones × metros</span></div><div id="blocks"></div><button id="add-block" class="button text-button" type="button">+ Agregar bloque</button></div>
           <datalist id="distances"><option value="100"></option><option value="200"></option><option value="300"></option><option value="400"></option><option value="600"></option><option value="800"></option><option value="1000"></option><option value="1200"></option><option value="1600"></option></datalist>
           <div class="target-fields">
             <label>Calcular con<select id="target-mode"><option value="pace">Ritmo por kilómetro</option><option value="seconds">Segundos por serie</option></select></label>
@@ -45,19 +63,9 @@
           </div></details>
           <p id="form-error" class="error" role="alert" hidden></p>
         </form>
+          </details>
         <div id="totals" class="totals"><div><strong id="total-reps">8</strong><span>series</span></div><div><strong id="total-distance">800 m</strong><span>de esfuerzo</span></div><div><strong id="total-time">4:00</strong><span>tiempo objetivo*</span></div></div>
         <p class="footnote">*Suma del esfuerzo, sin descansos ni calentamiento.</p>
-      </aside>
-      <section class="panel map-panel" aria-labelledby="map-heading">
-        <div class="map-heading"><div><span class="step-label">TU ENTRENAMIENTO EN EL MAPA</span><h2 id="map-heading">Todas tus series</h2></div><div id="target-badge" class="target-badge"><span id="target-badge-label">OBJETIVO · SERIE 1</span><strong id="selected-time">0:30</strong><small id="selected-pace">5:00 /km</small></div></div>
-        <div class="map-toolbar">
-          <div class="map-view-buttons" role="group" aria-label="Vista del mapa"><button type="button" data-view="all" aria-pressed="true">Toda la sesión</button><button type="button" data-view="one" aria-pressed="false">Una serie</button><button type="button" data-view="km" aria-pressed="false">Por kilómetro</button></div>
-          <div class="map-options">
-            <label>Carril<select id="map-lane-select"><option value="0">1 · 350 m</option><option value="1" selected>2 · 357 m · Medio</option><option value="2">3 · 364 m</option></select></label>
-            <label id="marker-filter-field">Ver<select id="marker-filter"><option value="finishes" selected>Finales</option><option value="starts">Inicios</option><option value="both">Ambos</option></select></label>
-            <button id="usual-start" class="button secondary" type="button" aria-label="Volver al inicio habitual en la curva superior derecha">Inicio habitual</button>
-            <button id="expand-map" class="button secondary" type="button" aria-pressed="false">Ampliar mapa</button>
-          </div>
         </div>
         <div class="map-explanation"><p id="map-context">Aquí termina cada una de tus series.</p><p><strong>Arrastra al corredor para elegir tu salida.</strong> Los metros indican la posición dentro de una vuelta desde donde arrancas.</p></div>
         <div id="km-controls" class="km-controls" hidden>
@@ -97,7 +105,7 @@
           </svg>
           <div class="map-top-label"><span id="map-lane">CARRIL 1 · 350 m</span><span id="map-direction">Antihorario</span></div>
           <div id="map-action" class="map-action" role="status" hidden><span id="map-action-text"></span><button id="cancel-map-action" type="button">Cancelar</button></div>
-          <div class="map-legend"><span><i class="legend-start"></i>Tu salida</span><span><i class="legend-finish"></i>Final de una serie</span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote de descanso</span><span id="runner-legend" hidden><i class="legend-runner"></i>Corredor simulado</span></div>
+          <div class="map-legend"><span><i class="legend-start"></i>Tu salida</span><span><i class="legend-finish"></i><span id="finish-legend">Tu llegada</span></span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote de descanso</span><span id="runner-legend" hidden><i class="legend-runner"></i>Corredor simulado</span></div>
         </div>
         <div class="map-point-controls"><label>Puntos del mapa<select id="point-picker"><option value="">Elige una referencia para ver sus series</option></select></label><label class="tick-toggle"><input id="show-ticks" type="checkbox" checked>Marcas cada 50 m</label><p id="point-density" hidden></p></div>
         <div id="point-detail" class="point-detail" hidden><strong id="point-title"></strong><p id="point-summary"></p><label id="point-series-field">Abrir una serie de este punto<select id="point-series"></select></label></div>

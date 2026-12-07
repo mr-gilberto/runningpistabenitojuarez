@@ -1,5 +1,5 @@
 import { DEFAULT_PLAN, LAP_LENGTHS, validatePlan, buildSession, formatMeters, formatTime, formatPace, formatTrackDistance, positionInLap, mod } from './core.js';
-import { TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, validateAnchors, nearestFraction, distanceAtFraction } from './map.js';
+import { TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint } from './map.js';
 import { renderTrackMap, renderPreviewPosition } from './map-view.js';
 
 const $ = id => document.getElementById(id);
@@ -12,7 +12,9 @@ let session;
 let mapAction = null;
 let valid = true;
 let storageWarningShown = false;
-let mapView = 'all';
+let mapView = 'distance';
+let exploreDistance = 100;
+let distanceValid = true;
 let markerFilter = 'finishes';
 let activePoint = '';
 let mapStops = [];
@@ -80,9 +82,9 @@ function persist() {
 function addBlock(block) {
   const row = document.createElement('div');
   row.className = 'block-row';
-  row.innerHTML = '<input class="block-count" type="number" min="1" max="50" step="1" aria-label="Repeticiones del bloque">'
-    + '<span aria-hidden="true">×</span><input class="block-distance" type="number" min="1" max="10000" step="1" list="distances" aria-label="Distancia del bloque en metros">'
-    + '<span>m</span><button class="remove-block" type="button" aria-label="Eliminar bloque">×</button>';
+  row.innerHTML = '<label>Repeticiones<input class="block-count" type="number" min="1" max="50" step="1" aria-label="Repeticiones del bloque"></label>'
+    + '<span aria-hidden="true">×</span><label>Metros por serie<input class="block-distance" type="number" min="1" max="10000" step="1" list="distances" aria-label="Distancia del bloque en metros"></label>'
+    + '<button class="remove-block" type="button" aria-label="Eliminar bloque">×</button>';
   row.querySelector('.block-count').value = block.count;
   row.querySelector('.block-distance').value = block.distance;
   $('blocks').appendChild(row);
@@ -174,8 +176,9 @@ function updateFromForm() {
 }
 
 function drawMap() {
-  if (!valid || !session) return;
-  mapStops = renderTrackMap({ plan, session, selected, calibration, view: mapView,
+  if (!valid || !session || (mapView === 'distance' && !distanceValid)) return;
+  const displayed = mapView === 'distance' ? buildSession({ ...plan, blocks: [{ count: 1, distance: exploreDistance }] }) : session;
+  mapStops = renderTrackMap({ plan, session: displayed, selected: mapView === 'distance' ? 0 : selected, calibration, view: mapView,
     filter: markerFilter, activePoint, previewDistance, previewMax,
     showTicks: $('show-ticks').checked });
 }
@@ -183,10 +186,15 @@ function drawMap() {
 function render() {
   session = buildSession(plan);
   selected = Math.max(0, Math.min(selected, session.rows.length - 1));
-  const row = session.rows[selected];
-  $('route-group').style.display = '';
-  $('selected-guide').hidden = false;
-  $('session-panel').hidden = false;
+  const distanceMode = mapView === 'distance';
+  const row = distanceMode ? buildSession({ ...plan, blocks: [{ count: 1, distance: exploreDistance }] }).rows[0] : session.rows[selected];
+  $('distance-error').hidden = distanceValid;
+  $('explore-distance').setAttribute('aria-invalid', String(!distanceValid));
+  $('route-group').style.display = distanceMode && !distanceValid ? 'none' : '';
+  $('selected-guide').hidden = distanceMode;
+  $('session-panel').hidden = mapView !== 'all' && mapView !== 'one';
+  $('distance-controls').hidden = !distanceMode;
+  $('workout-controls').hidden = mapView !== 'all' && mapView !== 'one';
   $('totals').hidden = false;
   $('share').disabled = false;
   $('choose-start').disabled = false;
@@ -194,19 +202,31 @@ function render() {
   $('usual-start').disabled = false;
   $('play-preview').disabled = false;
   $('distance-progress').disabled = false;
-  $('point-picker').disabled = false;
-  $('map-heading').textContent = mapView === 'all' ? (markerFilter === 'starts' ? 'Dónde empiezan tus ' : markerFilter === 'both' ? 'Inicio y final de tus ' : 'Dónde terminan tus ') + session.rows.length + ' series'
+  $('point-picker').disabled = distanceMode && !distanceValid;
+  if (distanceMode && !distanceValid) $('point-detail').hidden = true;
+  $('map-heading').textContent = distanceMode ? 'Recorrer ' + formatMeters(exploreDistance) + ' m'
+    : mapView === 'all' ? (markerFilter === 'starts' ? 'Dónde empiezan tus ' : markerFilter === 'both' ? 'Inicio y final de tus ' : 'Dónde terminan tus ') + session.rows.length + ' series'
     : mapView === 'km' ? 'Dónde termina cada kilómetro' : formatMeters(row.distance) + ' m · Serie ' + (selected + 1) + ' de ' + session.rows.length;
-  $('target-badge').hidden = mapView === 'km';
+  $('target-badge').hidden = mapView === 'km' || distanceMode;
   $('target-badge-label').textContent = 'OBJETIVO · SERIE ' + (selected + 1);
-  $('map-context').textContent = mapView === 'all' ? (markerFilter === 'starts' ? 'Cada marca indica qué serie empieza allí.' : markerFilter === 'both' ? 'Las etiquetas distinguen el inicio y el final de cada serie.' : 'Cada marca indica qué serie termina allí. Puedes ver los inicios cambiando el filtro.')
+  $('map-context').textContent = distanceMode ? 'Elige los metros y el carril. La marca muestra dónde terminas, sin configurar repeticiones.'
+    : mapView === 'all' ? (markerFilter === 'starts' ? 'Cada marca indica qué serie empieza allí.' : markerFilter === 'both' ? 'Las etiquetas distinguen el inicio y el final de cada serie.' : 'Cada marca indica qué serie termina allí. Puedes ver los inicios cambiando el filtro.')
     : mapView === 'km' ? 'Recorrido continuo desde tu salida, sin pausas ni regresos. Cada etiqueta indica dónde completas un kilómetro.'
       : 'Recorrido de la serie ' + (selected + 1) + '. Selecciona otra serie en la tabla o en sus referencias.';
-  $('marker-filter-field').hidden = mapView === 'km';
-  $('map-navigation').hidden = mapView === 'km';
+  $('marker-filter-field').hidden = mapView === 'km' || distanceMode;
+  $('map-navigation').hidden = mapView === 'km' || distanceMode;
   $('km-controls').hidden = mapView !== 'km';
   $('map-lane-select').value = plan.lane;
-  document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === mapView)));
+  document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === mapView || (mapView === 'one' && button.dataset.view === 'all'))));
+  document.querySelectorAll('[data-distance]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.distance) === exploreDistance && distanceValid)));
+  $('distance-laps').textContent = distanceValid ? (exploreDistance < session.length ? 'Menos de una vuelta' : formatTrackDistance(exploreDistance, session.length)) : 'Escribe una distancia válida';
+  $('distance-zone').textContent = distanceValid ? 'Terminas en: ' + describeTrackPoint(plan.lane, row.finish, session.length, calibration[plan.lane]) : '';
+  $('workout-summary').textContent = plan.blocks.map(block => block.count + ' × ' + formatMeters(block.distance) + ' m').join(' + ');
+  $('workout-laps').replaceChildren(...plan.blocks.map(block => {
+    const line = document.createElement('p');
+    line.textContent = (plan.blocks.length > 1 ? block.count + ' × ' + formatMeters(block.distance) + ' m · ' : 'Por serie: ') + formatTrackDistance(block.distance, session.length);
+    return line;
+  }));
   $('selected-time').textContent = formatTime(row.seconds);
   $('selected-pace').textContent = formatPace(row.pace);
   const fromStart = station => positionInLap(station, plan.start, session.length, plan.direction);
@@ -381,6 +401,8 @@ function choosePoint(key, keyboard = false) {
 }
 
 const loadedMessage = load();
+exploreDistance = plan.blocks[0].distance;
+$('explore-distance').value = exploreDistance;
 writeForm();
 render();
 if (loadedMessage) notify(loadedMessage);
@@ -441,6 +463,22 @@ $('stop-labels').addEventListener('keydown', event => {
 });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') { finishDrag(null, true); cancelMapAction(); pausePlayback(); } });
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
+function chooseDistance(value) {
+  const distance = Number(value);
+  distanceValid = String(value).trim() !== '' && Number.isFinite(distance) && distance >= 1 && distance <= 10000;
+  $('distance-error').hidden = distanceValid;
+  $('distance-error').textContent = distanceValid ? '' : 'Escribe una distancia entre 1 y 10,000 metros.';
+  if (distanceValid) exploreDistance = distance;
+  activePoint = '';
+  render();
+}
+$('distance-presets').addEventListener('click', event => {
+  const button = event.target.closest('[data-distance]');
+  if (!button) return;
+  $('explore-distance').value = button.dataset.distance;
+  chooseDistance(button.dataset.distance);
+});
+$('explore-distance').addEventListener('input', () => chooseDistance($('explore-distance').value));
 $('marker-filter').addEventListener('change', () => { markerFilter = $('marker-filter').value; activePoint = ''; if (valid) render(); });
 $('show-ticks').addEventListener('change', drawMap);
 $('point-picker').addEventListener('change', () => choosePoint($('point-picker').value));
@@ -460,7 +498,7 @@ $('expand-map').addEventListener('click', () => {
   const expanded = document.querySelector('.workspace').classList.toggle('map-expanded');
   document.body.classList.toggle('map-focus', expanded);
   $('expand-map').setAttribute('aria-pressed', String(expanded));
-  $('expand-map').textContent = expanded ? 'Mostrar configuración' : 'Ampliar mapa';
+  $('expand-map').textContent = expanded ? 'Reducir mapa' : 'Ampliar mapa';
   requestAnimationFrame(drawMap);
 });
 $('initial-start-handle').addEventListener('pointerdown', startDrag);
@@ -533,6 +571,9 @@ window.addEventListener('hashchange', () => {
     activePoint = '';
     previewDistance = 0;
     ({ plan, calibration } = readPackage(shared));
+    exploreDistance = plan.blocks[0].distance;
+    distanceValid = true;
+    $('explore-distance').value = exploreDistance;
     selected = 0;
     valid = true;
     $('form-error').hidden = true;

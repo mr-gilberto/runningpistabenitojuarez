@@ -29,6 +29,7 @@ export function renderPreviewPosition({ plan, session, calibration, distance }) 
 
 function stopLines(stop) {
   const lines = [];
+  if (stop.distance !== undefined) lines.push(stop.route);
   if (stop.kilometers?.length) lines.push(stop.lapCount + ' vueltas + ' + formatMeters(stop.remainder) + ' m');
   const phrase = (word, values) => values.length > 2 ? word + ' de ' + values.length + ' series'
     : word + (values.length === 1 ? ' serie ' : ' series ') + values.join(', ');
@@ -58,6 +59,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   $('full-jog').setAttribute('d', showJog && plan.recovery.distance >= session.length ? tracePath(0, session.length) : '');
   $('jog-path').setAttribute('d', showJog ? tracePath(row.finish, mod(plan.recovery.distance, session.length)) : '');
   $('jog-legend').hidden = !showJog;
+  $('finish-legend').textContent = view === 'distance' ? 'Tu llegada' : view === 'km' ? 'Final de kilómetro' : 'Final de una serie';
   $('runner-legend').hidden = view !== 'km';
   $('runner-marker').toggleAttribute('hidden', view !== 'km');
   $('start-marker').toggleAttribute('hidden', view !== 'one' || filter === 'finishes');
@@ -85,7 +87,10 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
 
   // Duplicate destinations share one visual dot, rather than overprinting labels.
   let stops;
-  if (view === 'km') {
+  if (view === 'distance') {
+    stops = [{ key: 'distance-finish', station: row.finish, distance: row.distance,
+      route: formatTrackDistance(row.distance, session.length), starts: [], finishes: [] }];
+  } else if (view === 'km') {
     stops = kilometerStops(plan.start, session.length, plan.direction, previewMax).map(stop => ({
       key: 'km-' + stop.kilometer, station: stop.station, starts: [], finishes: [], kilometers: [stop.kilometer], travel: stop.travel,
       lapCount: Math.floor(stop.travel / session.length), remainder: mod(stop.travel, session.length),
@@ -114,7 +119,8 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   $('stop-labels').innerHTML = labels.map(label => {
     const mark = point(label.station);
     const box = natural(label);
-    const title = label.kilometers ? 'Km ' + label.kilometers.join(', ') : formatMeters(relative(label.station)) + ' m';
+    const title = label.distance !== undefined ? 'Final · ' + formatMeters(label.distance) + ' m'
+      : label.kilometers ? 'Km ' + label.kilometers.join(', ') : formatMeters(relative(label.station)) + ' m';
     const text = title + '. ' + stopLines(label).join('. ');
     const edge = natural({
       x: Math.max(label.x, Math.min(label.x + label.width, local(mark).x)),
@@ -164,15 +170,17 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     : 'Esquema orientativo. El inicio habitual está en la curva superior derecha. Las marcas físicas medidas ayudan a afinar las posiciones.';
   $('anchor-list').innerHTML = anchors.filter(anchor => anchor.measured).map(anchor => '<span>' + formatMeters(anchor.distance) + ' m</span>').join('');
   const priorPicker = $('point-picker').value;
-  $('point-picker').innerHTML = '<option value="">Elige una marca para ver sus series</option>' + stops.map(stop => '<option value="' + stop.key + '">' + (stop.kilometers ? 'Km ' + stop.kilometers.join(', ') : formatMeters(relative(stop.station)) + ' m') + ' · ' + stopLines(stop).join(' · ') + '</option>').join('');
+  $('point-picker').innerHTML = '<option value="">Elige una marca para ver el detalle</option>' + stops.map(stop => '<option value="' + stop.key + '">' + (stop.distance !== undefined ? 'Final de ' + formatMeters(stop.distance) + ' m' : stop.kilometers ? 'Km ' + stop.kilometers.join(', ') : formatMeters(relative(stop.station)) + ' m') + ' · ' + stopLines(stop).join(' · ') + '</option>').join('');
   $('point-picker').value = activePoint || priorPicker;
   $('point-density').hidden = stops.length <= labels.length;
   $('point-density').textContent = 'Mapa: ' + labels.length + ' de ' + stops.length + ' puntos. Elige cualquier marca en el selector para verla sin superponer etiquetas.';
   const active = stops.find(stop => stop.key === activePoint);
   $('point-detail').hidden = !active;
   if (active) {
-    $('point-title').textContent = active.kilometers ? 'Aquí terminas el kilómetro ' + active.kilometers.join(', ') : formatMeters(relative(active.station)) + ' m dentro de la vuelta desde tu salida';
+    $('point-title').textContent = active.distance !== undefined ? 'Aquí completas ' + formatMeters(active.distance) + ' m'
+      : active.kilometers ? 'Aquí terminas el kilómetro ' + active.kilometers.join(', ') : formatMeters(relative(active.station)) + ' m dentro de la vuelta desde tu salida';
     const descriptions = [describeTrackPoint(plan.lane, active.station, session.length, anchors) + '.'];
+    if (active.distance !== undefined) descriptions.push('Desde tu salida: ' + active.route + '.');
     if (active.kilometers) descriptions.push('Final del kilómetro ' + active.kilometers.join(', ') + '.');
     if (active.starts.length) descriptions.push(active.starts.length === 1 ? 'Aquí empieza la serie ' + active.starts[0] + '.' : 'Aquí empiezan las series ' + active.starts.join(', ') + '.');
     if (active.finishes.length) descriptions.push(active.finishes.length === 1 ? 'Aquí termina la serie ' + active.finishes[0] + '.' : 'Aquí terminan las series ' + active.finishes.join(', ') + '.');
@@ -187,6 +195,8 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     $('point-series').innerHTML = '<option value="">Elige la serie</option>' + series.map(number => '<option value="' + (number - 1) + '">Serie ' + number + (active.starts.includes(number) ? ' · empieza aquí' : '') + (active.finishes.includes(number) ? ' · termina aquí' : '') + '</option>').join('');
   }
   if (view === 'km') renderPreviewPosition({ plan, session, calibration, distance: previewDistance });
-  else $('map-title').textContent = 'Series sobre la pista. Los metros se cuentan dentro de una vuelta desde tu salida. Serie seleccionada ' + (selected + 1) + '. Inicio ' + formatMeters(relative(row.start)) + ' metros. Final ' + formatMeters(relative(row.finish)) + ' metros.';
+  else $('map-title').textContent = view === 'distance'
+    ? 'Recorrer ' + formatMeters(row.distance) + ' metros desde tu salida. ' + formatTrackDistance(row.distance, session.length) + '. ' + describeTrackPoint(plan.lane, row.finish, session.length, anchors) + '.'
+    : 'Series sobre la pista. Los metros se cuentan dentro de una vuelta desde tu salida. Serie seleccionada ' + (selected + 1) + '. Inicio ' + formatMeters(relative(row.start)) + ' metros. Final ' + formatMeters(relative(row.finish)) + ' metros.';
   return stops;
 }

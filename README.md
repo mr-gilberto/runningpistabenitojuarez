@@ -16,6 +16,9 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 
 ## Entrenamientos
 
+- **Una distancia** es la vista inicial: elige 100, 200, 300, 400, 600, 800 o 1,000 m, o escribe otros metros. Muestra la llegada y las vueltas sin pedir repeticiones, ritmo ni descansos.
+- Consultar una distancia no modifica los bloques del entrenamiento guardado. El carril y la salida se comparten entre las vistas.
+- **Mis series** conserva el entrenamiento completo. Permite editar repeticiones, metros por serie, ritmo y recuperación. El resumen muestra las vueltas de cada distancia y sigue visible al ampliar el mapa o cerrar el editor.
 - Carril interior: 350 m. Medio: 357 m. Exterior: 364 m. Longitudes proporcionadas por el usuario, medidas físicamente.
 - Bloques editables de repeticiones y distancia. Incluye plantillas de 100, 200, 400, 800 y 1,000 m y una escalera.
 - Objetivo por ritmo en min:seg/km o por segundos para cada repetición.
@@ -29,7 +32,7 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Referencia 0 habitual en la curva superior derecha del esquema. La actualización conserva las referencias físicas registradas.
 - Pista con dos rectas paralelas largas y dos curvas redondeadas, inclinada como la referencia visual. Conserva tres carriles y flechas de sentido.
 - Las dos canchas interiores ayudan a orientarse. Al seleccionar una marca, el detalle identifica la recta o curva y su relación con las canchas.
-- La vista inicial muestra el final de todas las series. Se puede cambiar a inicios, ambos extremos o una sola serie.
+- **Una distancia** muestra una sola llegada con los metros del tramo y sus vueltas. **Mis series** muestra el final de todas las repeticiones y permite cambiar a inicios, ambos extremos o una sola serie.
 - Las etiquetas muestran metros dentro de una vuelta desde la salida del entrenamiento: por ejemplo, «100 m · Final serie 1». Las coincidencias se agrupan y su detalle explica las series relacionadas con frases completas.
 - La tabla y el resumen usan esa misma distancia relativa, también después de arrastrar el inicio o cambiar el sentido. La posición de calibración sigue disponible en la configuración avanzada.
 - Selecciona una etiqueta para consultar todas sus series. En sesiones con más de 16 posiciones, el selector permite acceder a todos los puntos sin saturar el mapa.
