@@ -63,7 +63,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   $('finish-legend').textContent = 'Llegada';
   $('start-legend').hidden = view === 'distance' || view === 'km';
   $('marker-unit').hidden = false;
-  $('marker-unit').textContent = view === 'distance' ? 'Número = vuelta' : view === 'km' ? 'Número = km' : 'Número = serie';
+  $('marker-unit').textContent = view === 'distance' ? 'Número = vuelta de llegada' : view === 'km' ? 'Número = km' : 'Número = serie';
   $('runner-legend').hidden = view !== 'km';
   $('runner-marker').toggleAttribute('hidden', view !== 'km');
   $('other-finishes').replaceChildren();

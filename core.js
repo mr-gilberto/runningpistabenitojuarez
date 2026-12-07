@@ -15,6 +15,19 @@ export function mod(value, length) {
 
 export const positionInLap = (station, start, length, direction) => mod(direction * (station - start), length);
 
+export function lapCountOptions(distance, length) {
+  numberIn(distance, 1, 10000, 'Escribe una distancia entre 1 y 10,000 metros.');
+  if (!LAP_LENGTHS.includes(length)) throw new Error('Selecciona un carril válido.');
+  const remainder = mod(distance, length);
+  return { laps: Math.floor(distance / length), remainder, min: remainder ? 0 : 1, max: Math.floor((10000 - remainder) / length) };
+}
+
+export function distanceWithLaps(distance, length, laps) {
+  const options = lapCountOptions(distance, length);
+  numberIn(laps, options.min, options.max, 'Escribe entre ' + options.min + ' y ' + options.max + ' vueltas completas.', true);
+  return Number((laps * length + options.remainder).toFixed(6));
+}
+
 export function parsePace(value) {
   const match = /^(\d{1,2}):([0-5]\d)$/.exec(String(value));
   if (!match) throw new Error('Escribe el ritmo como 5:00, en minutos y segundos por kilómetro.');

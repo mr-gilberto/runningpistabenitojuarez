@@ -465,6 +465,9 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border: 2px solid #a13
 .series-counter:has(input:focus-visible) label { color: var(--forest); }
 .distance-counter { display: grid; gap: 8px; margin-bottom: 14px; }
 .distance-counter > label { font-size: 13px; }
+.lap-remainder { font-size: 14px; font-weight: 650; color: var(--forest); }
+.distance-counter > small { color: var(--muted); font-size: 12px; }
+.map-view-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .large-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .large-stepper button, .large-stepper input { min-height: 56px; font-size: 26px; }
 .large-stepper button { font-size: 30px; }

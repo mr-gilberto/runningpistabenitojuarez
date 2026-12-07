@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#163c2d">
-  <meta name="description" content="Planea tus series en la pista Benito Juárez. Tres carriles, referencias visuales y tiempos objetivo.">
-  <title>Pista BJ · Encuentra tu llegada</title>
+  <meta name="description" content="Calcula vueltas y metros en la pista Benito Juárez. Elige carril y distancia para ver dónde terminas.">
+  <title>Pista BJ · Calculadora de vueltas</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
@@ -22,24 +22,24 @@
     <div class="workspace">
 
       <section class="panel map-panel" aria-labelledby="map-heading">
-        <div class="map-heading"><h2 id="map-heading">8 series en la pista</h2></div>
-        <div class="map-toolbar"><div class="map-view-buttons" role="group" aria-label="Vista del mapa"><button type="button" data-view="distance" aria-pressed="false">Una distancia</button><button type="button" data-view="all" aria-pressed="true">Mis series</button><button type="button" data-view="km" aria-pressed="false">Por kilómetro</button></div><button id="expand-map" class="button secondary expand-map" type="button" aria-pressed="false" aria-controls="track-map" aria-label="Ampliar mapa" title="Ampliar mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Ampliar mapa</span></button></div>
+        <div class="map-heading"><h2 id="map-heading">Recorrer 100 m</h2></div>
+        <div class="map-toolbar"><div class="map-view-buttons" role="group" aria-label="Vista del mapa"><button type="button" data-view="all" aria-pressed="true">Calculadora</button><button type="button" data-view="km" aria-pressed="false">Por kilómetro</button></div><button id="expand-map" class="button secondary expand-map" type="button" aria-pressed="false" aria-controls="track-map" aria-label="Ampliar mapa" title="Ampliar mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Ampliar mapa</span></button></div>
         <div class="planning-layout">
           <div class="map-options">
             <label><span id="lane-label">Carril</span><select id="map-lane-select" aria-labelledby="lane-label" aria-describedby="lane-description"><option value="0">1 · 350 m</option><option value="1" selected>2 · 357 m</option><option value="2">3 · 364 m</option></select><small id="lane-description">Medio</small></label>
+            <label>Sentido<select id="direction"><option value="1">Antihorario</option><option value="-1">Horario</option></select></label>
             <label id="marker-filter-field">Marcas<select id="marker-filter"><option value="finishes" selected>Llegadas</option><option value="starts">Salidas</option><option value="both">Todas</option></select></label>
           </div>
-        <div id="distance-controls" class="distance-controls" hidden>
-          <div class="distance-counter"><label for="distance-count">Series</label><div class="series-stepper large-stepper"><button id="distance-minus" type="button" aria-label="Quitar una serie de esta distancia">−</button><input id="distance-count" type="number" min="1" max="50" step="1" value="1" inputmode="numeric" aria-describedby="distance-count-error" required><button id="distance-plus" type="button" aria-label="Agregar una serie de esta distancia">+</button></div><p id="distance-count-error" class="error" role="alert" hidden>Escribe entre 1 y 50 series enteras.</p></div>
-          <p class="quick-distance-label">Metros por serie</p>
+        <div id="distance-controls" class="distance-controls">
+          <div class="distance-counter"><label for="distance-count">Vueltas completas</label><div class="series-stepper large-stepper"><button id="distance-minus" type="button" aria-label="Quitar una vuelta completa">−</button><input id="distance-count" type="number" min="0" max="28" step="1" value="0" inputmode="numeric" aria-describedby="lap-remainder lap-length distance-count-error" required><button id="distance-plus" type="button" aria-label="Sumar una vuelta completa">+</button></div><p id="lap-remainder" class="lap-remainder">+ 100 m de tramo restante</p><small id="lap-length">1 vuelta en este carril = 357 m</small><p id="distance-count-error" class="error" role="alert" hidden></p></div>
+          <p class="quick-distance-label">Distancia total</p>
           <div id="distance-presets" class="distance-presets" role="group" aria-label="Distancia a recorrer"></div>
           <div id="recent-controls" class="recent-controls" hidden><span>Tus distancias</span><div id="recent-distances" class="distance-presets" role="group" aria-label="Tus últimas distancias personalizadas"></div></div>
           <div id="custom-distance" class="custom-distance" hidden><label>Metros a recorrer<input id="explore-distance" type="number" min="1" max="10000" step="0.1" value="100" inputmode="decimal" aria-describedby="distance-error"></label></div>
           <p id="distance-error" class="error" role="alert" hidden></p>
           <div class="distance-result" aria-live="polite" aria-atomic="true"><span>Desde tu salida</span><strong id="distance-laps">100 m de recorrido</strong><small id="distance-zone"></small></div>
-          <p class="quick-recovery-note">Cada serie empieza donde termina la anterior.</p>
         </div>
-        <div id="session-overview" class="session-overview">
+        <div id="session-overview" class="session-overview" hidden>
           <div class="session-overview-heading">
             <div id="series-counter" class="series-counter" data-field hidden><label for="series-count">Series</label><div class="series-stepper"><button id="series-minus" type="button" aria-label="Quitar una serie">−</button><input id="series-count" type="number" min="1" max="50" step="1" inputmode="numeric" required><button id="series-plus" type="button" aria-label="Agregar una serie">+</button></div></div>
             <p id="workout-summary" class="workout-summary" role="status" aria-atomic="true"></p><button id="edit-session" class="button text-button" type="button" aria-controls="workout-editor">Opciones</button>
@@ -129,7 +129,6 @@
           <details class="advanced form-optional"><summary>Ajustar salida y sentido</summary><div class="details-content">
             <label><span id="start-label">Salida desde la referencia 0 (m)</span><input id="start" type="number" value="0" min="0" max="349.9" step="0.1" inputmode="decimal" aria-labelledby="start-label" aria-describedby="start-help"><small id="start-help">También puedes mover al corredor en la pista. Esta referencia crece en sentido antihorario.</small></label>
             <button id="choose-start" class="button secondary" type="button" aria-pressed="false">Elegir salida en el mapa</button>
-            <label>Sentido de carrera<select id="direction"><option value="1">Antihorario</option><option value="-1">Horario</option></select></label>
           </div></details>
           <span id="form-error" class="error" role="alert" hidden></span>
           <button id="show-session" class="button primary" type="submit">Ver en la pista</button>
@@ -139,14 +138,6 @@
         </div>
       </section>
     </div>
-    <details class="panel session-panel" id="session-panel">
-      <summary id="session-details-title">Detalle de las series</summary><div class="session-detail-body">
-        <div id="totals" class="totals"><div><strong id="total-reps">8</strong><span>series</span></div><div><strong id="total-distance">800 m</strong><span>de esfuerzo</span></div><div><strong id="total-time">4:00</strong><span>tiempo objetivo*</span></div></div>
-        <p class="footnote">*Suma del esfuerzo, sin descansos ni calentamiento.</p>
-      <p id="session-description">Descanso en cada llegada.</p>
-      <div class="table-wrapper"><table><thead><tr><th>Serie</th><th>Distancia</th><th>Salida</th><th>Llegada</th><th>Tiempo objetivo</th><th>Vueltas + tramo</th></tr></thead><tbody id="session-rows"></tbody></table></div>
-      </div>
-    </details>
   </main>
 </body>
 </html>

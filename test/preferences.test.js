@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readPreferences } from '../preferences.js';
 
-test('new and legacy sessions default to Mis series without changing their distance', () => {
+test('new and legacy sessions default to the calculator without changing their distance', () => {
   const preferences = readPreferences(undefined, 800);
   assert.equal(preferences.distance, 800);
   assert.equal(preferences.view, 'all');
@@ -30,7 +30,7 @@ test('invalid preferences in stored data or shared links fall back safely', () =
   assert.equal(readPreferences(null, NaN).distance, 100);
 });
 
-test('distance repetition count preserves valid choices and rejects unsafe saved values', () => {
+test('legacy repetition metadata stays readable in existing session packages', () => {
   for (const count of [1, 4, 50]) assert.equal(readPreferences({ distanceCount: count }).distanceCount, count);
   for (const count of [0, -1, 51, 1.5, NaN, Infinity, '4', null]) assert.equal(readPreferences({ distanceCount: count }).distanceCount, 1);
 });
