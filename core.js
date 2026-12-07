@@ -52,13 +52,14 @@ export function validatePlan(raw) {
   };
   if (target.mode === 'pace') {
     try { parsePace(target.pace); } catch (error) { throw invalidPlan(error.message, 'target.pace'); }
+    if (!Number.isFinite(target.seconds) || target.seconds < 0.1 || target.seconds > 36000) target.seconds = 30;
   } else numberIn(target.seconds, 0.1, 36000, 'El tiempo por serie debe estar entre 0.1 y 36,000 segundos.', false, 'target.seconds');
   if (!['stay', 'jog', 'fixed'].includes(raw.recovery?.mode)) throw invalidPlan('Selecciona cómo te recuperas.', 'recovery.mode');
   const recovery = {
     mode: raw.recovery.mode,
     distance: raw.recovery.mode === 'jog'
       ? numberIn(raw.recovery.distance, 0, 10000, 'El trote debe medir entre 0 y 10,000 metros.', false, 'recovery.distance')
-      : 0,
+      : Number.isFinite(raw.recovery.distance) && raw.recovery.distance >= 0 && raw.recovery.distance <= 10000 ? raw.recovery.distance : 100,
   };
   return { lane, start, direction: raw.direction, blocks, target, recovery };
 }

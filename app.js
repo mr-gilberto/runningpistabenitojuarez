@@ -3,6 +3,7 @@ import { TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, vali
 import { renderTrackMap, renderPreviewPosition } from './map-view.js';
 import { readPreferences, QUICK_DISTANCES } from './preferences.js';
 import { seriesColorToken } from './map-presentation.js';
+import { persistSession } from './persistence.js';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'pista-bj-session-v1';
@@ -92,17 +93,18 @@ function updateKilometerRange() {
 }
 
 function persist() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(packageState()));
-  } catch {
+  const saved = persistSession(window, storageKey, packageState());
+  if (!saved) {
     if (!storageWarningShown) notify('El navegador no permite guardar esta sesión. Usa Compartir para conservar un enlace.');
-    storageWarningShown = true;
   }
-  // A loaded share link is a snapshot. Remove it after editing so reload restores
-  // the current local draft instead of silently restoring the old shared plan.
-  if (new URLSearchParams(location.hash.slice(1)).has('session')) {
-    try { history.replaceState(null, '', location.pathname + location.search); } catch { /* Storage still preserves the draft. */ }
-  }
+  storageWarningShown = !saved;
+  renderWorkoutStatus();
+}
+
+function renderWorkoutStatus() {
+  $('workout-status').textContent = valid ? (storageWarningShown ? 'No se pudo guardar en este navegador. Usa Compartir vista.' : 'Los cambios se guardan en este navegador.') : 'Hay un dato pendiente. El mapa conserva tu última sesión válida.';
+  $('workout-status').classList.toggle('pending', !valid || storageWarningShown);
+  $('review-fields').hidden = valid;
 }
 
 function addBlock(block) {
@@ -265,9 +267,7 @@ function render() {
   $('workout-controls').hidden = mapView !== 'all' && mapView !== 'one';
   $('totals').hidden = false;
   $('share').disabled = !valid && (mapView === 'all' || mapView === 'one');
-  $('workout-status').textContent = valid ? (storageWarningShown ? 'No se pudo guardar en este navegador. Usa Compartir vista.' : 'Los cambios se guardan en este navegador.') : 'Hay un dato pendiente. El mapa conserva tu última sesión válida.';
-  $('workout-status').classList.toggle('pending', !valid);
-  $('review-fields').hidden = valid;
+  renderWorkoutStatus();
   $('choose-start').disabled = false;
   $('place-anchor').disabled = false;
   $('usual-start').disabled = false;

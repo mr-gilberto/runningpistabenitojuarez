@@ -54,6 +54,51 @@ test('seconds mode derives the correct pace for each distance', () => {
   assert.deepEqual(session.rows.map(row => row.pace), [450, 225]);
 });
 
+test('inactive settings survive JSON storage while invalid active settings still fail', () => {
+  const draft = plan({ recovery: { mode: 'stay', distance: 150 }, target: { mode: 'pace', pace: '4:30', seconds: NaN } });
+  const saved = JSON.parse(JSON.stringify(validatePlan(draft)));
+  assert.equal(saved.recovery.distance, 150);
+  assert.equal(saved.target.seconds, 30);
+  assert.deepEqual(validatePlan(saved), saved);
+  assert.equal(validatePlan({ ...saved, recovery: { ...saved.recovery, mode: 'jog' } }).recovery.distance, 150);
+  assert.throws(() => validatePlan({ ...draft, target: { ...draft.target, mode: 'seconds' } }), error => error.field === 'target.seconds');
+  assert.throws(() => validatePlan({ ...draft, recovery: { mode: 'jog', distance: NaN } }), error => error.field === 'recovery.distance');
+});
+
+test('positions and effort totals match independent cumulative calculations across lanes, directions and targets', () => {
+  const wrap = (value, length) => (value % length + length) % length;
+  for (const [lane, length] of [350, 357, 364].entries()) {
+    for (const direction of [1, -1]) for (const recoveryMode of ['stay', 'jog', 'fixed']) {
+      for (const start of [0, 25.5, 349.9]) for (const distance of [100, 200, 300, 350, 357, 364, 400, 600, 800, 1000, 1200, 1600]) {
+        for (const target of [
+          { mode: 'pace', pace: '3:45', seconds: 30, perKm: 225 },
+          { mode: 'pace', pace: '4:30', seconds: 30, perKm: 270 },
+          { mode: 'pace', pace: '5:00', seconds: 30, perKm: 300 },
+          { mode: 'pace', pace: '6:15', seconds: 30, perKm: 375 },
+          { mode: 'seconds', pace: '5:00', seconds: 47.5 },
+        ]) {
+          const result = buildSession(plan({ lane, direction, start, blocks: [{ count: 3, distance }, { count: 2, distance: 200 }], target, recovery: { mode: recoveryMode, distance: 150 } }));
+          let workBefore = 0;
+          let effortSeconds = 0;
+          for (const [index, row] of result.rows.entries()) {
+            const expectedStart = recoveryMode === 'fixed' ? start : wrap(start + direction * (workBefore + (recoveryMode === 'jog' ? index * 150 : 0)), length);
+            close(row.start, expectedStart);
+            close(row.finish, wrap(expectedStart + direction * row.distance, length));
+            const seconds = target.mode === 'pace' ? row.distance * target.perKm / 1000 : 47.5;
+            close(row.seconds, seconds);
+            close(row.pace, seconds * 1000 / row.distance);
+            effortSeconds += seconds;
+            workBefore += row.distance;
+          }
+          assert.equal(result.workDistance, 3 * distance + 400);
+          assert.equal(result.recoveryDistance, recoveryMode === 'jog' ? 600 : 0);
+          close(result.targetSeconds, effortSeconds);
+        }
+      }
+    }
+  }
+});
+
 test('whole laps end on their start, and decimal positions do not drift at zero', () => {
   const session = buildSession(plan({ start: 25, blocks: [{ count: 2, distance: 700 }] }));
   assert.ok(session.rows.every(row => row.finish === 25 && row.laps === 2 && row.remainder === 0));
