@@ -1,0 +1,101 @@
+export const LAP_LENGTHS = [350, 357, 364];
+export const DEFAULT_PLAN = {
+  lane: 0,
+  start: 0,
+  direction: 1,
+  blocks: [{ count: 8, distance: 100 }],
+  target: { mode: 'pace', pace: '5:00', seconds: 30 },
+  recovery: { mode: 'stay', distance: 100 },
+};
+
+export function mod(value, length) {
+  const result = ((value % length) + length) % length;
+  return result < 1e-8 || length - result < 1e-8 ? 0 : result;
+}
+
+export function parsePace(value) {
+  const match = /^(\d{1,2}):([0-5]\d)$/.exec(String(value));
+  if (!match) throw new Error('Escribe el ritmo como 5:00, en minutos y segundos por kilómetro.');
+  const seconds = Number(match[1]) * 60 + Number(match[2]);
+  if (!seconds) throw new Error('El ritmo debe ser mayor que cero.');
+  return seconds;
+}
+
+function numberIn(value, min, max, message, integer = false) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
+    throw new Error(message);
+  }
+  return value;
+}
+
+export function validatePlan(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('El entrenamiento no es válido.');
+  const lane = numberIn(raw.lane, 0, 2, 'Selecciona un carril válido.', true);
+  const start = numberIn(raw.start, 0, LAP_LENGTHS[lane], 'Revisa la posición de salida.');
+  if (start >= LAP_LENGTHS[lane]) throw new Error('La salida debe ser menor que la longitud de una vuelta.');
+  if (![1, -1].includes(raw.direction)) throw new Error('Selecciona el sentido de carrera.');
+  if (!Array.isArray(raw.blocks) || !raw.blocks.length || raw.blocks.length > 20) throw new Error('Agrega entre 1 y 20 bloques.');
+  const blocks = raw.blocks.map(block => ({
+    count: numberIn(block?.count, 1, 50, 'Cada bloque necesita entre 1 y 50 repeticiones enteras.', true),
+    distance: numberIn(block?.distance, 1, 10000, 'Cada serie debe medir entre 1 y 10,000 metros.'),
+  }));
+  if (blocks.reduce((total, block) => total + block.count, 0) > 200) throw new Error('El máximo es de 200 series por entrenamiento.');
+  if (!['pace', 'seconds'].includes(raw.target?.mode)) throw new Error('Selecciona ritmo o segundos.');
+  const target = {
+    mode: raw.target.mode,
+    pace: typeof raw.target.pace === 'string' ? raw.target.pace : '5:00',
+    seconds: typeof raw.target.seconds === 'number' ? raw.target.seconds : 30,
+  };
+  if (target.mode === 'pace') parsePace(target.pace);
+  else numberIn(target.seconds, 0.1, 36000, 'El tiempo por serie debe estar entre 0.1 y 36,000 segundos.');
+  if (!['stay', 'jog', 'fixed'].includes(raw.recovery?.mode)) throw new Error('Selecciona cómo te recuperas.');
+  const recovery = {
+    mode: raw.recovery.mode,
+    distance: raw.recovery.mode === 'jog'
+      ? numberIn(raw.recovery.distance, 0, 10000, 'El trote debe medir entre 0 y 10,000 metros.')
+      : 0,
+  };
+  return { lane, start, direction: raw.direction, blocks, target, recovery };
+}
+
+export function buildSession(raw) {
+  const plan = validatePlan(raw);
+  const length = LAP_LENGTHS[plan.lane];
+  const pace = plan.target.mode === 'pace' ? parsePace(plan.target.pace) : null;
+  const rows = [];
+  let start = plan.start;
+  plan.blocks.forEach((block, blockIndex) => {
+    for (let repetition = 0; repetition < block.count; repetition++) {
+      const finish = mod(start + plan.direction * block.distance, length);
+      const next = plan.recovery.mode === 'fixed' ? plan.start
+        : mod(finish + (plan.recovery.mode === 'jog' ? plan.direction * plan.recovery.distance : 0), length);
+      const seconds = pace === null ? plan.target.seconds : block.distance * pace / 1000;
+      rows.push({
+        index: rows.length, blockIndex, distance: block.distance, start, finish, next,
+        laps: Math.floor(block.distance / length), remainder: mod(block.distance, length),
+        seconds, pace: seconds * 1000 / block.distance,
+      });
+      start = next;
+    }
+  });
+  return {
+    plan, length, rows,
+    workDistance: rows.reduce((total, row) => total + row.distance, 0),
+    targetSeconds: rows.reduce((total, row) => total + row.seconds, 0),
+    recoveryDistance: plan.recovery.mode === 'jog' ? (rows.length - 1) * plan.recovery.distance : 0,
+  };
+}
+
+const formatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
+export const formatMeters = value => formatter.format(Math.abs(value) < 1e-8 ? 0 : value);
+export function formatTime(seconds) {
+  const tenths = Math.round(seconds * 10);
+  const minutes = Math.floor(tenths / 600);
+  const remainder = tenths % 600;
+  const whole = Math.floor(remainder / 10);
+  return minutes + ':' + String(whole).padStart(2, '0') + (remainder % 10 ? '.' + remainder % 10 : '');
+}
+export function formatPace(seconds) {
+  const rounded = Math.round(seconds);
+  return Math.floor(rounded / 60) + ':' + String(rounded % 60).padStart(2, '0') + ' /km';
+}

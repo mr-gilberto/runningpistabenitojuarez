@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_PLAN, buildSession, validatePlan, formatTime, formatPace, parsePace, mod } from '../core.js';
+import { TRACES, defaultAnchors, validateAnchors, fractionAtDistance, distanceAtFraction, pointAtFraction, nearestFraction, routePath } from '../map.js';
+
+const plan = changes => ({ ...structuredClone(DEFAULT_PLAN), ...changes });
+const close = (actual, expected, tolerance = 1e-7) => assert.ok(Math.abs(actual - expected) < tolerance, actual + ' != ' + expected);
+
+test('100 m repeats advance from each finish and wrap at 350 m', () => {
+  const session = buildSession(plan({}));
+  assert.deepEqual(session.rows.map(row => row.finish), [100, 200, 300, 50, 150, 250, 0, 100]);
+  assert.deepEqual(session.rows.map(row => row.start), [0, 100, 200, 300, 50, 150, 250, 0]);
+  assert.equal(session.workDistance, 800);
+  assert.equal(session.targetSeconds, 240);
+});
+
+test('400 m is a lap plus the correct lane-specific remainder', () => {
+  for (const [lane, expected] of [[0, 50], [1, 43], [2, 36]]) {
+    const row = buildSession(plan({ lane, blocks: [{ count: 1, distance: 400 }] })).rows[0];
+    assert.equal(row.finish, expected);
+    assert.equal(row.laps, 1);
+    assert.equal(row.remainder, expected);
+  }
+});
+
+test('jogging recovery moves the next start and excludes recovery after the last repeat', () => {
+  const session = buildSession(plan({ blocks: [{ count: 3, distance: 100 }], recovery: { mode: 'jog', distance: 100 } }));
+  assert.deepEqual(session.rows.map(row => row.start), [0, 200, 50]);
+  assert.deepEqual(session.rows.map(row => row.finish), [100, 300, 150]);
+  assert.equal(session.recoveryDistance, 200);
+  assert.equal(session.workDistance, 300);
+});
+
+test('returning to the initial start does not chain the prior finish', () => {
+  const session = buildSession(plan({ start: 50, recovery: { mode: 'fixed', distance: 0 } }));
+  assert.ok(session.rows.every(row => row.start === 50 && row.finish === 150));
+});
+
+test('clockwise running preserves the fixed counterclockwise station reference', () => {
+  const session = buildSession(plan({ direction: -1, start: 25, blocks: [{ count: 2, distance: 100 }] }));
+  assert.deepEqual(session.rows.map(row => [row.start, row.finish]), [[25, 275], [275, 175]]);
+});
+
+test('mixed blocks carry position across their boundary and compute target time by distance', () => {
+  const session = buildSession(plan({ blocks: [{ count: 2, distance: 100 }, { count: 1, distance: 400 }] }));
+  assert.deepEqual(session.rows.map(row => row.finish), [100, 200, 250]);
+  assert.deepEqual(session.rows.map(row => row.seconds), [30, 30, 120]);
+  assert.equal(session.workDistance, 600);
+});
+
+test('seconds mode derives the correct pace for each distance', () => {
+  const session = buildSession(plan({ target: { mode: 'seconds', pace: 'unused', seconds: 45 }, blocks: [{ count: 1, distance: 100 }, { count: 1, distance: 200 }] }));
+  assert.deepEqual(session.rows.map(row => row.seconds), [45, 45]);
+  assert.deepEqual(session.rows.map(row => row.pace), [450, 225]);
+});
+
+test('whole laps end on their start, and decimal positions do not drift at zero', () => {
+  const session = buildSession(plan({ start: 25, blocks: [{ count: 2, distance: 700 }] }));
+  assert.ok(session.rows.every(row => row.finish === 25 && row.laps === 2 && row.remainder === 0));
+  close(mod(349.9 + 0.1, 350), 0);
+  close(mod(-0.1, 350), 349.9);
+});
+
+test('invalid and oversized plans fail before calculation', () => {
+  for (const changes of [
+    { lane: 3 }, { start: 350 }, { start: -1 }, { start: NaN }, { direction: 0 },
+    { blocks: [] }, { blocks: [{ count: 1.5, distance: 100 }] },
+    { blocks: [{ count: 1, distance: 0 }] }, { blocks: [{ count: 50, distance: 100 }, { count: 50, distance: 100 }, { count: 50, distance: 100 }, { count: 50, distance: 100 }, { count: 1, distance: 100 }] },
+    { target: { mode: 'pace', pace: '5:99' } }, { target: { mode: 'seconds', seconds: 0 } },
+    { recovery: { mode: 'jog', distance: -1 } },
+  ]) assert.throws(() => validatePlan(plan(changes)));
+  assert.throws(() => parsePace('0:00'));
+  assert.equal(parsePace('4:30'), 270);
+});
+
+test('time formatting carries into minutes before adding a decimal', () => {
+  assert.equal(formatTime(59.96), '1:00');
+  assert.equal(formatTime(27), '0:27');
+  assert.equal(formatTime(27.5), '0:27.5');
+  assert.equal(formatPace(299.8), '5:00 /km');
+});
+
+test('calibration interpolates through measured points and wraps around a displaced origin', () => {
+  const anchors = validateAnchors([
+    { distance: 0, fraction: 0.8, measured: true },
+    { distance: 100, fraction: 0.1, measured: true },
+    { distance: 250, fraction: 0.5, measured: true },
+  ], 350);
+  close(fractionAtDistance(0, 350, anchors), 0.8);
+  close(fractionAtDistance(100, 350, anchors), 0.1);
+  close(fractionAtDistance(250, 350, anchors), 0.5);
+  close(fractionAtDistance(50, 350, anchors), 0.95);
+  for (let station = 0; station < 350; station += 1.1) close(distanceAtFraction(fractionAtDistance(station, 350, anchors), 350, anchors), station);
+});
+
+test('calibration rejects reversed points, duplicate positions, and missing zero', () => {
+  assert.throws(() => validateAnchors([{ distance: 50, fraction: 0.1 }], 350));
+  assert.throws(() => validateAnchors([{ distance: 0, fraction: 0 }, { distance: 100, fraction: 0.6 }, { distance: 200, fraction: 0.3 }], 350));
+  assert.throws(() => validateAnchors([{ distance: 0, fraction: 0 }, { distance: 100, fraction: 0 }], 350));
+});
+
+test('all lane traces are closed, bounded and project back onto their route', () => {
+  for (const trace of TRACES) {
+    assert.deepEqual(trace.points[0], trace.points.at(-1));
+    for (const point of trace.points) assert.ok(point.x > 0 && point.x < 1148 && point.y > 0 && point.y < 1393);
+    for (let fraction = 0.03; fraction < 1; fraction += 0.13) {
+      const point = pointAtFraction(trace, fraction);
+      const projected = nearestFraction(trace, point);
+      close(projected.fraction, fraction);
+      close(projected.distance, 0);
+    }
+  }
+  const path = routePath(0, 300, 100, 1, 350, defaultAnchors());
+  assert.ok(path.startsWith('M'));
+  assert.ok(!path.includes('NaN'));
+});
