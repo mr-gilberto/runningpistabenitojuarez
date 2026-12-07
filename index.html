@@ -31,13 +31,14 @@
             <label id="marker-filter-field">Marcas<select id="marker-filter"><option value="finishes" selected>Llegadas</option><option value="starts">Salidas</option><option value="both">Todas</option></select></label>
           </div>
         <div id="distance-controls" class="distance-controls">
-          <div class="distance-counter"><label for="distance-count">Vueltas completas</label><div class="series-stepper large-stepper"><button id="distance-minus" type="button" aria-label="Quitar una vuelta completa">−</button><input id="distance-count" type="number" min="0" max="28" step="1" value="0" inputmode="numeric" aria-describedby="lap-remainder lap-length distance-count-error" required><button id="distance-plus" type="button" aria-label="Sumar una vuelta completa">+</button></div><p id="lap-remainder" class="lap-remainder">+ 100 m de tramo restante</p><small id="lap-length">1 vuelta en este carril = 357 m</small><p id="distance-count-error" class="error" role="alert" hidden></p></div>
-          <p class="quick-distance-label">Distancia total</p>
+          <div class="distance-counter"><label for="distance-count">Vueltas</label><div class="series-stepper large-stepper"><button id="distance-minus" type="button" aria-label="Quitar una vuelta">−</button><input id="distance-count" type="number" min="1" max="50" step="1" value="1" inputmode="numeric" aria-describedby="distance-count-error" required><button id="distance-plus" type="button" aria-label="Sumar una vuelta">+</button></div><p id="distance-count-error" class="error" role="alert" hidden></p></div>
+          <p class="quick-distance-label">Metros por vuelta</p>
           <div id="distance-presets" class="distance-presets" role="group" aria-label="Distancia a recorrer"></div>
           <div id="recent-controls" class="recent-controls" hidden><span>Tus distancias</span><div id="recent-distances" class="distance-presets" role="group" aria-label="Tus últimas distancias personalizadas"></div></div>
           <div id="custom-distance" class="custom-distance" hidden><label>Metros a recorrer<input id="explore-distance" type="number" min="1" max="10000" step="0.1" value="100" inputmode="decimal" aria-describedby="distance-error"></label></div>
           <p id="distance-error" class="error" role="alert" hidden></p>
           <div class="distance-result" aria-live="polite" aria-atomic="true"><span>Desde tu salida</span><strong id="distance-laps">100 m de recorrido</strong><small id="distance-zone"></small></div>
+          <div class="calculator-playback"><button id="play-calculator" class="button primary" type="button" aria-controls="track-map" aria-pressed="false">Animar recorrido</button><output id="calculator-progress" aria-live="off">0 / 100 m</output><p id="calculator-play-status" role="status">Simulación visual acelerada.</p></div>
         </div>
         <div id="session-overview" class="session-overview" hidden>
           <div class="session-overview-heading">
@@ -84,10 +85,10 @@
           </svg>
           <div class="map-top-label"><span id="map-lane">CARRIL 1 · 350 m</span><span id="map-direction">Antihorario</span></div>
           <div id="map-action" class="map-action" role="status" hidden><span id="map-action-text"></span><button id="cancel-map-action" type="button">Cancelar</button></div>
-          <div class="map-legend"><span><svg class="legend-person" viewBox="0 0 24 24" aria-hidden="true"><use href="#runner-person"></use></svg>Salida inicial</span><span id="start-legend"><i class="legend-series-start"></i>Salida de serie</span><span><i class="legend-finish"></i><span id="finish-legend">Vuelta de llegada</span></span><span id="marker-unit" hidden>Número de serie</span><span id="shared-legend" hidden>+ = varias</span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote</span><span id="runner-legend" hidden><i class="legend-runner"></i>Simulación</span></div>
+          <div class="map-legend"><span><svg class="legend-person" viewBox="0 0 24 24" aria-hidden="true"><use href="#runner-person"></use></svg>Salida inicial</span><span id="start-legend"><i class="legend-series-start"></i><span id="start-legend-text">Inicio de vuelta</span></span><span><i class="legend-finish"></i><span id="finish-legend">Fin de vuelta</span></span><span id="marker-unit" hidden>Número de vuelta</span><span id="shared-legend" hidden>+ = varias</span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote</span><span id="runner-legend" hidden><i class="legend-runner"></i>Simulación</span></div>
         </div>
         <div class="map-explanation"><p id="map-context">Aquí termina cada una de tus series.</p></div>
-        <div id="point-detail" class="point-detail" hidden><strong id="point-title" tabindex="-1"></strong><p id="point-summary"></p><label id="point-series-field">Abrir una serie de este punto<select id="point-series"></select></label></div>
+        <div id="point-detail" class="point-detail" hidden><strong id="point-title" tabindex="-1"></strong><p id="point-summary"></p><label id="point-series-field"><span id="point-series-label">Abrir una vuelta de este punto</span><select id="point-series"></select></label></div>
         <div class="selected-guide" id="selected-guide" aria-live="polite">
           <div><span id="guide-start-label">SALE LA SERIE 1 EN</span><strong id="selected-start">0 m</strong></div><div class="guide-middle"><span id="selected-route">0 vueltas + 100 m</span><small id="next-start">Siguiente salida: 100 m</small></div><div><span id="guide-finish-label">LLEGA LA SERIE 1 EN</span><strong id="selected-finish">100 m</strong></div>
         </div>

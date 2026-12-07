@@ -16,15 +16,16 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 
 ## Calculadora de vueltas
 
-La vista inicial es **Calculadora**. Elige el carril y una distancia total: 100, 200, 300, 400, 600, 800 o 1,000 m. **Otra** permite escribir una distancia entre 1 y 10,000 m. La aplicación muestra las vueltas completas, el tramo restante y una sola llegada en el mapa.
+La operación es **N vueltas × metros por vuelta = distancia total**. Aquí «vueltas» indica cuántas veces repites el tramo elegido; no se suman metros extra.
 
-- Carril interior: 350 m. Medio: 357 m. Exterior: 364 m. Longitudes proporcionadas por el usuario, medidas físicamente.
-- **+** suma una vuelta completa del carril elegido; **−** la quita. El tramo restante se conserva. Por ejemplo, 1,000 m en el carril medio son 2 vueltas + 286 m. Al sumar una vuelta, pasan a ser 1,357 m: 3 vueltas + 286 m.
-- Una vuelta extra termina en el mismo punto del mapa. Cambian los metros totales y la vuelta de llegada.
-- Puedes escribir la cantidad de vueltas completas. Para distancias menores a una vuelta, el contador muestra 0 y los metros restantes. Los límites impiden una distancia total de cero o superior a 10 km.
-- Cambiar de carril conserva la distancia total y vuelve a calcular sus vueltas y metros restantes. Cambiar el sentido actualiza la llegada.
-- La distancia, el carril, la salida y las referencias se guardan en el navegador. Los enlaces compartidos incluyen esos datos.
-- La tabla y los controles de series ya no forman parte de la calculadora. Se conservan los datos de sesiones anteriores en el formato guardado para mantener la compatibilidad de sus referencias y enlaces.
+Ejemplo: **4 × 200 m = 800 m**. Cada vuelta empieza donde acaba la anterior. En el carril medio, sus llegadas quedan a 200, 43, 243 y 86 m desde la salida dentro de una vuelta de pista.
+
+- **− / cantidad / +** cambia el número de vueltas, entre 1 y 50. La cantidad se conserva al cambiar metros o carril, al recargar y al compartir.
+- Elige 100, 200, 300, 400, 600, 800 o 1,000 m por vuelta. **Otra** admite entre 1 y 10,000 m por vuelta.
+- Carril interior: 350 m. Medio: 357 m. Exterior: 364 m. Longitudes proporcionadas por el usuario, medidas físicamente. El carril determina las posiciones de inicio y llegada de cada tramo.
+- El mapa muestra cada inicio con un círculo hueco y cada llegada con un círculo relleno. El número y el color identifican la misma vuelta. Las coincidencias del mismo tipo se agrupan y el detalle conserva todos sus números.
+- **Animar recorrido** mueve al corredor por las N vueltas, con pausa, continuación y repetición. Muestra metros recorridos y vuelta actual, y se detiene en la llegada final. Cambiar metros, cantidad, carril, salida o sentido reinicia la simulación.
+- La tabla de series permanece eliminada. Se conservan los datos de sesiones anteriores para mantener la compatibilidad de sus referencias y enlaces.
 
 ## Mapa interactivo
 
@@ -32,7 +33,7 @@ La pista tiene dos rectas paralelas y dos curvas redondeadas, con la orientació
 
 Arrastra al corredor para mover la salida. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta. **Inicio habitual**, dentro de las opciones del mapa, recupera la curva superior derecha.
 
-La marca de llegada muestra el recorrido total. Su círculo indica la vuelta durante la que terminas: 800 m en el carril medio acaban en la vuelta 3, después de 2 vueltas completas y 86 m. Las marcas opcionales cada 50 m se cuentan desde la salida, en el sentido elegido.
+Cada vuelta del cálculo tiene inicio y llegada numerados. Selecciona un círculo para ver su detalle; si varias vueltas coinciden, el selector permite abrir cualquiera de ellas. Las marcas opcionales cada 50 m se cuentan desde la salida inicial, en el sentido elegido.
 
 **Referencias y opciones del mapa** reúne las marcas cada 50 m, el regreso al inicio habitual y la calibración física. La ampliación conserva el tamaño de los círculos y recuadra la pista.
 
@@ -89,4 +90,4 @@ La revisión de interfaz se realizó en un origen local separado para conservar 
 
 La matriz de cálculo contrasta 3,240 sesiones con una fórmula acumulada independiente: tres carriles, ambos sentidos, tres recuperaciones, salidas desplazadas, doce distancias y cinco objetivos por ritmo o segundos. El tiempo total suma solo el esfuerzo de las series; no incluye descansos ni el regreso a la salida. Las pruebas de persistencia comprueban que un fallo de almacenamiento conserva el enlace compartido y que los ajustes inactivos no se pierden al guardar.
 
-Las pruebas de vueltas comprueban que cada incremento suma exactamente la longitud del carril, conserva los metros restantes y la posición final, y respeta los límites de distancia.
+Las pruebas de vueltas comprueban N × distancia, las posiciones de cada inicio y llegada en los tres carriles y ambos sentidos, y la conservación de N al cambiar metros. Las pruebas de animación comprueban avance, pausa temporal sin salto y parada exacta en la meta.

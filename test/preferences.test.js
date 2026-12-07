@@ -30,7 +30,10 @@ test('invalid preferences in stored data or shared links fall back safely', () =
   assert.equal(readPreferences(null, NaN).distance, 100);
 });
 
-test('legacy repetition metadata stays readable in existing session packages', () => {
+test('vueltas remain independent from distance when preferences are edited and restored', () => {
+  const saved = readPreferences({ distance: 100, distanceCount: 4 });
+  assert.equal(readPreferences({ ...saved, distance: 200 }).distanceCount, 4);
+  assert.equal(readPreferences(JSON.parse(JSON.stringify(saved))).distanceCount, 4);
   for (const count of [1, 4, 50]) assert.equal(readPreferences({ distanceCount: count }).distanceCount, count);
   for (const count of [0, -1, 51, 1.5, NaN, Infinity, '4', null]) assert.equal(readPreferences({ distanceCount: count }).distanceCount, 1);
 });

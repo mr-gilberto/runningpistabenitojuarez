@@ -471,6 +471,9 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border: 2px solid #a13
 .large-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .large-stepper button, .large-stepper input { min-height: 56px; font-size: 26px; }
 .large-stepper button { font-size: 30px; }
+.calculator-playback { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-top: 16px; }
+.calculator-playback > output { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.calculator-playback > p { grid-column: 1 / -1; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .quick-distance-label { font-size: 12px; font-weight: 650; margin-bottom: 8px; }
 .quick-recovery-note { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 12px; }
 .block-card .block-row { grid-template-columns: 132px minmax(0, 1fr); gap: 8px; }
