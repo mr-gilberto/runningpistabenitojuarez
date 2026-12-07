@@ -94,9 +94,7 @@
               <path id="full-jog" class="jog-path full-jog"></path><path id="jog-path" class="jog-path"></path>
               <g id="direction-arrows"></g><g id="reference-ticks"></g>
               <g id="other-finishes"></g><g id="physical-marks"></g><g id="zero-mark"></g>
-              <circle id="start-marker" class="start-marker"></circle>
-              <circle id="finish-marker" class="finish-marker"></circle><text id="finish-number" class="finish-number" text-anchor="middle" dominant-baseline="central"></text>
-              <g id="stop-labels"></g>
+              <g id="stop-labels"></g><g id="stop-markers"></g>
               <g id="runner-marker" class="runner-marker" hidden><circle r="17" class="runner-halo"></circle><use href="#runner-person" x="-12" y="-13" width="24" height="26"></use></g>
               <g id="initial-start-handle" class="initial-start-handle" role="slider" tabindex="0" aria-label="Tu salida. Arrastra al corredor o usa las flechas para moverla." aria-valuemin="0" aria-valuemax="356.9" aria-valuenow="0">
                 <circle id="start-hit" fill="transparent"></circle><circle id="start-grip" class="start-grip"></circle><use id="start-person" href="#runner-person"></use><text id="start-caption" class="start-caption" text-anchor="middle">TU SALIDA</text>
@@ -105,7 +103,7 @@
           </svg>
           <div class="map-top-label"><span id="map-lane">CARRIL 1 · 350 m</span><span id="map-direction">Antihorario</span></div>
           <div id="map-action" class="map-action" role="status" hidden><span id="map-action-text"></span><button id="cancel-map-action" type="button">Cancelar</button></div>
-          <div class="map-legend"><span><i class="legend-start"></i>Tu salida</span><span><i class="legend-finish"></i><span id="finish-legend">Tu llegada</span></span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote de descanso</span><span id="runner-legend" hidden><i class="legend-runner"></i>Corredor simulado</span></div>
+          <div class="map-legend"><span><i class="legend-start"></i>Tu salida</span><span><i class="legend-finish"></i><span id="finish-legend">Vuelta de llegada</span></span><span id="shared-legend" hidden>+ = varias</span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote de descanso</span><span id="runner-legend" hidden><i class="legend-runner"></i>Corredor simulado</span></div>
         </div>
         <div class="map-explanation"><p id="map-context">Aquí termina cada una de tus series.</p><p id="map-position-help">Arrastra al corredor para mover tu salida. Los metros indican la posición dentro de una vuelta desde donde arrancas.</p></div>
         <div id="point-detail" class="point-detail" hidden><strong id="point-title" tabindex="-1"></strong><p id="point-summary"></p><label id="point-series-field">Abrir una serie de este punto<select id="point-series"></select></label></div>

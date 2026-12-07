@@ -234,8 +234,8 @@ function render() {
     : mapView === 'km' ? 'Dónde termina cada kilómetro' : formatMeters(row.distance) + ' m · Serie ' + (selected + 1) + ' de ' + session.rows.length;
   $('target-badge').hidden = mapView === 'km' || distanceMode;
   $('target-badge-label').textContent = 'OBJETIVO · SERIE ' + (selected + 1);
-  $('map-context').textContent = distanceMode ? 'Arrastra al corredor para mover tu salida. La marca indica dónde terminas.'
-    : mapView === 'all' ? (markerFilter === 'starts' ? 'Cada marca indica qué serie empieza allí.' : markerFilter === 'both' ? 'Las etiquetas distinguen el inicio y el final de cada serie.' : 'Cada marca indica qué serie termina allí. Puedes ver los inicios cambiando el filtro.')
+  $('map-context').textContent = distanceMode ? 'El número indica en qué vuelta terminas. Arrastra al corredor para mover tu salida.'
+    : mapView === 'all' ? (markerFilter === 'starts' ? 'Los números indican qué serie empieza allí.' : markerFilter === 'both' ? 'Los números indican las series que empiezan o terminan allí.' : 'Los números indican qué serie termina allí.') + ' Toca una marca para ver sus metros.'
     : mapView === 'km' ? 'Recorrido continuo desde tu salida, sin pausas ni regresos. Cada etiqueta indica dónde completas un kilómetro.'
       : 'Recorrido de la serie ' + (selected + 1) + '. Selecciona otra serie en la tabla o en sus referencias.';
   $('marker-filter-field').hidden = mapView === 'km' || distanceMode;
@@ -430,6 +430,8 @@ function choosePoint(key, keyboard = false) {
   const stop = mapStops.find(item => item.key === key);
   if (!stop) { activePoint = ''; drawMap(); return; }
   activePoint = key;
+  const series = stop.finishes.length ? stop.finishes : stop.starts;
+  if (series.length && !series.includes(selected + 1)) selected = series[0] - 1;
   if (stop.travel !== undefined) {
     pausePlayback();
     previewDistance = stop.travel;
@@ -494,10 +496,10 @@ $('track-map').addEventListener('click', event => {
   if (stop && !mapAction) choosePoint(stop.dataset.point);
   else clickMap(event);
 });
-$('stop-labels').addEventListener('keydown', event => {
+['stop-labels', 'stop-markers'].forEach(id => $(id).addEventListener('keydown', event => {
   const stop = event.target.closest('[data-point]');
   if (stop && ['Enter', ' '].includes(event.key)) { event.preventDefault(); choosePoint(stop.dataset.point, true); }
-});
+}));
 document.addEventListener('keydown', event => { if (event.key === 'Escape') { finishDrag(null, true); cancelMapAction(); pausePlayback(); } });
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
 function chooseDistance(value, remember = true) {

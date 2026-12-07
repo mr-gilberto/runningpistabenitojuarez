@@ -16,12 +16,32 @@ export function seriesText(values, max = 4) {
   return values.slice(0, max).join(', ') + (values.length > max ? ' +' + (values.length - max) : '');
 }
 
+export function markerNumber(stop, selectedSeries, lapLength) {
+  if (stop.distance !== undefined) return String(Math.ceil(stop.distance / lapLength));
+  const numbers = stop.kilometers || [...new Set([...stop.finishes, ...stop.starts])].sort((a, b) => a - b);
+  const number = !stop.kilometers && numbers.includes(selectedSeries) ? selectedSeries : numbers[0];
+  return String(number) + (numbers.length > 1 ? '+' : '');
+}
+
+export function groupKilometerStops(stops, lapLength) {
+  const groups = new Map();
+  for (const stop of stops) {
+    const key = stop.station.toFixed(4);
+    if (!groups.has(key)) groups.set(key, {
+      key: 'km-' + stop.kilometer, station: stop.station, starts: [], finishes: [], kilometers: [], travel: stop.travel,
+      lapCount: Math.floor(stop.travel / lapLength), remainder: stop.travel % lapLength,
+    });
+    groups.get(key).kilometers.push(stop.kilometer);
+  }
+  return [...groups.values()];
+}
+
 function overlap(a, b) {
   return Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x))
     * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 }
 
-export function layoutLabels(items, width, height, blockers = [], trackAreas = []) {
+export function layoutLabels(items, width, height, blockers = [], trackAreas = [], centered = false) {
   const margin = 8;
   const top = 53;
   const bottom = height - 47;
@@ -34,6 +54,7 @@ export function layoutLabels(items, width, height, blockers = [], trackAreas = [
       width: labelWidth, height: item.height,
     });
     const candidates = [];
+    if (centered) candidates.push(clamp(item.x - labelWidth / 2, item.y - item.height / 2));
     for (const gap of [22, 48, 78]) {
       for (const y of [-item.height / 2, -item.height - gap, gap]) {
         candidates.push(clamp(item.x + gap, item.y + y));

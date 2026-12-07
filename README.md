@@ -34,7 +34,9 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Pista con dos rectas paralelas largas y dos curvas redondeadas, inclinada como la referencia visual. Conserva tres carriles y flechas de sentido.
 - Las dos canchas interiores ayudan a orientarse. Al seleccionar una marca, el detalle identifica la recta o curva y su relación con las canchas.
 - **Una distancia** muestra una sola llegada con los metros del tramo y sus vueltas. **Mis series** muestra el final de todas las repeticiones y permite cambiar a inicios, ambos extremos o una sola serie.
-- Las etiquetas muestran metros dentro de una vuelta desde la salida del entrenamiento: por ejemplo, «100 m · Final serie 1». Las coincidencias se agrupan y su detalle explica las series relacionadas con frases completas.
+- Los círculos de 18 px contienen números ajustados a su tamaño: número de serie en **Mis series**, kilómetro en **Por kilómetro** y vuelta de llegada en **Una distancia**. Por ejemplo, 800 m en el carril medio termina durante la vuelta 3, después de 2 vueltas completas y 86 m.
+- El mapa conserva los círculos y abre un solo recuadro de detalle. Tocar una serie resalta su recorrido. Las etiquetas muestran metros dentro de una vuelta desde la salida del entrenamiento: por ejemplo, «100 m · Final serie 1».
+- Las coincidencias exactas se agrupan; «+» indica varias series o kilómetros en ese punto. El detalle conserva todos sus números. Si un círculo queda cerca de otro o de la salida, una línea lo conecta con su posición exacta en la pista.
 - La tabla y el resumen usan esa misma distancia relativa, también después de arrastrar el inicio o cambiar el sentido. La posición de calibración sigue disponible en la configuración avanzada.
 - Selecciona una etiqueta para consultar todas sus series. En sesiones con más de 16 posiciones, el selector permite acceder a todos los puntos sin saturar el mapa.
 - Arrastra la figura del corredor para mover la salida de todo el entrenamiento. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.

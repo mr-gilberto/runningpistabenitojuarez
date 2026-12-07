@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, buildSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
 import { TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, pointAtFraction, pointAtDistance, describeTrackPoint } from '../map.js';
-import { groupSessionStops, layoutLabels } from '../map-presentation.js';
+import { groupSessionStops, groupKilometerStops, layoutLabels, markerNumber } from '../map-presentation.js';
 
 test('new sessions use the middle lane and an upper-right origin', () => {
   assert.equal(DEFAULT_PLAN.lane, 1);
@@ -95,6 +95,43 @@ test('kilometer endpoints account for lane, start and direction', () => {
   assert.deepEqual(kilometerStops(0, 357, -1, 5000).map(stop => stop.station), [71, 142, 213, 284, 355]);
   assert.deepEqual(kilometerStops(50, 350, 1, 2000).map(stop => stop.station), [0, 300]);
   assert.equal(kilometerStops(0, 357, 1, 999).length, 0);
+});
+
+test('marker numbers distinguish series, arrival laps and kilometers, including shared points', () => {
+  assert.equal(markerNumber({ distance: 800 }, 1, 357), '3');
+  assert.equal(markerNumber({ distance: 714 }, 1, 357), '2');
+  assert.equal(markerNumber({ distance: 100 }, 1, 357), '1');
+  assert.equal(markerNumber({ starts: [], finishes: [1, 8] }, 8, 350), '8+');
+  assert.equal(markerNumber({ starts: [200], finishes: [] }, 1, 350), '200');
+  assert.equal(markerNumber({ starts: [200], finishes: [200] }, 1, 350), '200');
+  assert.equal(markerNumber({ kilometers: [1, 8] }, 8, 350), '1+');
+});
+
+test('coincident kilometer markers retain all kilometers after moving the start or reversing', () => {
+  for (const direction of [1, -1]) {
+    const grouped = groupKilometerStops(kilometerStops(50, 350, direction, 10000), 350);
+    assert.equal(grouped.length, 7);
+    assert.deepEqual(grouped.flatMap(stop => stop.kilometers).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const shared = grouped.find(stop => stop.kilometers.includes(1));
+    assert.deepEqual(shared.kilometers, [1, 8]);
+    assert.equal(shared.travel, 1000);
+    assert.equal(shared.remainder, 300);
+  }
+});
+
+test('small numbered markers stay separate from each other and the start handle', () => {
+  const blocker = { x: 140, y: 80, width: 80, height: 64 };
+  const stops = [{ x: 180, y: 105, width: 18, height: 18 }, { x: 180, y: 105, width: 18, height: 18 }, { x: 180, y: 116, width: 18, height: 18 }, { x: 80, y: 220, width: 18, height: 18 }];
+  const markers = layoutLabels(stops, 277, 400, [blocker], [], true);
+  assert.equal(markers.length, stops.length);
+  const overlaps = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  markers.forEach((marker, index) => {
+    assert.ok(!overlaps(marker, blocker));
+    assert.ok(marker.y >= 53 && marker.y + marker.height <= 353);
+    markers.slice(index + 1).forEach(other => assert.ok(!overlaps(marker, other)));
+  });
+  assert.equal(markers[3].x, 71);
+  assert.equal(markers[3].y, 211);
 });
 
 test('visible meter labels remain relative to the runner after dragging and reversing', () => {
