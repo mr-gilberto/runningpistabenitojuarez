@@ -1,5 +1,6 @@
-import { DEFAULT_PLAN, LAP_LENGTHS, validatePlan, buildSession, formatMeters, formatTime, formatPace, mod } from './core.js';
-import { MAP_WIDTH, MAP_HEIGHT, TRACES, defaultAnchors, defaultCalibration, validateAnchors, pointAtDistance, nearestFraction, distanceAtFraction, routePath } from './map.js';
+import { DEFAULT_PLAN, LAP_LENGTHS, validatePlan, buildSession, formatMeters, formatTime, formatPace, formatTrackDistance, positionInLap, mod } from './core.js';
+import { TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, validateAnchors, nearestFraction, distanceAtFraction } from './map.js';
+import { renderTrackMap, renderPreviewPosition } from './map-view.js';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'pista-bj-session-v1';
@@ -11,6 +12,15 @@ let session;
 let mapAction = null;
 let valid = true;
 let storageWarningShown = false;
+let mapView = 'all';
+let markerFilter = 'finishes';
+let activePoint = '';
+let mapStops = [];
+let previewDistance = 0;
+let previewMax = 5000;
+let animationFrame = null;
+let lastFrame = 0;
+let drag = null;
 
 function notify(message) {
   $('message').textContent = message;
@@ -25,7 +35,7 @@ function readPackage(text) {
   let parsedCalibration = defaultCalibration();
   if (data.calibration !== undefined) {
     if (!Array.isArray(data.calibration) || data.calibration.length !== 3) throw new Error('Faltan referencias de carriles.');
-    parsedCalibration = data.calibration.map((anchors, index) => validateAnchors(anchors, LAP_LENGTHS[index]));
+    parsedCalibration = data.calibration.map((anchors, index) => upgradeDefaultAnchors(validateAnchors(anchors, LAP_LENGTHS[index]), index));
   }
   return { plan: parsedPlan, calibration: parsedCalibration };
 }
@@ -130,6 +140,9 @@ function formPlan() {
 function updateFromForm() {
   updateFieldVisibility();
   cancelMapAction();
+  pausePlayback();
+  previewDistance = 0;
+  activePoint = '';
   try {
     plan = validatePlan(formPlan());
     valid = true;
@@ -149,6 +162,10 @@ function updateFromForm() {
     $('share').disabled = true;
     $('choose-start').disabled = true;
     $('place-anchor').disabled = true;
+    $('usual-start').disabled = true;
+    $('play-preview').disabled = true;
+    $('distance-progress').disabled = true;
+    $('point-picker').disabled = true;
     $('map-heading').textContent = 'Revisa los datos del plan';
     $('selected-time').textContent = '—';
     $('selected-pace').textContent = '';
@@ -156,61 +173,11 @@ function updateFromForm() {
   }
 }
 
-function point(station) {
-  return pointAtDistance(plan.lane, station, session.length, calibration[plan.lane]);
-}
-
-function setAttributes(element, attributes) {
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-}
-
 function drawMap() {
   if (!valid || !session) return;
-  const row = session.rows[selected];
-  const anchors = calibration[plan.lane];
-  const tracePath = (start, distance) => routePath(plan.lane, start, distance, plan.direction, session.length, anchors);
-  const scale = Math.max(0.1, Math.min($('track-map').clientWidth / MAP_WIDTH, $('track-map').clientHeight / MAP_HEIGHT));
-  const marker = 17 / scale;
-  const outlinePath = trace => trace.points.map((item, i) => (i ? 'L' : 'M') + item.x.toFixed(2) + ',' + item.y.toFixed(2)).join(' ');
-  $('track-infield').setAttribute('d', outlinePath(TRACES[0]) + 'Z');
-  $('track-surface').setAttribute('d', outlinePath(TRACES[1]));
-  $('lane-lines').innerHTML = TRACES.map((trace, index) => '<path class="lane-line' + (index === plan.lane ? ' active' : '')
-    + '" d="' + trace.points.map((item, i) => (i ? 'L' : 'M') + item.x.toFixed(2) + ',' + item.y.toFixed(2)).join(' ') + '"/>').join('');
-  $('full-work').setAttribute('d', row.distance >= session.length ? tracePath(0, session.length) : '');
-  $('work-path').setAttribute('d', tracePath(row.start, row.distance >= session.length && row.remainder === 0 ? session.length : row.remainder));
-  const showJog = plan.recovery.mode === 'jog' && plan.recovery.distance > 0 && selected < session.rows.length - 1;
-  $('full-jog').setAttribute('d', showJog && plan.recovery.distance >= session.length ? tracePath(0, session.length) : '');
-  $('jog-path').setAttribute('d', showJog ? tracePath(row.finish, mod(plan.recovery.distance, session.length)) : '');
-  $('jog-legend').hidden = !showJog;
-  // Duplicate destinations share one visual dot, rather than overprinting labels.
-  const otherStations = [...new Set(session.rows.filter(item => item.index !== selected && Math.abs(item.finish - row.finish) > 0.01).map(item => item.finish.toFixed(3)))];
-  $('other-finishes').innerHTML = otherStations.map(station => {
-    const item = point(Number(station));
-    return '<circle class="other-finish" cx="' + item.x + '" cy="' + item.y + '" r="' + 4 / scale + '"/>';
-  }).join('');
-  $('physical-marks').innerHTML = anchors.filter(anchor => anchor.measured && anchor.distance !== 0).map(anchor => {
-    const item = point(anchor.distance);
-    return '<circle class="physical-mark" cx="' + item.x + '" cy="' + item.y + '" r="' + 4 / scale + '"/>'
-      + '<text class="physical-label" x="' + (item.x + 8 / scale) + '" y="' + (item.y - 9 / scale)
-      + '" font-size="' + 11 / scale + '">' + formatMeters(anchor.distance) + ' m</text>';
-  }).join('');
-  const zero = point(0);
-  const start = point(row.start);
-  const finish = point(row.finish);
-  $('zero-mark').innerHTML = '<text class="zero-label" x="' + zero.x + '" y="' + (zero.y + 34 / scale) + '" text-anchor="middle" font-size="' + 11 / scale + '">0'
-    + (anchors[0].measured ? ' · base' : ' · provisional') + '</text>';
-  setAttributes($('start-marker'), { x: start.x - marker * 1.35, y: start.y - marker * 1.35, width: marker * 2.7, height: marker * 2.7, rx: 3 / scale });
-  setAttributes($('finish-marker'), { cx: finish.x, cy: finish.y, r: marker });
-  setAttributes($('finish-number'), { x: finish.x, y: finish.y, 'font-size': 13 / scale });
-  $('finish-number').textContent = selected + 1;
-  $('map-title').textContent = 'Serie ' + (selected + 1) + '. Salida en ' + formatMeters(row.start) + ' metros. Llegada en ' + formatMeters(row.finish) + ' metros. Mapa orientativo.';
-  const measured = anchors.filter(anchor => anchor.measured).length;
-  const exactAnchor = anchors.some(anchor => anchor.measured && Math.abs(anchor.distance - row.finish) < 0.01);
-  $('calibration-status').textContent = !measured
-    ? 'Esquema orientativo. Registra referencias físicas para ajustar las ubicaciones.'
-    : measured + ' referencia' + (measured === 1 ? '' : 's') + ' física' + (measured === 1 ? '' : 's') + ' en este carril. '
-      + (exactAnchor ? 'Esta llegada coincide con una referencia registrada.' : 'Esta llegada se interpola en el esquema; valida su posición con el metro.');
-  $('anchor-list').innerHTML = anchors.filter(anchor => anchor.measured).map(anchor => '<span>' + formatMeters(anchor.distance) + ' m</span>').join('');
+  mapStops = renderTrackMap({ plan, session, selected, calibration, view: mapView,
+    filter: markerFilter, activePoint, previewDistance, previewMax,
+    showTicks: $('show-ticks').checked });
 }
 
 function render() {
@@ -224,13 +191,31 @@ function render() {
   $('share').disabled = false;
   $('choose-start').disabled = false;
   $('place-anchor').disabled = false;
-  $('map-heading').textContent = formatMeters(row.distance) + ' m · Serie ' + (selected + 1) + ' de ' + session.rows.length;
+  $('usual-start').disabled = false;
+  $('play-preview').disabled = false;
+  $('distance-progress').disabled = false;
+  $('point-picker').disabled = false;
+  $('map-heading').textContent = mapView === 'all' ? (markerFilter === 'starts' ? 'Dónde empiezan tus ' : markerFilter === 'both' ? 'Inicio y final de tus ' : 'Dónde terminan tus ') + session.rows.length + ' series'
+    : mapView === 'km' ? 'Dónde termina cada kilómetro' : formatMeters(row.distance) + ' m · Serie ' + (selected + 1) + ' de ' + session.rows.length;
+  $('target-badge').hidden = mapView === 'km';
+  $('target-badge-label').textContent = 'OBJETIVO · SERIE ' + (selected + 1);
+  $('map-context').textContent = mapView === 'all' ? (markerFilter === 'starts' ? 'Cada marca indica qué serie empieza allí.' : markerFilter === 'both' ? 'Las etiquetas distinguen el inicio y el final de cada serie.' : 'Cada marca indica qué serie termina allí. Puedes ver los inicios cambiando el filtro.')
+    : mapView === 'km' ? 'Recorrido continuo desde tu salida, sin pausas ni regresos. Cada etiqueta indica dónde completas un kilómetro.'
+      : 'Recorrido de la serie ' + (selected + 1) + '. Selecciona otra serie en la tabla o en sus referencias.';
+  $('marker-filter-field').hidden = mapView === 'km';
+  $('map-navigation').hidden = mapView === 'km';
+  $('km-controls').hidden = mapView !== 'km';
+  $('map-lane-select').value = plan.lane;
+  document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === mapView)));
   $('selected-time').textContent = formatTime(row.seconds);
   $('selected-pace').textContent = formatPace(row.pace);
-  $('selected-start').textContent = formatMeters(row.start) + ' m';
-  $('selected-finish').textContent = formatMeters(row.finish) + ' m';
-  $('selected-route').textContent = row.laps + (row.laps === 1 ? ' vuelta + ' : ' vueltas + ') + formatMeters(row.remainder) + ' m';
-  $('next-start').textContent = selected === session.rows.length - 1 ? 'Fin del entrenamiento' : 'Siguiente salida: ' + formatMeters(row.next) + ' m';
+  const fromStart = station => positionInLap(station, plan.start, session.length, plan.direction);
+  $('selected-start').textContent = formatMeters(fromStart(row.start)) + ' m';
+  $('selected-finish').textContent = formatMeters(fromStart(row.finish)) + ' m';
+  $('guide-start-label').textContent = 'SALE LA SERIE ' + (selected + 1) + ' EN';
+  $('guide-finish-label').textContent = 'LLEGA LA SERIE ' + (selected + 1) + ' EN';
+  $('selected-route').textContent = formatTrackDistance(row.distance, session.length);
+  $('next-start').textContent = selected === session.rows.length - 1 ? 'Fin del entrenamiento' : 'Próxima serie empieza en ' + formatMeters(fromStart(row.next)) + ' m de la vuelta';
   $('step-counter').textContent = (selected + 1) + ' / ' + session.rows.length;
   $('previous').disabled = selected === 0;
   $('next').disabled = selected === session.rows.length - 1;
@@ -244,8 +229,8 @@ function render() {
       : formatMeters(plan.recovery.distance) + ' m de trote entre series · ' + formatMeters(session.recoveryDistance) + ' m en total.';
   $('session-rows').innerHTML = session.rows.map(item => '<tr class="' + (item.index === selected ? 'selected' : '') + '"><td><button type="button" data-select="' + item.index
     + '" aria-label="Ver serie ' + (item.index + 1) + '"' + (item.index === selected ? ' aria-current="step"' : '') + '>' + (item.index + 1) + '</button></td>'
-    + '<td>' + formatMeters(item.distance) + ' m</td><td>' + formatMeters(item.start) + ' m</td><td>' + formatMeters(item.finish)
-    + ' m</td><td>' + formatTime(item.seconds) + '</td><td>' + item.laps + ' + ' + formatMeters(item.remainder) + ' m</td></tr>').join('');
+    + '<td>' + formatMeters(item.distance) + ' m</td><td>' + formatMeters(fromStart(item.start)) + ' m</td><td>' + formatMeters(fromStart(item.finish))
+    + ' m</td><td>' + formatTime(item.seconds) + '</td><td>' + formatTrackDistance(item.distance, session.length) + '</td></tr>').join('');
   drawMap();
 }
 
@@ -258,6 +243,7 @@ function cancelMapAction() {
 
 function beginMapAction(action, message) {
   if (!valid) return;
+  pausePlayback();
   mapAction = action;
   $('map-action').hidden = false;
   $('map-action-text').textContent = message;
@@ -295,6 +281,105 @@ function clickMap(event) {
   } catch (error) { notify(error.message); }
 }
 
+function pausePlayback(message) {
+  const wasPlaying = animationFrame !== null;
+  if (wasPlaying) cancelAnimationFrame(animationFrame);
+  animationFrame = null;
+  lastFrame = 0;
+  $('play-preview').textContent = previewDistance >= previewMax ? 'Repetir recorrido' : 'Reproducir recorrido';
+  $('play-preview').setAttribute('aria-pressed', 'false');
+  $('selected-guide').setAttribute('aria-live', drag ? 'off' : 'polite');
+  if (message || wasPlaying) $('play-status').textContent = message || 'Pausado · explora cualquier distancia con el deslizador.';
+}
+
+function updatePreview() {
+  renderPreviewPosition({ plan, session, calibration, distance: previewDistance });
+}
+
+function animatePreview(timestamp) {
+  if (!lastFrame) lastFrame = timestamp;
+  const elapsed = Math.min((timestamp - lastFrame) / 1000, .25);
+  lastFrame = timestamp;
+  previewDistance = Math.min(previewMax, previewDistance + elapsed * 200);
+  updatePreview();
+  if (previewDistance >= previewMax) {
+    pausePlayback('Recorrido completo. Explora los puntos de cada kilómetro o vuelve a reproducir.');
+    return;
+  }
+  animationFrame = requestAnimationFrame(animatePreview);
+}
+
+function setView(view) {
+  if (!valid) return;
+  pausePlayback();
+  cancelMapAction();
+  activePoint = '';
+  mapView = view;
+  render();
+}
+
+function setInitialStart(station, save = true) {
+  plan.start = Number(mod(Math.round(station * 10) / 10, session.length).toFixed(1));
+  $('start').value = plan.start;
+  pausePlayback();
+  previewDistance = 0;
+  activePoint = '';
+  render();
+  if (save) persist();
+}
+
+function stationAtPointer(event) {
+  const matrix = $('track-map').getScreenCTM();
+  if (!matrix) return null;
+  const coordinate = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+  const nearest = nearestFraction(TRACES[plan.lane], coordinate);
+  return distanceAtFraction(nearest.fraction, session.length, calibration[plan.lane]);
+}
+
+function startDrag(event) {
+  if (!valid || mapAction || !event.isPrimary || event.button !== 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  pausePlayback();
+  drag = { pointerId: event.pointerId, previousStart: plan.start };
+  $('initial-start-handle').setPointerCapture(event.pointerId);
+  $('initial-start-handle').classList.add('dragging');
+  $('initial-start-handle').focus({ preventScroll: true });
+  $('selected-guide').setAttribute('aria-live', 'off');
+}
+
+function moveDrag(event) {
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  event.preventDefault();
+  const station = stationAtPointer(event);
+  if (station !== null) setInitialStart(station, false);
+}
+
+function finishDrag(event, cancelled = false) {
+  if (!drag || (event && drag.pointerId !== event.pointerId)) return;
+  const previous = drag;
+  if (!cancelled && event) moveDrag(event);
+  drag = null;
+  $('initial-start-handle').classList.remove('dragging');
+  if ($('initial-start-handle').hasPointerCapture(previous.pointerId)) $('initial-start-handle').releasePointerCapture(previous.pointerId);
+  if (cancelled) setInitialStart(previous.previousStart, false);
+  else persist();
+  $('selected-guide').setAttribute('aria-live', 'polite');
+}
+
+function choosePoint(key, keyboard = false) {
+  if (!valid) return;
+  const stop = mapStops.find(item => item.key === key);
+  if (!stop) { activePoint = ''; drawMap(); return; }
+  activePoint = key;
+  if (stop.travel !== undefined) {
+    pausePlayback();
+    previewDistance = stop.travel;
+  }
+  render();
+  if (keyboard) $('point-picker').focus({ preventScroll: true });
+}
+
 const loadedMessage = load();
 writeForm();
 render();
@@ -324,11 +409,11 @@ $('blocks').addEventListener('click', event => {
   $('preset').value = 'custom';
   updateFromForm();
 });
-$('previous').addEventListener('click', () => { if (valid) { selected = Math.max(0, selected - 1); render(); } });
-$('next').addEventListener('click', () => { if (valid) { selected = Math.min(session.rows.length - 1, selected + 1); render(); } });
+$('previous').addEventListener('click', () => { if (valid) { selected = Math.max(0, selected - 1); mapView = 'one'; activePoint = ''; render(); } });
+$('next').addEventListener('click', () => { if (valid) { selected = Math.min(session.rows.length - 1, selected + 1); mapView = 'one'; activePoint = ''; render(); } });
 $('session-rows').addEventListener('click', event => {
   const button = event.target.closest('[data-select]');
-  if (button && valid) { selected = Number(button.dataset.select); render(); }
+  if (button && valid) { selected = Number(button.dataset.select); mapView = 'one'; activePoint = ''; pausePlayback(); render(); }
 });
 $('choose-start').addEventListener('click', () => beginMapAction({ type: 'start' }, 'Toca la pista para elegir tu salida aproximada.'));
 $('place-anchor').addEventListener('click', () => {
@@ -339,14 +424,90 @@ $('place-anchor').addEventListener('click', () => {
 });
 $('reset-anchors').addEventListener('click', () => {
   if (!window.confirm('¿Restablecer las referencias de este carril al mapa aproximado?')) return;
-  calibration[plan.lane] = defaultAnchors();
+  calibration[plan.lane] = defaultAnchors(plan.lane);
   cancelMapAction();
   persist();
   if (valid) render();
 });
 $('cancel-map-action').addEventListener('click', cancelMapAction);
-$('track-map').addEventListener('click', clickMap);
-document.addEventListener('keydown', event => { if (event.key === 'Escape') cancelMapAction(); });
+$('track-map').addEventListener('click', event => {
+  const stop = event.target.closest('[data-point]');
+  if (stop && !mapAction) choosePoint(stop.dataset.point);
+  else clickMap(event);
+});
+$('stop-labels').addEventListener('keydown', event => {
+  const stop = event.target.closest('[data-point]');
+  if (stop && ['Enter', ' '].includes(event.key)) { event.preventDefault(); choosePoint(stop.dataset.point, true); }
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { finishDrag(null, true); cancelMapAction(); pausePlayback(); } });
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
+$('marker-filter').addEventListener('change', () => { markerFilter = $('marker-filter').value; activePoint = ''; if (valid) render(); });
+$('show-ticks').addEventListener('change', drawMap);
+$('point-picker').addEventListener('change', () => choosePoint($('point-picker').value));
+$('point-series').addEventListener('change', () => {
+  if ($('point-series').value === '' || !valid) return;
+  selected = Number($('point-series').value);
+  setView('one');
+});
+$('map-lane-select').addEventListener('change', () => {
+  $('plan-form').querySelector('input[name="lane"][value="' + $('map-lane-select').value + '"]').checked = true;
+  updateFromForm();
+});
+$('usual-start').addEventListener('click', () => {
+  if (valid) setInitialStart(distanceAtFraction(defaultAnchors(plan.lane)[0].fraction, session.length, calibration[plan.lane]));
+});
+$('expand-map').addEventListener('click', () => {
+  const expanded = document.querySelector('.workspace').classList.toggle('map-expanded');
+  document.body.classList.toggle('map-focus', expanded);
+  $('expand-map').setAttribute('aria-pressed', String(expanded));
+  $('expand-map').textContent = expanded ? 'Mostrar configuración' : 'Ampliar mapa';
+  requestAnimationFrame(drawMap);
+});
+$('initial-start-handle').addEventListener('pointerdown', startDrag);
+$('initial-start-handle').addEventListener('pointermove', moveDrag);
+$('initial-start-handle').addEventListener('pointerup', event => finishDrag(event));
+$('initial-start-handle').addEventListener('pointercancel', event => finishDrag(event, true));
+$('initial-start-handle').addEventListener('lostpointercapture', event => finishDrag(event, true));
+$('initial-start-handle').addEventListener('keydown', event => {
+  if (!valid || !['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const step = event.shiftKey ? 10 : 1;
+  const station = event.key === 'Home' ? 0 : event.key === 'End' ? session.length - .1
+    : plan.start + (['ArrowRight', 'ArrowUp'].includes(event.key) ? step : -step);
+  setInitialStart(station);
+});
+$('play-preview').addEventListener('click', () => {
+  if (!valid || mapView !== 'km') return;
+  if (animationFrame !== null) { pausePlayback(); return; }
+  if (previewDistance >= previewMax) previewDistance = 0;
+  activePoint = '';
+  drawMap();
+  $('play-preview').textContent = 'Pausar recorrido';
+  $('play-preview').setAttribute('aria-pressed', 'true');
+  $('selected-guide').setAttribute('aria-live', 'off');
+  $('play-status').textContent = 'Simulación acelerada · 1 km cada 5 segundos. No representa tu posición real.';
+  animationFrame = requestAnimationFrame(animatePreview);
+});
+$('km-distance').addEventListener('change', () => {
+  pausePlayback();
+  previewMax = Number($('km-distance').value);
+  previewDistance = Math.min(previewDistance, previewMax);
+  $('distance-progress').max = previewMax;
+  activePoint = '';
+  $('km-ticks').innerHTML = Array.from({ length: previewMax / 1000 + 1 }, (_, index) => '<option value="' + index * 1000 + '"></option>').join('');
+  if (valid) render();
+});
+$('distance-progress').addEventListener('input', () => {
+  if (!valid) return;
+  pausePlayback();
+  activePoint = '';
+  $('point-detail').hidden = true;
+  $('point-picker').value = '';
+  $('stop-labels').querySelectorAll('.active').forEach(element => element.classList.remove('active'));
+  previewDistance = Number($('distance-progress').value);
+  updatePreview();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) { finishDrag(null, true); pausePlayback(); } });
 $('share').addEventListener('click', async () => {
   if (!valid) return;
   const url = new URL(location.href);
@@ -367,6 +528,10 @@ window.addEventListener('hashchange', () => {
   const shared = new URLSearchParams(location.hash.slice(1)).get('session');
   if (!shared) return;
   try {
+    pausePlayback();
+    finishDrag(null, true);
+    activePoint = '';
+    previewDistance = 0;
     ({ plan, calibration } = readPackage(shared));
     selected = 0;
     valid = true;

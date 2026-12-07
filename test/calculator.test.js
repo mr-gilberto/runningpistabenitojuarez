@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, buildSession, validatePlan, formatTime, formatPace, parsePace, mod } from '../core.js';
 import { TRACES, defaultAnchors, validateAnchors, fractionAtDistance, distanceAtFraction, pointAtFraction, nearestFraction, routePath } from '../map.js';
 
-const plan = changes => ({ ...structuredClone(DEFAULT_PLAN), ...changes });
+const plan = changes => ({ ...structuredClone(DEFAULT_PLAN), lane: 0, ...changes });
 const close = (actual, expected, tolerance = 1e-7) => assert.ok(Math.abs(actual - expected) < tolerance, actual + ' != ' + expected);
 
 test('100 m repeats advance from each finish and wrap at 350 m', () => {

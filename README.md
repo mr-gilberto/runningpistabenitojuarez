@@ -23,13 +23,36 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Ambos sentidos de carrera. Las referencias de posición siempre crecen en sentido antihorario.
 - Selección manual de la serie, persistencia local y enlaces que precargan el entrenamiento y la calibración.
 
+## Mapa interactivo
+
+- Carril medio como valor inicial para sesiones nuevas. Las sesiones guardadas conservan el carril elegido.
+- Referencia 0 habitual en la curva superior derecha del esquema. La actualización conserva las referencias físicas registradas.
+- Óvalo regular inclinado, con tres carriles y flechas de sentido.
+- La vista inicial muestra el final de todas las series. Se puede cambiar a inicios, ambos extremos o una sola serie.
+- Las etiquetas muestran metros dentro de una vuelta desde la salida del entrenamiento: por ejemplo, «100 m · Final serie 1». Las coincidencias se agrupan y su detalle explica las series relacionadas con frases completas.
+- La tabla y el resumen usan esa misma distancia relativa, también después de arrastrar el inicio o cambiar el sentido. La posición de calibración sigue disponible en la configuración avanzada.
+- Selecciona una etiqueta para consultar todas sus series. En sesiones con más de 16 posiciones, el selector permite acceder a todos los puntos sin saturar el mapa.
+- Arrastra la figura del corredor para mover la salida de todo el entrenamiento. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
+- El botón **Inicio habitual** recupera la curva superior derecha sin cambiar la calibración física.
+- Flechas de sentido, marcas opcionales cada 50 m y una vista ampliada.
+
+### Explorar kilómetros
+
+La vista **Por kilómetro** muestra un recorrido continuo desde la salida elegida. No incorpora descansos, trotes entre series ni regresos a la salida. Es un explorador de distancia separado de la sesión por intervalos.
+
+El deslizador permite inspeccionar cualquier metro. Las etiquetas indican dónde termina cada kilómetro; seleccionarlas coloca el avance exactamente allí.
+
+La reproducción es una simulación acelerada de 1 km cada 5 segundos, con pausa y repetición. No usa GPS ni representa la posición real del corredor.
+
+Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kilómetros 1 a 5 terminan en 286, 215, 144, 73 y 2 m, respectivamente.
+
 El tiempo mostrado es un objetivo calculado. La aplicación no detecta la posición real del corredor ni mide su velocidad.
 
 ## Precisión de las referencias
 
 El cálculo usa la longitud de cada carril. Por ejemplo, 400 m equivalen a una vuelta más 50, 43 o 36 m, respectivamente.
 
-La pista vectorial conserva aproximadamente la forma y orientación de la referencia visual, pero no es un levantamiento topográfico. La longitud total no permite localizar con precisión un punto sobre una imagen o esquema.
+La pista vectorial usa óvalos regulares con la orientación general de la referencia visual, pero no es un levantamiento topográfico. La longitud total no permite localizar con precisión un punto sobre una imagen o esquema.
 
 Para afinar el esquema de cada carril:
 
@@ -58,4 +81,4 @@ Con Node.js 18 o posterior:
 
     npm test
 
-Las pruebas cubren las tres longitudes, continuidad entre series, recuperación, sentido inverso, ritmo y tiempo, validación, vueltas completas y calibración circular.
+Las pruebas cubren las tres longitudes, continuidad entre series, recuperación, sentido inverso, ritmo y tiempo, validación, vueltas completas, calibración circular, coincidencias de puntos, kilómetros y distribución de etiquetas en móvil y escritorio.

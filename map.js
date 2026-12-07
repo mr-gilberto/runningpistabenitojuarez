@@ -3,39 +3,18 @@ import { mod } from './core.js';
 export const MAP_WIDTH = 1148;
 export const MAP_HEIGHT = 1393;
 
-// Hand-traced from the supplied photograph. Pixel arc length is only an initial
-// visual estimate; it is not a ground survey or a georeferenced measurement.
-const outline = [
-  [550, 1205], [705, 1178], [819, 1079], [870, 917], [900, 703],
-  [921, 498], [904, 351], [847, 247], [746, 170], [633, 134],
-  [522, 143], [422, 204], [344, 307], [289, 448], [255, 624],
-  [229, 809], [230, 976], [269, 1083], [350, 1162], [451, 1200],
-];
-
+// Regular, rotated ellipses make the schematic easy to read. Pixel arc length
+// is a visual estimate; it is not a ground survey or a georeferenced measurement.
 function makeTrace(lane) {
-  const samples = [];
-  for (let index = 0; index < outline.length; index++) {
-    const p0 = outline[(index + outline.length - 1) % outline.length];
-    const p1 = outline[index];
-    const p2 = outline[(index + 1) % outline.length];
-    const p3 = outline[(index + 2) % outline.length];
-    for (let step = 0; step < 24; step++) {
-      const t = step / 24;
-      const coordinate = axis => 0.5 * (
-        2 * p1[axis] + (-p0[axis] + p2[axis]) * t
-        + (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * t * t
-        + (-p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis]) * t * t * t
-      );
-      samples.push({ x: coordinate(0), y: coordinate(1) });
-    }
-  }
-  const points = samples.map((point, index) => {
-    const before = samples[(index + samples.length - 1) % samples.length];
-    const after = samples[(index + 1) % samples.length];
-    const dx = after.x - before.x;
-    const dy = after.y - before.y;
-    const norm = Math.hypot(dx, dy);
-    return { x: point.x - dy / norm * lane * 9, y: point.y + dx / norm * lane * 9 };
+  const radiusX = 330 + lane * 9;
+  const radiusY = 560 + lane * 9;
+  const rotation = 7 * Math.PI / 180;
+  const points = Array.from({ length: 720 }, (_, index) => {
+    const angle = Math.PI / 2 - index / 720 * 2 * Math.PI;
+    const x = radiusX * Math.cos(angle);
+    const y = radiusY * Math.sin(angle);
+    return { x: 570 + x * Math.cos(rotation) - y * Math.sin(rotation),
+      y: 690 + x * Math.sin(rotation) + y * Math.cos(rotation) };
   });
   points.push({ ...points[0] });
   const cumulative = [0];
@@ -46,8 +25,15 @@ function makeTrace(lane) {
 }
 
 export const TRACES = [0, 1, 2].map(makeTrace);
-export const defaultAnchors = () => [{ distance: 0, fraction: 0, measured: false }];
-export const defaultCalibration = () => [defaultAnchors(), defaultAnchors(), defaultAnchors()];
+const usualStart = { x: 873, y: 287 };
+export const defaultAnchors = (lane = 0) => [{ distance: 0, fraction: nearestFraction(TRACES[lane], usualStart).fraction, measured: false }];
+export const defaultCalibration = () => [0, 1, 2].map(defaultAnchors);
+
+export function upgradeDefaultAnchors(anchors, lane) {
+  // Only replace the original unmeasured default. Preserve all user measurements.
+  return anchors.length === 1 && !anchors[0].measured && anchors[0].fraction === 0
+    ? defaultAnchors(lane) : anchors;
+}
 
 export function validateAnchors(raw, length) {
   if (!Array.isArray(raw) || !raw.length || raw.length > 40) throw new Error('Referencias de mapa no válidas.');

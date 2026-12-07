@@ -1,6 +1,6 @@
 export const LAP_LENGTHS = [350, 357, 364];
 export const DEFAULT_PLAN = {
-  lane: 0,
+  lane: 1,
   start: 0,
   direction: 1,
   blocks: [{ count: 8, distance: 100 }],
@@ -12,6 +12,8 @@ export function mod(value, length) {
   const result = ((value % length) + length) % length;
   return result < 1e-8 || length - result < 1e-8 ? 0 : result;
 }
+
+export const positionInLap = (station, start, length, direction) => mod(direction * (station - start), length);
 
 export function parsePace(value) {
   const match = /^(\d{1,2}):([0-5]\d)$/.exec(String(value));
@@ -86,8 +88,23 @@ export function buildSession(raw) {
   };
 }
 
+export function kilometerStops(start, length, direction, totalDistance) {
+  return Array.from({ length: Math.floor(totalDistance / 1000) }, (_, index) => ({
+    kilometer: index + 1,
+    travel: (index + 1) * 1000,
+    station: mod(start + direction * (index + 1) * 1000, length),
+  }));
+}
+
 const formatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
 export const formatMeters = value => formatter.format(Math.abs(value) < 1e-8 ? 0 : value);
+export function formatTrackDistance(distance, length) {
+  const laps = Math.floor(distance / length);
+  const remainder = mod(distance, length);
+  if (!laps) return formatMeters(distance) + ' m de recorrido';
+  if (!remainder) return laps + (laps === 1 ? ' vuelta completa' : ' vueltas completas');
+  return laps + (laps === 1 ? ' vuelta + ' : ' vueltas + ') + formatMeters(remainder) + ' m';
+}
 export function formatTime(seconds) {
   const tenths = Math.round(seconds * 10);
   const minutes = Math.floor(tenths / 600);
