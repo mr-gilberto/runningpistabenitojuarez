@@ -30,14 +30,18 @@
             <label id="marker-filter-field">Marcas<select id="marker-filter"><option value="finishes" selected>Llegadas</option><option value="starts">Salidas</option><option value="both">Todas</option></select></label>
           </div>
         <div id="distance-controls" class="distance-controls">
-          <div id="distance-presets" class="distance-presets" role="group" aria-label="Distancia a recorrer"><button type="button" data-distance="100" aria-pressed="true">100 m</button><button type="button" data-distance="200" aria-pressed="false">200 m</button><button type="button" data-distance="300" aria-pressed="false">300 m</button><button type="button" data-distance="400" aria-pressed="false">400 m</button><button type="button" data-distance="600" aria-pressed="false">600 m</button><button type="button" data-distance="800" aria-pressed="false">800 m</button><button type="button" data-distance="1000" aria-pressed="false">1000 m</button></div>
+          <div id="distance-presets" class="distance-presets" role="group" aria-label="Distancia a recorrer"></div>
           <div id="recent-controls" class="recent-controls" hidden><span>Tus distancias</span><div id="recent-distances" class="distance-presets" role="group" aria-label="Tus últimas distancias personalizadas"></div></div>
-          <details id="custom-distance" class="custom-distance"><summary>Otra distancia</summary><label>Metros a recorrer<input id="explore-distance" type="number" min="1" max="10000" step="1" value="100" inputmode="decimal" aria-describedby="distance-error"></label></details>
+          <div id="custom-distance" class="custom-distance" hidden><label>Metros a recorrer<input id="explore-distance" type="number" min="1" max="10000" step="0.1" value="100" inputmode="decimal" aria-describedby="distance-error"></label></div>
           <p id="distance-error" class="error" role="alert" hidden></p>
           <div class="distance-result" aria-live="polite" aria-atomic="true"><span>Desde tu salida</span><strong id="distance-laps">100 m de recorrido</strong><small id="distance-zone"></small></div>
         </div>
         <div id="session-overview" class="session-overview" hidden>
-          <div class="session-overview-heading"><p id="workout-summary" class="workout-summary"></p><button id="edit-session" class="button text-button" type="button" aria-controls="workout-editor">Editar sesión</button></div>
+          <div class="session-overview-heading">
+            <div id="series-counter" class="series-counter" data-field hidden><label for="series-count">Series</label><div class="series-stepper"><button id="series-minus" type="button" aria-label="Quitar una serie">−</button><input id="series-count" type="number" min="1" max="50" step="1" inputmode="numeric" required><button id="series-plus" type="button" aria-label="Agregar una serie">+</button></div></div>
+            <p id="workout-summary" class="workout-summary" role="status" aria-atomic="true"></p><button id="edit-session" class="button text-button" type="button" aria-controls="workout-editor">Opciones</button>
+          </div>
+          <div id="series-quick-controls" class="series-quick-controls" hidden><p id="series-distance-label">Metros por serie</p><div id="series-presets" class="distance-presets" role="group" aria-labelledby="series-distance-label"></div><div id="series-custom-distance" class="custom-distance" hidden><label>Metros por serie<input id="series-distance" type="number" min="1" max="10000" step="0.1" inputmode="decimal" required></label></div></div>
           <div id="workout-laps" class="workout-laps"></div>
         </div>
         <div id="km-controls" class="km-controls" hidden>
@@ -104,7 +108,7 @@
           <div class="workout-feedback"><p id="workout-status" role="status">Los cambios se guardan en este navegador.</p><button id="review-fields" class="button secondary" type="button" hidden>Revisar dato</button></div>
           <details id="workout-editor"><summary>Armar o editar sesión</summary>
         <form id="plan-form" novalidate>
-          <p class="builder-help">Indica cuántas veces correrás cada distancia. El carril se elige arriba.</p>
+          <p class="builder-help">Combina distancias o ajusta la recuperación y el tiempo. El carril se elige arriba.</p>
           <label>Empezar con un ejemplo<select id="preset"><option value="custom">Mi sesión</option><option value="100">8 series de 100 m</option><option value="200">10 series de 200 m</option><option value="400">6 series de 400 m</option><option value="800">4 series de 800 m</option><option value="1000">3 series de 1,000 m</option><option value="ladder">Escalera · 100, 200, 300, 400 m y regreso</option></select></label>
           <div class="block-editor"><div class="field-heading"><span>¿Qué vas a correr?</span><span class="muted">Ejemplo: 6 veces 400 m</span></div><div id="blocks"></div><button id="add-block" class="button secondary" type="button">+ Agregar otra distancia</button></div>
           <datalist id="distances"><option value="100"></option><option value="200"></option><option value="300"></option><option value="400"></option><option value="600"></option><option value="800"></option><option value="1000"></option><option value="1200"></option><option value="1600"></option></datalist>

@@ -402,7 +402,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border: 2px solid #a13
 .map-options select { font-size: 16px; }
 #lane-description { font-size: 12px; }
 .distance-controls, .session-overview, .km-controls { grid-area: overview; padding: 0 20px 18px; }
-#distance-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#distance-presets, #series-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .distance-presets button { padding: 10px 5px; font-size: 12px; }
 .session-overview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .session-overview h3 { font-size: 14px; margin: 0; }
@@ -447,6 +447,22 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border: 2px solid #a13
 .planning-layout > .map-options { align-items: start; }
 .session-overview-heading .workout-summary { flex: 1; }
 .session-overview-heading .text-button { flex-shrink: 0; }
+.session-overview-heading { gap: 8px; }
+.session-overview-heading #edit-session { padding-right: 0; }
+.series-counter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.series-counter > label { font-size: 13px; }
+.series-counter > .field-error { flex-basis: 100%; }
+.series-stepper { display: grid; grid-template-columns: repeat(3, 44px); }
+.series-stepper button { min-width: 44px; min-height: 44px; padding: 0; border: 1px solid #bbcbb7; color: var(--forest); background: #f7f9f2; font-size: 22px; line-height: 1; }
+.series-stepper button:first-child { border-radius: 8px 0 0 8px; }
+.series-stepper button:last-child { border-radius: 0 8px 8px 0; }
+.series-stepper input { border-radius: 0; border-left: 0; border-right: 0; padding: 6px 2px; text-align: center; font-size: 16px; appearance: textfield; }
+.series-stepper input[aria-invalid="true"] { border: 2px solid #a1332b; }
+.series-stepper input::-webkit-inner-spin-button, .series-stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.series-quick-controls { margin-top: 14px; }
+.series-quick-controls > p { margin-bottom: 8px; font-size: 12px; font-weight: 650; }
+.series-quick-controls input { font-size: 16px; }
+.series-counter:has(input:focus-visible) label { color: var(--forest); }
 .form-optional .target-badge { margin-top: 12px; }
 .site-header { padding-top: 16px; padding-bottom: 16px; }
 @media (min-width: 901px) {

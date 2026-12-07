@@ -16,10 +16,11 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 
 ## Entrenamientos
 
-- **Una distancia** es la vista inicial para usuarios nuevos: elige 100, 200, 300, 400, 600, 800 o 1,000 m. **Otra distancia** permite escribir otros metros. Muestra la llegada y las vueltas sin pedir repeticiones, ritmo ni descansos.
+- **Una distancia** es la vista inicial para usuarios nuevos: elige 100, 200, 300, 400, 600, 800 o 1,000 m. **Otra** permite escribir otros metros. Muestra la llegada y las vueltas sin pedir repeticiones, ritmo ni descansos.
 - Al volver, recupera la última vista, distancia, carril, salida, marcas cada 50 m, filtro de puntos y distancia del explorador por kilómetros. Las tres últimas distancias personalizadas quedan como botones. Se guarda en el mismo navegador, sin cuentas.
 - Consultar una distancia no modifica los bloques del entrenamiento guardado. El carril y la salida se comparten entre las vistas.
-- **Mis series** conserva el entrenamiento completo. Su editor empieza cerrado para reutilizar la sesión guardada. En escritorio queda al lado del mapa; en móvil, después de la pista. **Editar sesión** abre el editor y enfoca el primer campo. El resumen de repeticiones, distancias y vueltas permanece junto al mapa.
+- **Mis series** conserva el entrenamiento completo. Cuando tiene una sola distancia, muestra los mismos botones de metros que **Una distancia** y un contador de series con **− / cantidad / +**, sin abrir el editor. Cambiar metros conserva las repeticiones, el ritmo y la recuperación. **+** selecciona la nueva última serie; **−** conserva una selección disponible. El contador admite entre 1 y 50 series y también permite escribir la cantidad.
+- El editor de sesión empieza cerrado para reutilizar los datos guardados. **Opciones** lo abre para combinar distancias o ajustar recuperación y tiempos. En sesiones mixtas, **Editar sesión** mantiene el resumen de todos los grupos y abre su edición completa. En escritorio queda al lado del mapa; en móvil, después de la pista.
 - **Armar o editar sesión** presenta grupos con número de series y metros por serie. El carril se elige una sola vez, arriba del mapa. Los ejemplos permiten precargar una sesión y **Agregar otra distancia** crea otro grupo.
 - **¿Dónde empieza la siguiente serie?** explica las tres recuperaciones con lenguaje directo. Ritmo, tiempo, salida precisa y sentido permanecen en secciones plegables.
 - **Ver en la pista** cierra el editor y lleva el foco al mapa; también funciona con Enter. Agregar o quitar grupos mantiene el foco en un campo disponible. Los campos tienen etiquetas propias y los botones del editor miden al menos 44 px de alto.
@@ -104,5 +105,7 @@ Con Node.js 18 o posterior:
     npm test
 
 Las pruebas cubren las tres longitudes, continuidad entre series, recuperación, sentido inverso, ritmo y tiempo, validación e identificación del campo incorrecto, vueltas completas, calibración circular, coincidencias de puntos, kilómetros, distribución de etiquetas en móvil y escritorio, y recuperación y validación de preferencias.
+
+La revisión de interfaz se realizó en un origen local separado para conservar la sesión del usuario. Cubrió los controles rápidos en 320 × 844 y 1280 × 800, límites de 1 y 50 series, borradores inválidos y su corrección, distancia personalizada, grupos mixtos, persistencia al recargar y conservación de ritmo y recuperación al cambiar metros. No requiere backend para probar estas rutas.
 
 La matriz de cálculo contrasta 3,240 sesiones con una fórmula acumulada independiente: tres carriles, ambos sentidos, tres recuperaciones, salidas desplazadas, doce distancias y cinco objetivos por ritmo o segundos. El tiempo total suma solo el esfuerzo de las series; no incluye descansos ni el regreso a la salida. Las pruebas de persistencia comprueban que un fallo de almacenamiento conserva el enlace compartido y que los ajustes inactivos no se pierden al guardar.
