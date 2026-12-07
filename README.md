@@ -16,9 +16,10 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 
 ## Entrenamientos
 
-- **Una distancia** es la vista inicial: elige 100, 200, 300, 400, 600, 800 o 1,000 m, o escribe otros metros. Muestra la llegada y las vueltas sin pedir repeticiones, ritmo ni descansos.
+- **Una distancia** es la vista inicial para usuarios nuevos: elige 100, 200, 300, 400, 600, 800 o 1,000 m. **Otra distancia** permite escribir otros metros. Muestra la llegada y las vueltas sin pedir repeticiones, ritmo ni descansos.
+- Al volver, recupera la última vista, distancia, carril, salida, marcas cada 50 m, filtro de puntos y distancia del explorador por kilómetros. Las tres últimas distancias personalizadas quedan como botones. Se guarda en el mismo navegador, sin cuentas.
 - Consultar una distancia no modifica los bloques del entrenamiento guardado. El carril y la salida se comparten entre las vistas.
-- **Mis series** conserva el entrenamiento completo. Permite editar repeticiones, metros por serie, ritmo y recuperación. El resumen muestra las vueltas de cada distancia y sigue visible al ampliar el mapa o cerrar el editor.
+- **Mis series** conserva el entrenamiento completo. Su editor empieza cerrado para reutilizar la sesión guardada. Al abrirlo permite editar repeticiones, metros por serie, ritmo y recuperación. El resumen de repeticiones, distancias y vueltas sigue visible al ampliar el mapa o cerrar el editor.
 - Carril interior: 350 m. Medio: 357 m. Exterior: 364 m. Longitudes proporcionadas por el usuario, medidas físicamente.
 - Bloques editables de repeticiones y distancia. Incluye plantillas de 100, 200, 400, 800 y 1,000 m y una escalera.
 - Objetivo por ritmo en min:seg/km o por segundos para cada repetición.
@@ -39,6 +40,8 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Arrastra la figura del corredor para mover la salida de todo el entrenamiento. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
 - El botón **Inicio habitual** recupera la curva superior derecha sin cambiar la calibración física.
 - Flechas de sentido, marcas opcionales cada 50 m y una vista ampliada.
+- **Referencias y opciones del mapa** reúne el selector de puntos, las marcas cada 50 m, el regreso al inicio habitual y la calibración física. En la vista de una distancia basta seleccionar la marca de llegada; no se muestra un selector de un solo punto.
+- **Compartir vista** incluye la distancia consultada y la vista elegida, además del entrenamiento y las referencias. Los enlaces anteriores siguen funcionando.
 
 ### Explorar kilómetros
 
@@ -87,4 +90,4 @@ Con Node.js 18 o posterior:
 
     npm test
 
-Las pruebas cubren las tres longitudes, continuidad entre series, recuperación, sentido inverso, ritmo y tiempo, validación, vueltas completas, calibración circular, coincidencias de puntos, kilómetros y distribución de etiquetas en móvil y escritorio.
+Las pruebas cubren las tres longitudes, continuidad entre series, recuperación, sentido inverso, ritmo y tiempo, validación, vueltas completas, calibración circular, coincidencias de puntos, kilómetros, distribución de etiquetas en móvil y escritorio, y recuperación y validación de preferencias.
