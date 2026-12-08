@@ -58,18 +58,28 @@
         <div class="map-wrapper">
           <svg id="track-map" viewBox="0 0 1148 1393" role="group" tabindex="-1" aria-labelledby="map-title map-description">
             <title id="map-title">Salida y llegada de tu serie</title>
-            <desc id="map-description">Pista vectorial orientada como la referencia del deportivo. Las vueltas miden 350, 357 y 364 metros. La geometría es ilustrativa; las marcas se ajustan con referencias físicas.</desc>
+            <desc id="map-description">La pista rodea una cancha azul de fútbol. Cada vuelta de pista mide 350, 357 o 364 metros según el carril. El mapa es ilustrativo y las marcas se ajustan con referencias físicas.</desc>
             <defs>
               <pattern id="grass" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#173c2d"></rect><path d="M0 50H100" stroke="#254b36" stroke-width="50" opacity=".25"></path></pattern>
               <symbol id="runner-person" viewBox="0 0 24 24"><circle cx="15" cy="4" r="2" fill="currentColor"></circle><path d="m12 8 4 3 4 1M8 21l3-7-3-3 3-4 3 1-1 5 4 3-1 5M4 12l4-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
             </defs>
             <rect width="1148" height="1393" fill="url(#grass)"></rect>
             <path id="track-infield" class="track-infield"></path>
-            <g class="field-lines" transform="translate(-12 -7) rotate(8.7 570 670)" aria-hidden="true">
-              <g id="upper-court"><rect x="353" y="280" width="434" height="360"></rect><path d="M353 460H787M442 280V350H698V280M442 640V570H698V640M530 280V305H610V280M530 640V615H610V640"></path><circle cx="570" cy="460" r="45"></circle><circle class="field-spot" cx="570" cy="460" r="3"></circle></g>
-              <g transform="translate(0 420)"><use href="#upper-court"></use></g>
+            <g id="court-reference" aria-hidden="true" pointer-events="none">
+              <!-- Coordinates follow the blue surface in the 1148 × 1393 reference photo. -->
+              <g transform="translate(365 226) rotate(10)">
+                <rect class="court-surface" width="540" height="800"></rect>
+                <g class="field-lines">
+                  <rect x="16" y="18" width="508" height="764"></rect>
+                  <path d="M16 400H524"></path>
+                  <circle cx="270" cy="400" r="77"></circle>
+                  <g id="penalty-area">
+                    <path d="M100 18V160H440V18 M194 18V66H346V18 M210 160Q270 217 330 160"></path>
+                  </g>
+                  <use href="#penalty-area" transform="rotate(180 270 400)"></use>
+                </g>
+              </g>
             </g>
-            <g id="landmark-labels" aria-hidden="true"></g>
             <path id="track-surface" class="track-surface"></path>
             <g id="lane-lines"></g><g id="route-group">
               <path id="full-work" class="full-work"></path><path id="work-path" class="work-path"></path>

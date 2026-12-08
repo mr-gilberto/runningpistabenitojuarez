@@ -6,10 +6,12 @@ import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometer
 
 test('new sessions use the middle lane and an upper-right origin', () => {
   assert.equal(DEFAULT_PLAN.lane, 1);
+  const originalStartFractions = [0.3994449334216732, 0.3987715572167465, 0.3980419606553658];
   defaultCalibration().forEach((anchors, lane) => {
     const point = pointAtDistance(lane, 0, [350, 357, 364][lane], anchors);
     assert.ok(point.x > 800 && point.y < 350);
     assert.equal(anchors[0].measured, false);
+    assert.ok(Math.abs(anchors[0].fraction - originalStartFractions[lane]) < 1e-10);
   });
 });
 
@@ -52,8 +54,8 @@ test('origin upgrade preserves measured and custom references', () => {
 
 test('point details describe recognizable track zones', () => {
   const anchors = [{ distance: 0, fraction: 0, measured: true }];
-  assert.equal(describeTrackPoint(0, 350 * .25, 350, anchors), 'Recta derecha · entre las canchas');
-  assert.equal(describeTrackPoint(0, 350 * .75, 350, anchors), 'Recta izquierda · entre las canchas');
+  assert.equal(describeTrackPoint(0, 350 * .25, 350, anchors), 'Recta derecha · a media cancha');
+  assert.equal(describeTrackPoint(0, 350 * .75, 350, anchors), 'Recta izquierda · a media cancha');
   assert.ok(describeTrackPoint(0, 175, 350, anchors).startsWith('Curva superior'));
   assert.ok(describeTrackPoint(0, 0, 350, defaultAnchors(0)).startsWith('Curva superior'));
 });

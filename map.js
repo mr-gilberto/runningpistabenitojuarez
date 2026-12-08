@@ -2,11 +2,18 @@ import { mod } from './core.js';
 
 export const MAP_WIDTH = 1148;
 export const MAP_HEIGHT = 1393;
+export const MAP_TURN_DEGREES = -5;
+const radians = degrees => degrees * Math.PI / 180;
 
 // The reference has two long parallel straights joined by round bends.
 // Pixel arc length is a visual estimate; it is not a ground survey or a
 // georeferenced measurement. Measured lap lengths remain in core.js.
-export const TRACK_SHAPE = { centerX: 558, centerY: 663, radius: 344, straight: 411, rotation: 8.7 * Math.PI / 180 };
+export const TRACK_SHAPE = { centerX: 558, centerY: 663, radius: 344, straight: 411, rotation: radians(8.7 + MAP_TURN_DEGREES) };
+
+function fromCenter(x, y, angle) {
+  return { x: TRACK_SHAPE.centerX + x * Math.cos(angle) - y * Math.sin(angle),
+    y: TRACK_SHAPE.centerY + x * Math.sin(angle) + y * Math.cos(angle) };
+}
 
 function makeTrace(lane) {
   const radius = TRACK_SHAPE.radius + lane * 9;
@@ -31,9 +38,7 @@ function makeTrace(lane) {
       angle = Math.PI - distance / radius;
       x = radius * Math.cos(angle); y = straight / 2 + radius * Math.sin(angle);
     }
-    const rotation = TRACK_SHAPE.rotation;
-    return { x: TRACK_SHAPE.centerX + x * Math.cos(rotation) - y * Math.sin(rotation),
-      y: TRACK_SHAPE.centerY + x * Math.sin(rotation) + y * Math.cos(rotation) };
+    return fromCenter(x, y, TRACK_SHAPE.rotation);
   });
   points.push({ ...points[0] });
   const cumulative = [0];
@@ -44,7 +49,7 @@ function makeTrace(lane) {
 }
 
 export const TRACES = [0, 1, 2].map(makeTrace);
-const usualStart = { x: 873, y: 287 };
+const usualStart = fromCenter(873 - TRACK_SHAPE.centerX, 287 - TRACK_SHAPE.centerY, radians(MAP_TURN_DEGREES));
 export const defaultAnchors = (lane = 0) => [{ distance: 0, fraction: nearestFraction(TRACES[lane], usualStart).fraction, measured: false }];
 export const defaultCalibration = () => [0, 1, 2].map(defaultAnchors);
 const ellipseDefaultFractions = [0.4034807687498705, 0.4023491333384299, 0.4012387348426536];
@@ -149,7 +154,7 @@ export function describeTrackPoint(lane, station, length, anchors) {
   const y = -dx * Math.sin(rotation) + dy * Math.cos(rotation);
   if (y < -TRACK_SHAPE.straight / 2 - 1) return 'Curva superior · lado ' + (x >= 0 ? 'derecho' : 'izquierdo');
   if (y > TRACK_SHAPE.straight / 2 + 1) return 'Curva inferior · lado ' + (x >= 0 ? 'derecho' : 'izquierdo');
-  return 'Recta ' + (x >= 0 ? 'derecha' : 'izquierda') + (Math.abs(y) < 60 ? ' · entre las canchas' : y < 0 ? ' · cancha superior' : ' · cancha inferior');
+  return 'Recta ' + (x >= 0 ? 'derecha' : 'izquierda') + (Math.abs(y) < 60 ? ' · a media cancha' : y < 0 ? ' · mitad superior de la cancha' : ' · mitad inferior de la cancha');
 }
 
 export function routePath(lane, start, distance, direction, length, anchors) {

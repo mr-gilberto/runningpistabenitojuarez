@@ -29,7 +29,7 @@ Ejemplo: **4 × 200 m = 800 m**. Cada vuelta empieza donde acaba la anterior. En
 
 ## Mapa interactivo
 
-La pista tiene dos rectas paralelas y dos curvas redondeadas, con la orientación de la referencia visual. Las canchas interiores ayudan a reconocer el lado de la llegada. El carril medio es el valor inicial.
+La cancha azul central sigue el contorno exterior de la superficie en la foto. Sus líneas de juego quedan dentro de ese borde. El mapa gira el conjunto 5° para dejar las rectas de la pista a 3.7° de la vertical. El carril medio es el valor inicial.
 
 Arrastra al corredor para mover la salida. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta. **Inicio habitual**, dentro de las opciones del mapa, recupera la curva superior derecha.
 

@@ -1,5 +1,5 @@
 import { formatMeters, formatTrackDistance, positionInLap, kilometerStops, mod } from './core.js';
-import { MAP_WIDTH, MAP_HEIGHT, TRACK_SHAPE, TRACES, pointAtDistance, describeTrackPoint, routePath } from './map.js';
+import { MAP_WIDTH, MAP_HEIGHT, MAP_TURN_DEGREES, TRACK_SHAPE, TRACES, pointAtDistance, describeTrackPoint, routePath } from './map.js';
 import { sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutLabels, markerNumber } from './map-presentation.js';
 
 const $ = id => document.getElementById(id);
@@ -60,6 +60,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const local = item => ({ x: item.x * scale + (matrix?.e || bounds.left) - bounds.left, y: item.y * scale + (matrix?.f || bounds.top) - bounds.top });
   const natural = item => ({ x: (item.x - (matrix?.e || bounds.left) + bounds.left) / scale, y: (item.y - (matrix?.f || bounds.top) + bounds.top) / scale });
   $('track-infield').setAttribute('d', outlinePath(TRACES[0]) + 'Z');
+  $('court-reference').setAttribute('transform', 'rotate(' + MAP_TURN_DEGREES + ' ' + TRACK_SHAPE.centerX + ' ' + TRACK_SHAPE.centerY + ')');
   $('track-surface').setAttribute('d', outlinePath(TRACES[1]));
   $('lane-lines').innerHTML = TRACES.map((trace, index) => '<path class="lane-line' + (index === plan.lane ? ' active' : '') + '" d="' + outlinePath(trace) + '"/>').join('');
   $('full-work').setAttribute('d', row.distance >= session.length ? tracePath(0, session.length) : '');
@@ -132,13 +133,6 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
       + (number.length > 2 ? ' textLength="' + 12 / scale + '" lengthAdjust="spacingAndGlyphs"' : '') + '>' + number + '</text></g>';
   }).join('');
   $('shared-legend').hidden = !stops.some(stop => markerNumber(stop, selected + 1, session.length).endsWith('+'));
-  $('landmark-labels').innerHTML = [
-    { label: 'Cancha superior', offset: -210 },
-    { label: 'Cancha inferior', offset: 210 },
-  ].map(item => ({ ...item, x: TRACK_SHAPE.centerX - item.offset * Math.sin(TRACK_SHAPE.rotation), y: TRACK_SHAPE.centerY + item.offset * Math.cos(TRACK_SHAPE.rotation) })).filter(item => {
-    const mark = local(item);
-    return !labels.some(label => mark.x + 60 > label.x && mark.x - 60 < label.x + label.width && mark.y + 10 > label.y && mark.y - 10 < label.y + label.height);
-  }).map(item => '<text class="landmark-label" x="' + item.x + '" y="' + item.y + '" text-anchor="middle" font-size="' + 10 / scale + '">' + item.label + '</text>').join('');
   $('stop-labels').innerHTML = labels.map(label => {
     const mark = point(label.station);
     const box = natural(label);

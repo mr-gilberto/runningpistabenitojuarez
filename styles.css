@@ -104,8 +104,8 @@ details summary { font-size: 12px; font-weight: 650; min-height: 30px; display: 
 #track-map { display: block; width: 100%; height: clamp(540px, 72vh, 760px); touch-action: manipulation; }
 .track-infield { fill: #29553b; }
 .track-surface { fill: none; stroke: #8f5550; stroke-width: 47; stroke-linejoin: round; }
-.field-lines { fill: none; stroke: #b4d6ad; stroke-width: 2.4; opacity: .35; pointer-events: none; }
-.field-lines .field-spot { fill: #b4d6ad; }
+.court-surface { fill: #35415b; }
+.field-lines { fill: none; stroke: #cad2df; stroke-width: 2.4; opacity: .45; }
 #track-map path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
 #track-map .track-infield { fill: #29553b; }
 #track-map .track-surface { stroke-width: 47; vector-effect: none; }
@@ -258,7 +258,6 @@ footer { color: var(--muted); font-size: 10px; line-height: 1.7; text-align: cen
 .runner-marker { color: #afd9ff; pointer-events: none; }
 .runner-halo { fill: #acd7ff26; stroke: #b8e0ff8f; stroke-width: 1.2; }
 .runner-marker use { color: #b5ddff; }
-.landmark-label { fill: #cbe0c0; opacity: .58; letter-spacing: .04em; pointer-events: none; }
 .start-letter { fill: #0f392a; font-weight: 800; pointer-events: none; }
 .initial-start-handle:focus-visible .start-grip { stroke: #fff; stroke-width: 5; }
 .runner-marker { fill: #9bceff; stroke: #102b21; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
