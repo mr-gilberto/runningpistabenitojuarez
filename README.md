@@ -24,7 +24,7 @@ En **3 × 1,000 m** cada llegada indica **1,000 m corridos** y **2 vueltas compl
 - Arrastra **Metros por vuelta** desde el centro hacia la izquierda o derecha para restar o sumar hasta 100 m. Al soltar, la perilla vuelve al centro y se conserva el nuevo valor. Puedes repetir el gesto o escribir de 1 a 10,000 m con un decimal. En el campo numérico, las flechas ajustan 1 m y con Shift ajustan 10 m.
 - Los atajos incluyen 100, 200, 300, 400, 600, 800 y 1,000 m. El botón con la flecha circular selecciona una vuelta completa al carril actual.
 - Carril interior: 350 m. Medio: 357 m. Exterior: 364 m. Longitudes proporcionadas por el usuario, medidas físicamente. El carril determina las posiciones de inicio y llegada de cada tramo.
-- El mapa muestra cada inicio con un círculo hueco y cada llegada con un círculo relleno. El número y el color identifican la misma vuelta. Las coincidencias del mismo tipo se agrupan y el detalle conserva todos sus números.
+- La línea del corredor señala el punto inicial en el carril. Cuando la vuelta seleccionada comienza ahí, la etiqueta del corredor muestra el número de vuelta. Si comienza en otro lugar, **Inicio** conserva la referencia original y **Salida** señala dónde arrancar esa vuelta. La llegada se distingue por su etiqueta rellena y muestra la distancia corrida.
 - **Animar recorrido** o **Animar todo** mueve al corredor por las N vueltas, con pausa, continuación y repetición. Muestra metros recorridos y vuelta actual, y se detiene en la llegada final. Cambiar metros, cantidad, carril o salida reinicia la simulación. Se corre siempre en sentido antihorario, incluso al abrir un enlace antiguo.
 - La tabla de series permanece eliminada. Se conservan los datos de sesiones anteriores para mantener la compatibilidad de sus referencias y enlaces.
 
@@ -66,7 +66,7 @@ El rectángulo de juego mide aproximadamente 90.4 × 59.7 m dentro de la superfi
 
 La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. Usa **Salida**, junto a **Carril**, para elegir cualquiera de las cuatro esquinas. La elección se conserva al cambiar de carril. **Inicio habitual** recupera la esquina superior izquierda.
 
-Arrastra al corredor para mover la salida libremente. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
+Arrastra la etiqueta del corredor o su punto sobre la pista para mover la salida. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
 
 Cuando hay varias vueltas, las flechas y el selector sobre el mapa permiten consultar la salida, la llegada y la caminata de cada una. **Todas las vueltas** muestra el conjunto. Selecciona un círculo para ver su detalle. Si varias vueltas coinciden, el selector permite abrir cualquiera de ellas. Tanto las posiciones como las marcas opcionales cada 50 m se cuentan desde la salida inicial en sentido antihorario.
 

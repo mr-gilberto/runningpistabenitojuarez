@@ -419,9 +419,9 @@ function renderLapGuide() {
   if (showAllLaps) {
     connection.textContent = 'Elige una vuelta para ver su recorrido.';
   } else if (row.walkDistance) {
-    connection.textContent = 'Desde la llegada ' + row.index + ', ' + walkInstruction(row).toLowerCase() + ' a pie.';
+    connection.textContent = 'Después de la vuelta ' + row.index + ', ' + walkInstruction(row).toLowerCase() + ' a pie.';
   } else {
-    connection.textContent = row.index ? 'Sales desde la llegada ' + row.index + '.' : '';
+    connection.textContent = row.index ? 'Sal donde terminaste la vuelta anterior.' : '';
   }
 }
 
@@ -438,7 +438,7 @@ function walkSummary(rows) {
 }
 
 function renderRouteSummary() {
-  const { walk, workDistance, rows, length, reference } = calculatorSession;
+  const { walk, workDistance, rows, length } = calculatorSession;
   const optimized = preferences.optimize;
   const invalid = !distanceValid || !distanceCountValid;
   const finish = rows.at(-1).finish;
@@ -452,7 +452,7 @@ function renderRouteSummary() {
   $('optimize').disabled = invalid;
   $('optimize').querySelector('span').textContent = optimized ? 'Deshacer' : 'Optimizar';
   $('optimize').title = optimized ? 'Deshacer la optimización' : 'Calcular la posición de cada salida y las caminatas entre vueltas';
-  $('result-title').textContent = optimized ? (multi ? 'Plan por vueltas' : 'Recorrido') : multi ? 'Llegada final' : 'Llegada';
+  $('result-title').textContent = optimized ? (multi ? 'Plan por vueltas' : 'Recorrido') : multi ? 'Resumen' : 'Llegada';
   $('route-total').hidden = invalid || (!optimized && !multi && !rows[0].laps);
   $('route-summary').classList.toggle('with-walk', !invalid && !!walk);
   if (invalid) {
@@ -467,19 +467,11 @@ function renderRouteSummary() {
     return;
   }
   const run = formatMeters(rows[0].distance) + ' m';
-  $('distance-laps').textContent = multi ? run + ' por vuelta' : 'Sal desde aquí y corre ' + run;
+  $('distance-laps').textContent = multi ? run + ' por vuelta' : 'Corre ' + run;
   $('distance-zone').textContent = walk ? walkSummary(rows)
     : multi ? 'Corre las ' + rows.length + ' vueltas seguidas' : describeTrackPoint(plan.lane, finish, length, calibration[plan.lane]);
   const total = walk ? formatMeters(walk.distance) + ' m a pie · ' + formatMeters(workDistance + walk.distance) + ' m en total. ' : '';
-  let arrival = position;
-  const measured = calibration[plan.lane].length > 1;
-  if (reference.delta && !(reference.opposite && measured)) {
-    const gap = formatMeters(Math.abs(reference.delta)) + (reference.delta < 0 ? ' m antes de ' : ' m después de ');
-    arrival = 'Meta ' + gap + (reference.opposite ? 'media vuelta' : 'tu salida');
-  } else if (reference.opposite && !measured) {
-    arrival = 'Meta a media vuelta de tu salida';
-  }
-  $('route-total').textContent = total + arrival + '.';
+  $('route-total').textContent = total + position + '.';
 }
 
 function buildCalculatorSession() {
@@ -539,6 +531,11 @@ function render() {
   selected = Math.max(0, Math.min(selected, session.rows.length - 1));
   const distanceMode = mapView !== 'km';
   distanceSelected = Math.max(0, Math.min(distanceSelected, distanceCount - 1));
+  // Wrapping text above the map can shift the track under a moving finger.
+  if (drag?.moved) {
+    drawMap();
+    return;
+  }
   const displayed = distanceMode ? calculatorSession : session;
   const currentIndex = distanceMode ? distanceSelected : selected;
   const row = displayed.rows[currentIndex];
@@ -571,10 +568,10 @@ function render() {
     : distanceCount + ' × ' + formatMeters(exploreDistance) + ' m = ' + formatMeters(displayed.workDistance) + ' m';
   $('target-badge').hidden = mapView === 'km' || distanceMode;
   $('target-badge-label').textContent = 'Tiempo objetivo · serie ' + (selected + 1);
-  $('map-context').textContent = !distanceMode ? 'Recorrido continuo desde tu salida, sin pausas ni regresos. Cada etiqueta indica dónde completas un kilómetro.'
+  $('map-context').textContent = !distanceMode ? 'Cada número marca un kilómetro desde la salida. Arrastra al corredor para cambiarla.'
     : !distanceValid || !distanceCountValid ? 'Corrige los datos para ver el recorrido.'
-    : distanceCount > 1 ? 'Las marcas de la pista se miden desde tu salida inicial. Arrastra al corredor para cambiarla.'
-    : 'Arrastra al corredor para mover la salida. El círculo relleno marca la llegada.';
+    : distanceCount > 1 ? 'Arrastra al corredor para cambiar el inicio. Las marcas indican metros desde ese punto.'
+    : 'Arrastra al corredor para cambiar la salida. La línea señala dónde empiezas a correr.';
   $('marker-filter-field').hidden = true;
   $('walk-limit').value = preferences.walkLimit;
   $('walk-limit').style.setProperty('--progress', preferences.walkLimit / Number($('walk-limit').max) * 100 + '%');
@@ -759,7 +756,17 @@ function setInitialStart(station, save = true) {
 function stationAtPointer(event) {
   const matrix = $('track-map').getScreenCTM();
   if (!matrix) return null;
-  const coordinate = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+  const pointer = new DOMPoint(event.clientX, event.clientY);
+  if (drag) {
+    const travel = Math.hypot(pointer.x - drag.x, pointer.y - drag.y);
+    if (travel < 3 && !drag.moved) return null;
+    drag.moved = true;
+    // Keep the lane anchor under control on the first few pixels of a drag.
+    const weight = Math.max(0, 1 - travel / Math.max(24, Math.hypot(drag.dx, drag.dy)));
+    pointer.x += weight * drag.dx;
+    pointer.y += weight * drag.dy;
+  }
+  const coordinate = pointer.matrixTransform(matrix.inverse());
   const nearest = nearestFraction(TRACES[plan.lane], coordinate);
   return distanceAtFraction(nearest.fraction, session.length, calibration[plan.lane]);
 }
@@ -769,7 +776,11 @@ function startDrag(event) {
   event.preventDefault();
   event.stopPropagation();
   pausePlayback();
-  drag = { pointerId: event.pointerId, previousStart: plan.start };
+  const anchor = $('start-grip').getBoundingClientRect();
+  drag = {
+    pointerId: event.pointerId, previousStart: plan.start, x: event.clientX, y: event.clientY,
+    dx: anchor.left + anchor.width / 2 - event.clientX, dy: anchor.top + anchor.height / 2 - event.clientY,
+  };
   $('initial-start-handle').setPointerCapture(event.pointerId);
   $('initial-start-handle').classList.add('dragging');
   $('initial-start-handle').focus({ preventScroll: true });
@@ -791,7 +802,10 @@ function finishDrag(event, cancelled = false) {
   $('initial-start-handle').classList.remove('dragging');
   if ($('initial-start-handle').hasPointerCapture(previous.pointerId)) $('initial-start-handle').releasePointerCapture(previous.pointerId);
   if (cancelled) setInitialStart(previous.previousStart, false);
-  else persist();
+  else if (previous.moved) {
+    render();
+    persist();
+  }
   $('selected-guide').setAttribute('aria-live', 'polite');
 }
 
@@ -1080,6 +1094,10 @@ $('expand-map').addEventListener('click', () => {
     if (expanded && matchMedia('(max-width: 900px)').matches) $('track-map').scrollIntoView({ block: 'center' });
   });
 });
+// Some mobile browsers ignore touch-action on SVG groups and start scrolling mid-drag.
+$('initial-start-handle').addEventListener('touchstart', event => {
+  if (!mapAction && event.touches.length === 1 && event.cancelable) event.preventDefault();
+}, { passive: false });
 $('initial-start-handle').addEventListener('pointerdown', startDrag);
 $('initial-start-handle').addEventListener('pointermove', moveDrag);
 $('initial-start-handle').addEventListener('pointerup', event => finishDrag(event));

@@ -16,7 +16,7 @@ export function runBreakdown(row, length) {
 }
 
 export function trackMark(offset) {
-  return offset ? 'Marca de ' + formatMeters(offset) + ' m' : 'Tu salida inicial';
+  return offset ? 'Marca de ' + formatMeters(offset) + ' m' : 'Punto inicial';
 }
 
 export function finishLocation(offset, length) {
@@ -102,6 +102,45 @@ export function groupKilometerStops(stops, lapLength) {
 function overlap(a, b) {
   return Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x))
     * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+}
+
+// The runner can move away from the lane. Its anchor always stays on the measured point.
+export function layoutStart(anchor, normal, width, height, labelWidth, protectedAreas = []) {
+  const labelHeight = 36;
+  const inset = labelHeight / 2;
+  let best;
+  let bestCost = Infinity;
+  // Prefer the outside of the track. On a phone, the infield often has more room.
+  for (const side of [1, -1]) {
+    for (const turn of [0, -.4, .4, -.8, .8]) {
+      const dx = side * (normal.x * Math.cos(turn) - normal.y * Math.sin(turn));
+      const dy = side * (normal.y * Math.cos(turn) + normal.x * Math.sin(turn));
+      for (const distance of [44, 56, 72]) {
+        const icon = { x: anchor.x + dx * distance, y: anchor.y + dy * distance };
+        // At either end of a bend, text can extend to either side of the runner.
+        for (const iconLeft of Math.abs(dy) > .7 ? [true, false] : [dx >= 0]) {
+          const box = {
+            x: icon.x - (iconLeft ? inset : labelWidth - inset), y: icon.y - inset,
+            width: labelWidth, height: labelHeight,
+          };
+          if (box.x < 6 || box.x + labelWidth > width - 6 || box.y < 6 || box.y + labelHeight > height - 6) continue;
+          const cover = protectedAreas.reduce((sum, area) => sum + overlap(box, area), 0);
+          const cost = cover * 10 + (side === 1 ? 0 : 32) + Math.abs(turn) * 50 + distance + (iconLeft === (dx >= 0) ? 0 : 6);
+          if (cost < bestCost) {
+            bestCost = cost;
+            best = { ...box, icon, iconLeft };
+          }
+        }
+      }
+    }
+  }
+  if (best) return best;
+  // Keep the label usable even in an unusually narrow embedded view.
+  const iconLeft = anchor.x < width / 2;
+  const x = Math.max(6, Math.min(width - labelWidth - 6, anchor.x - labelWidth / 2));
+  const y = anchor.y > height / 2 ? anchor.y - 64 : anchor.y + 28;
+  return { x, y, width: labelWidth, height: labelHeight, iconLeft,
+    icon: { x: x + (iconLeft ? inset : labelWidth - inset), y: y + inset } };
 }
 
 export function layoutLabels(items, width, height, blockers = [], trackAreas = [], centered = false) {

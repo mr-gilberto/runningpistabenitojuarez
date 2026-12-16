@@ -204,7 +204,7 @@ export function describeTrackPoint(lane, station, length, anchors) {
   }
   if (y < -TRACK_SHAPE.straight / 2 - 1) return 'Curva superior · lado ' + (x >= 0 ? 'derecho' : 'izquierdo');
   if (y > TRACK_SHAPE.straight / 2 + 1) return 'Curva inferior · lado ' + (x >= 0 ? 'derecho' : 'izquierdo');
-  return 'Recta ' + (x >= 0 ? 'derecha' : 'izquierda') + (Math.abs(y) < 60 ? ' · a media cancha' : y < 0 ? ' · mitad superior de la cancha' : ' · mitad inferior de la cancha');
+  return 'Recta ' + (x >= 0 ? 'derecha' : 'izquierda') + (Math.abs(y) < 60 ? ' · a media cancha' : y < 0 ? ' · mitad superior' : ' · mitad inferior');
 }
 
 export function routePath(lane, start, distance, direction, length, anchors) {

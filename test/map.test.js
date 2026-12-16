@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, LAP_LENGTHS, buildSession, buildDistanceSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
 import { MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, cornerStations, upgradeDefaultAnchors, upgradeOffsetStart, pointAtFraction, pointAtDistance, describeTrackPoint, mirroredStartOffset, routePath } from '../map.js';
-import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation } from '../map-presentation.js';
+import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation } from '../map-presentation.js';
 
 test('three 1,000 m repetitions show the full run on every finish, excluding the two walks', () => {
   const session = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, start: 77.9 }, 1000, 3, true);
@@ -259,6 +259,37 @@ test('point details describe recognizable track zones', () => {
   assert.equal(describeTrackPoint(0, 350 * .75, 350, anchors), 'Recta izquierda · a media cancha');
   assert.ok(describeTrackPoint(0, 175, 350, anchors).startsWith('Curva superior'));
   assert.equal(describeTrackPoint(0, 0, 350, defaultAnchors(0)), 'Esquina superior izquierda');
+});
+
+test('the runner stays off the lane while its leader points to the original position', () => {
+  for (const [width, height, expanded] of [[277, 400], [320, 410], [390, 640, true], [850, 660], [1200, 700, true]]) {
+    const [left, top, w, h] = expanded ? [90, 30, 940, 1280] : [0, 0, 1148, 1393];
+    const scale = Math.min(width / w, height / h);
+    const local = ({ x, y }) => ({ x: (x - left) * scale + (width - w * scale) / 2, y: (y - top) * scale + (height - h * scale) / 2 });
+    const middle = TRACES[1].points.map(local);
+    const rim = (TRACK_METERS.outerRadius - TRACK_METERS.radii[1]) * MAP_SCALE * scale;
+    const margin = Math.max(11, rim + 3);
+    const boxes = middle.filter((_, i) => i % 9 === 0).map(p => ({
+      x: p.x - margin, y: p.y - margin, width: 2 * margin, height: 2 * margin,
+    }));
+    for (const trace of TRACES) {
+      for (let i = 0; i < 120; i++) {
+        const anchor = local(pointAtFraction(trace, i / 120));
+        const a = pointAtFraction(trace, (i - .1) / 120);
+        const b = pointAtFraction(trace, (i + .1) / 120);
+        const length = Math.hypot(b.x - a.x, b.y - a.y);
+        const tag = layoutStart(anchor, { x: (a.y - b.y) / length, y: (b.x - a.x) / length }, width, height, 106, boxes);
+        assert.ok(tag.x >= 6 && tag.x + tag.width <= width - 6);
+        assert.ok(tag.y >= 6 && tag.y + tag.height <= height - 6);
+        assert.ok(Math.hypot(anchor.x - tag.icon.x, anchor.y - tag.icon.y) >= 43.99);
+        for (const p of middle) {
+          const dx = Math.max(tag.x - p.x, 0, p.x - tag.x - tag.width);
+          const dy = Math.max(tag.y - p.y, 0, p.y - tag.y - tag.height);
+          assert.ok(Math.hypot(dx, dy) >= rim, `runner overlaps lane at ${width}px, station ${i}/120`);
+        }
+      }
+    }
+  }
 });
 
 test('label placement prefers leaving the running route unobstructed', () => {

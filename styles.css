@@ -129,7 +129,7 @@ details summary { font-size: 12px; font-weight: 650; min-height: 30px; display: 
 .map-top-label { position: absolute; top: 16px; left: 18px; right: 18px; display: flex; justify-content: space-between; gap: 12px; pointer-events: none; }
 .map-top-label span { color: #f2f9e9; background: #123426e6; padding: 8px 10px; border-radius: 5px; font-size: 10px; font-weight: 650; letter-spacing: .03em; }
 .map-legend { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; color: #fff; padding: 12px; background: #102b21ed; pointer-events: none; }
-.map-legend > span { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; }
+.map-legend > span { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
 .map-legend i { display: block; width: 9px; height: 9px; }
 .legend-start { border: 2px solid var(--start); }
 .legend-finish { border-radius: 50%; background: var(--route-color, var(--finish)); }
@@ -243,16 +243,26 @@ footer { color: var(--muted); font-size: 10px; line-height: 1.7; text-align: cen
 .stop-marker.is-start .stop-badge { fill: var(--forest); stroke: var(--series-color, var(--finish)); stroke-width: 2; }
 .stop-marker.is-start .stop-badge-number { fill: var(--series-color, var(--finish)); }
 .stop-marker.active .stop-badge, .stop-marker:hover .stop-badge, .stop-marker:focus-visible .stop-badge { stroke: #fff; stroke-width: 2; }
-.stop-leader { stroke: #d8ecc19c; stroke-width: 1; }
+.stop-leader { stroke: #d8ecc1; stroke-width: 1.4; }
+.stop-label .stop-leader { stroke: var(--series-color); }
+.stop-label.is-start rect { fill: #12382f; stroke-width: 1.5; }
+.stop-label.is-start text { fill: #fff; }
+.stop-label.is-start .stop-distance { fill: var(--series-color); }
+.stop-label:focus-visible rect, .stop-label:hover rect { stroke: white; stroke-width: 2; }
 .direction-arrow { stroke: #f4f9d6; stroke-width: 2.5; }
 .reference-tick { stroke: #f0e5ce99; stroke-width: 1.5; }
 .reference-number { fill: #e2eacb; paint-order: stroke; stroke: #163c2d; stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .initial-start-handle { cursor: grab; touch-action: none; }
+.initial-start-handle * { touch-action: none; }
 .initial-start-handle.dragging { cursor: grabbing; }
-.initial-start-handle #start-hit { pointer-events: all; }
-.start-grip { fill: #12382f; stroke: #a7f4d6; stroke-width: 1.8; vector-effect: non-scaling-stroke; pointer-events: none; }
-#start-person { color: #a6f6d5; pointer-events: none; }
-.start-caption { fill: #dcffe9; font-weight: 750; paint-order: stroke; stroke: #133d2c; stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.initial-start-handle #start-hit, #start-target { pointer-events: all; }
+#start-line-shadow { stroke: #102d24; stroke-width: 4; }
+#start-line { stroke: #b5ffe2; stroke-width: 2; }
+.start-grip { fill: #e7fff5; stroke: #12382f; stroke-width: 1.7; vector-effect: non-scaling-stroke; pointer-events: none; }
+#start-tag-bg { fill: #0f3228; stroke: #8af3ce; stroke-width: 1.5; }
+#start-person { color: #8af3ce; pointer-events: none; }
+.start-caption { fill: #f4fff9; font-size: 13px; font-weight: 700; pointer-events: none; }
+.initial-start-handle:hover #start-tag-bg, .initial-start-handle.dragging #start-tag-bg { fill: #18533e; stroke: white; }
 .start-marker { fill: #6ce6c514; stroke: #a7f4d6a0; stroke-width: 1.5; }
 .runner-marker { color: #afd9ff; pointer-events: none; }
 .runner-halo { fill: #acd7ff26; stroke: #b8e0ff8f; stroke-width: 1.2; }
@@ -260,7 +270,7 @@ footer { color: var(--muted); font-size: 10px; line-height: 1.7; text-align: cen
 .runner-marker.walking use { color: var(--walk); }
 .runner-marker.walking .runner-halo { fill: var(--forest); stroke: var(--walk); }
 .start-letter { fill: #0f392a; font-weight: 800; pointer-events: none; }
-.initial-start-handle:focus-visible .start-grip { stroke: #fff; stroke-width: 5; }
+.initial-start-handle:focus-visible #start-tag-bg { stroke: #fff; stroke-width: 3; }
 .runner-marker { fill: #9bceff; stroke: #102b21; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .map-legend i.legend-initial { width: 15px; height: 15px; border-radius: 50%; color: #123c2c; background: #6ce6c5; text-align: center; font-size: 10px; font-style: normal; font-weight: 800; line-height: 15px; }
 .legend-runner { border-radius: 50%; background: #9bceff; }

@@ -246,8 +246,17 @@
               <g id="other-finishes"></g><g id="physical-marks"></g><g id="zero-mark"></g>
               <g id="stop-labels"></g><g id="stop-markers"></g>
               <g id="runner-marker" class="runner-marker" hidden><circle r="17" class="runner-halo"></circle><use href="#runner-person" x="-12" y="-13" width="24" height="26"></use></g>
-              <g id="initial-start-handle" class="initial-start-handle" role="slider" tabindex="0" aria-label="Tu salida. Arrastra al corredor o usa las flechas para moverla." aria-valuemin="0" aria-valuemax="356.9" aria-valuenow="0">
-                <circle id="start-hit" fill="transparent"></circle><circle id="start-grip" class="start-grip"></circle><use id="start-person" href="#runner-person"></use><text id="start-caption" class="start-caption" text-anchor="middle">Salida inicial</text>
+              <g id="initial-start-handle" class="initial-start-handle" role="slider" tabindex="0" aria-label="Punto de salida" aria-description="Arrastra al corredor o usa las flechas para mover la salida." aria-valuemin="0" aria-valuemax="356.9" aria-valuenow="0">
+                <path id="start-line-shadow"></path>
+                <path id="start-line"></path>
+                <circle id="start-grip" class="start-grip"></circle>
+                <circle id="start-target" fill="transparent"></circle>
+                <g id="start-tag">
+                  <rect id="start-hit" y="-4" height="44" fill="transparent"></rect>
+                  <rect id="start-tag-bg" height="36" rx="18"></rect>
+                  <use id="start-person" href="#runner-person" y="7" width="21" height="21"></use>
+                  <text id="start-caption" class="start-caption" y="22">Salida</text>
+                </g>
               </g>
             </g>
           </svg>
@@ -255,7 +264,7 @@
           <div id="map-action" class="map-action" role="status" hidden><span id="map-action-text"></span><button id="cancel-map-action" type="button">Cancelar</button></div>
           <div class="map-legend"><span><svg class="legend-person" viewBox="0 0 24 24" aria-hidden="true"><use href="#runner-person"></use></svg><span id="origin-legend">Salida inicial</span></span><span id="walk-legend" hidden><i class="legend-walk"></i>Caminata</span><span id="start-legend"><i class="legend-series-start"></i><span id="start-legend-text">Inicio de vuelta</span></span><span><i class="legend-finish"></i><span id="finish-legend">Fin de vuelta</span></span><span id="marker-unit" hidden>Número de vuelta</span><span id="shared-legend" hidden>+ = varias</span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote</span><span id="runner-legend" hidden><i class="legend-runner"></i>Simulación</span></div>
         </div>
-        <div class="map-explanation"><p id="map-context">Aquí termina cada una de tus series.</p></div>
+        <div class="map-explanation"><p id="map-context">Arrastra al corredor para cambiar la salida.</p></div>
         <div id="point-detail" class="point-detail" hidden><strong id="point-title" tabindex="-1"></strong><p id="point-summary"></p><label id="point-series-field"><span id="point-series-label">Abrir una vuelta de este punto</span><select id="point-series"></select></label></div>
         <div class="selected-guide" id="selected-guide" aria-live="polite">
           <div><span id="guide-start-label">SALE LA SERIE 1 EN</span><strong id="selected-start">0 m</strong></div><div class="guide-middle"><span id="selected-route">0 vueltas + 100 m</span><small id="next-start">Siguiente salida: 100 m</small></div><div><span id="guide-finish-label">LLEGA LA SERIE 1 EN</span><strong id="selected-finish">100 m</strong></div>
