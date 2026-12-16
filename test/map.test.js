@@ -1,18 +1,186 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PLAN, buildSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
-import { TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, upgradeDefaultAnchors, pointAtFraction, pointAtDistance, describeTrackPoint } from '../map.js';
-import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutLabels, markerNumber } from '../map-presentation.js';
+import { DEFAULT_PLAN, LAP_LENGTHS, buildSession, buildDistanceSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
+import { MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, cornerStations, upgradeDefaultAnchors, upgradeOffsetStart, pointAtFraction, pointAtDistance, describeTrackPoint, mirroredStartOffset, routePath } from '../map.js';
+import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation } from '../map-presentation.js';
 
-test('new sessions use the middle lane and an upper-right origin', () => {
+test('three 1,000 m repetitions show the full run on every finish, excluding the two walks', () => {
+  const session = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, start: 77.9 }, 1000, 3, true);
+  const { plan, rows, length } = session;
+  assert.equal(rows[0].walkDistance, 0);
+  for (const row of rows.slice(1)) assert.ok(Math.abs(row.walkDistance - 50) < 1e-7);
+  assert.equal(runDistanceText(session.workDistance), '3,000 m corridos');
+  assert.ok(Math.abs(session.workDistance + session.walk.distance - 3100) < 1e-7);
+  for (const row of rows) {
+    const offset = positionInLap(row.finish, plan.start, length, plan.direction);
+    const stop = sessionMarkerStops([row], 'both', row.index).find(item => item.kind === 'finish');
+    assert.equal(runBreakdown(row, length), '2 vueltas de 350 m + 300 m');
+    assert.equal(finishLocation(offset, length), 'Terminas 50 m antes de tu salida inicial');
+    assert.deepEqual(runStopLabel(stop, offset, row), {
+      title: 'Llegada ' + (row.index + 1), lines: ['1,000 m corridos', '2 vueltas completas'],
+    });
+  }
+  const shared = sessionMarkerStops(rows, 'both', 1).find(item => item.kind === 'finish');
+  assert.deepEqual(runStopLabel(shared, 300, rows[0]), { title: '3 llegadas', lines: ['1,000 m cada una', '2 vueltas por serie'] });
+});
+
+test('lane, initial position and intervening walks change the location but keep the full distance', () => {
+  for (const [lane, remainder] of [300, 286, 272].entries()) {
+    for (const optimize of [false, true]) {
+      const { plan, rows, length } = buildDistanceSession({ ...DEFAULT_PLAN, lane, start: 327.4 }, 1000, 4, optimize);
+      for (const row of rows) {
+        assert.equal(runBreakdown(row, length), '2 vueltas de ' + length + ' m + ' + remainder + ' m');
+        const offset = positionInLap(row.finish, plan.start, length, plan.direction);
+        const stop = sessionMarkerStops([row], 'both', row.index).find(item => item.kind === 'finish');
+        assert.deepEqual(runStopLabel(stop, offset, row).lines, ['1,000 m corridos', '2 vueltas completas']);
+      }
+    }
+  }
+});
+
+test('short, exact and fractional runs never use the track remainder as the distance label', () => {
+  for (const [distance, lines, breakdown] of [
+    [100, ['100 m corridos'], ''], [350, ['350 m corridos'], ''],
+    [700, ['700 m corridos', '2 vueltas completas'], '2 vueltas de 350 m'],
+    [1050.1, ['1,050.1 m corridos', '3 vueltas completas'], '3 vueltas de 350 m + 0.1 m'],
+  ]) {
+    const { rows, length } = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0 }, distance, 1);
+    const stop = sessionMarkerStops(rows, 'both', 0).find(item => item.kind === 'finish');
+    assert.deepEqual(runStopLabel(stop, stop.station, rows[0], true), { title: 'Llegada', lines });
+    assert.equal(runBreakdown(rows[0], length), breakdown);
+  }
+});
+
+test('lap count appears only after two complete circuits per run in the current lane', () => {
+  for (const [lane, length] of LAP_LENGTHS.entries()) {
+    for (const distance of [length, 2 * length - .1, 2 * length, 2 * length + .1]) {
+      const { rows } = buildDistanceSession({ ...DEFAULT_PLAN, lane }, distance, 3, true);
+      const row = rows[2];
+      const stops = sessionMarkerStops([row], 'both', row.index);
+      const finish = stops.find(stop => stop.kind === 'finish');
+      const start = stops.find(stop => stop.kind === 'start');
+      const visible = distance >= 2 * length;
+      assert.equal(runStopLabel(finish, finish.station, row).lines[1], visible ? '2 vueltas completas' : undefined);
+      assert.equal(runStopLabel(start, start.station, row).lines.length, 1);
+      assert.equal(Boolean(runBreakdown(row, length)), visible);
+    }
+  }
+});
+
+test('both rims match the satellite spans while all three routes retain their measured lengths', () => {
+  const { straight, outerRadius, innerRadius, radii, laneWidth } = TRACK_METERS;
+  // Independent end-to-end and cross-track measurements in metres, obscured in places.
+  for (const [radius, width, height] of [[outerRadius, 89.40, 135.67], [innerRadius, 80.09, 127.83]]) {
+    assert.ok(Math.abs(2 * radius - width) < 1);
+    assert.ok(Math.abs(2 * radius + straight - height) < 1);
+  }
+  for (const [lane, length] of LAP_LENGTHS.entries()) {
+    assert.ok(Math.abs(2 * straight + 2 * Math.PI * radii[lane] - length) < 1e-9);
+    assert.ok(Math.abs(TRACES[lane].total / MAP_SCALE - length) < .003);
+    assert.ok(Math.abs(radii[lane] - innerRadius - (lane + .5) * laneWidth) < 1e-9);
+  }
+  assert.ok(radii.at(-1) + laneWidth / 2 < outerRadius);
+});
+
+test('the projected rims follow the visible points of the satellite reference', () => {
+  // Points picked on the same north-up view. Scale comes from the outer length tool.
+  const pixelsPerMeter = Math.hypot(154, 952) / 135.67;
+  const rims = [
+    [TRACK_METERS.outerRadius, [
+      [297, 404], [310, 343], [329, 271], [357, 222], [389, 185], [429, 151], [464, 129],
+      [518, 105], [564, 94], [610, 90], [666, 94], [728, 106], [778, 126], [816, 151],
+      [854, 191], [883, 232], [904, 276], [914, 343], [921, 505], [905, 610], [890, 696],
+      [796, 942], [763, 973], [715, 1006], [671, 1028], [622, 1044], [570, 1050], [512, 1046],
+      [469, 1036], [423, 1018], [381, 995], [350, 969], [321, 934], [294, 892], [270, 845],
+    ]],
+    [TRACK_METERS.innerRadius, [
+      [326, 404], [338, 337], [357, 269], [379, 236], [416, 203], [467, 166], [522, 139],
+      [581, 120], [623, 115], [662, 117], [728, 133], [785, 162], [830, 200], [866, 243],
+      [891, 311], [888, 495], [874, 573], [862, 642], [794, 892], [765, 926], [720, 959],
+      [673, 986], [621, 1006], [563, 1015], [517, 1014], [461, 999], [404, 973], [353, 933],
+      [316, 877], [289, 822], [280, 770],
+    ]],
+  ];
+  const c = Math.cos(TRACK_SHAPE.rotation);
+  const s = Math.sin(TRACK_SHAPE.rotation);
+  for (const [radius, points] of rims) {
+    const residuals = points.map(([px, py]) => {
+      const dx = (px - 589) / pixelsPerMeter;
+      const dy = (py - 566.25) / pixelsPerMeter;
+      const x = dx * c + dy * s;
+      const y = dy * c - dx * s;
+      return Math.hypot(x, Math.max(0, Math.abs(y) - TRACK_METERS.straight / 2)) - radius;
+    });
+    const rms = Math.sqrt(residuals.reduce((sum, d) => sum + d * d, 0) / points.length);
+    assert.ok(rms < .65, 'rim fit in metres: ' + rms);
+  }
+});
+
+test('route lines follow the lane through bends even between very uneven calibration marks', () => {
+  const anchors = [{ distance: 0, fraction: .85 }, { distance: 1, fraction: .25 }];
+  for (const direction of [-1, 1]) {
+    const start = direction > 0 ? 0 : 1;
+    const path = routePath(0, start, 1, direction, 350, anchors);
+    const points = path.slice(1).split(' L').map(pair => pair.split(',').map(Number));
+    const span = points.slice(1).reduce((total, [x, y], i) =>
+      total + Math.hypot(x - points[i][0], y - points[i][1]), 0);
+    assert.ok(Math.abs(span / MAP_SCALE - .4 * 350) < .01);
+    const finish = pointAtDistance(0, start + direction, 350, anchors);
+    assert.ok(Math.hypot(points.at(-1)[0] - finish.x, points.at(-1)[1] - finish.y) < .01);
+  }
+});
+
+test('new sessions start where the left straight meets the upper bend on every lane', () => {
   assert.equal(DEFAULT_PLAN.lane, 1);
-  const originalStartFractions = [0.3994449334216732, 0.3987715572167465, 0.3980419606553658];
+  assert.equal(DEFAULT_PLAN.start, 0);
   defaultCalibration().forEach((anchors, lane) => {
     const point = pointAtDistance(lane, 0, [350, 357, 364][lane], anchors);
-    assert.ok(point.x > 800 && point.y < 350);
+    const dx = point.x - TRACK_SHAPE.centerX;
+    const dy = point.y - TRACK_SHAPE.centerY;
+    const x = dx * Math.cos(TRACK_SHAPE.rotation) + dy * Math.sin(TRACK_SHAPE.rotation);
+    const y = -dx * Math.sin(TRACK_SHAPE.rotation) + dy * Math.cos(TRACK_SHAPE.rotation);
+    assert.ok(Math.abs(x + TRACK_METERS.radii[lane] * MAP_SCALE) < .02);
+    assert.ok(Math.abs(y + TRACK_SHAPE.straight / 2) < .02);
     assert.equal(anchors[0].measured, false);
-    assert.ok(Math.abs(anchors[0].fraction - originalStartFractions[lane]) < 1e-10);
   });
+});
+
+test('all four corner shortcuts follow the selected lane and measured reference', () => {
+  for (const [lane, length] of [350, 357, 364].entries()) {
+    for (const anchors of [defaultAnchors(lane), [{ distance: 0, fraction: .13, measured: true }, { distance: 150, fraction: .51, measured: true }]]) {
+      const stations = cornerStations(lane, length, anchors);
+      assert.deepEqual(stations.map(station => describeTrackPoint(lane, station, length, anchors)), [
+        'Esquina superior derecha', 'Esquina superior izquierda', 'Esquina inferior izquierda', 'Esquina inferior derecha',
+      ]);
+    }
+  }
+});
+
+test('rotating the chosen start through the center works on every lane, even with uneven calibration', () => {
+  for (const [lane, length] of LAP_LENGTHS.entries()) {
+    const measured = [{ distance: 0, fraction: .85 }, { distance: 150, fraction: .23 }];
+    for (const anchors of [defaultAnchors(lane), measured]) {
+      for (const start of [0, 75.4, length / 2, length - .1, ...cornerStations(lane, length, anchors)]) {
+        const offset = mirroredStartOffset(start, length, anchors);
+        const a = pointAtDistance(lane, start, length, anchors);
+        const b = pointAtDistance(lane, start + offset, length, anchors);
+        assert.ok(Math.abs(a.x + b.x - 2 * TRACK_SHAPE.centerX) < 1e-7);
+        assert.ok(Math.abs(a.y + b.y - 2 * TRACK_SHAPE.centerY) < 1e-7);
+        assert.ok(Math.abs(offset + mirroredStartOffset(start + offset, length, anchors) - length) < 1e-7);
+      }
+    }
+  }
+});
+
+test('each transition uses the measured distance to the rotated start and back', () => {
+  const anchors = [{ distance: 0, fraction: .8 }, { distance: 190, fraction: .3 }];
+  const oppositeOffset = mirroredStartOffset(0, 350, anchors);
+  const plan = { ...DEFAULT_PLAN, lane: 0 };
+  const session = buildDistanceSession(plan, 200, 3, true, { oppositeOffset });
+  assert.deepEqual(session.rows.map(r => [r.start, r.finish, r.walkDirection * r.walkDistance]), [
+    [0, 200, 0], [190, 40, -10], [0, 200, -40],
+  ]);
+  assert.deepEqual(session.reference, { opposite: true, delta: 10 });
 });
 
 test('the shape has parallel long straights and round ends rather than elliptical sides', () => {
@@ -22,7 +190,7 @@ test('the shape has parallel long straights and round ends rather than elliptica
       y: -dx * Math.sin(TRACK_SHAPE.rotation) + dy * Math.cos(TRACK_SHAPE.rotation) };
   };
   TRACES.forEach((trace, lane) => {
-    const radius = TRACK_SHAPE.radius + lane * 9;
+    const radius = TRACK_METERS.radii[lane] * MAP_SCALE;
     const right = [.20, .25, .30].map(fraction => unrotate(pointAtFraction(trace, fraction)));
     const left = [.70, .75, .80].map(fraction => unrotate(pointAtFraction(trace, fraction)));
     right.forEach(point => assert.ok(Math.abs(point.x - radius) < 1e-6));
@@ -41,7 +209,40 @@ test('the shape has parallel long straights and round ends rather than elliptica
   });
 });
 
+test('the old upper-right default moves to the upper left unless it was measured', () => {
+  for (const [lane, fraction] of [0.3188810795580519, 0.3175997688434298, 0.31636525697808193].entries()) {
+    const old = [{ distance: 0, fraction, measured: false }];
+    assert.deepEqual(upgradeDefaultAnchors(old, lane), defaultAnchors(lane));
+    const measured = [{ distance: 0, fraction, measured: true }];
+    assert.equal(upgradeDefaultAnchors(measured, lane), measured);
+  }
+});
+
+test('updating the outline keeps old corner shortcuts, dragged offsets and physical marks', () => {
+  const oldLeft = [.6811189204419521, .682400231156568, .6836347430219194];
+  const oldCorners = [[223.2, 0, 48.2, 175], [226.8, 0, 48.3, 178.5], [230.3, 0, 48.3, 182]];
+  for (const [lane, fraction] of oldLeft.entries()) {
+    const old = [{ distance: 0, fraction, measured: false }];
+    const anchors = defaultAnchors(lane);
+    assert.deepEqual(upgradeDefaultAnchors(old, lane), anchors);
+    const corners = cornerStations(lane, LAP_LENGTHS[lane], anchors);
+    for (const [corner, start] of oldCorners[lane].entries()) {
+      assert.deepEqual(upgradeOffsetStart(old, lane, start), { anchors, start: corners[corner] });
+    }
+    assert.deepEqual(upgradeOffsetStart(old, lane, 77), { anchors, start: 77 });
+    const measured = [{ ...old[0], measured: true }];
+    assert.equal(upgradeOffsetStart(measured, lane, 77).anchors, measured);
+    const multiple = [...old, { distance: 77, fraction: .91, measured: true }];
+    assert.equal(upgradeOffsetStart(multiple, lane, 77).anchors, multiple);
+  }
+});
+
 test('origin upgrade preserves measured and custom references', () => {
+  for (const [lane, fraction] of [0.3994449334216732, 0.3987715572167465, 0.3980419606553658].entries()) {
+    assert.deepEqual(upgradeDefaultAnchors([{ distance: 0, fraction, measured: false }], lane), defaultAnchors(lane));
+    const measuredOrigin = [{ distance: 0, fraction, measured: true }];
+    assert.equal(upgradeDefaultAnchors(measuredOrigin, lane), measuredOrigin);
+  }
   assert.deepEqual(upgradeDefaultAnchors([{ distance: 0, fraction: 0, measured: false }], 1), defaultAnchors(1));
   const measured = [{ distance: 0, fraction: 0, measured: true }, { distance: 100, fraction: .3, measured: true }];
   assert.equal(upgradeDefaultAnchors(measured, 1), measured);
@@ -57,7 +258,7 @@ test('point details describe recognizable track zones', () => {
   assert.equal(describeTrackPoint(0, 350 * .25, 350, anchors), 'Recta derecha · a media cancha');
   assert.equal(describeTrackPoint(0, 350 * .75, 350, anchors), 'Recta izquierda · a media cancha');
   assert.ok(describeTrackPoint(0, 175, 350, anchors).startsWith('Curva superior'));
-  assert.ok(describeTrackPoint(0, 0, 350, defaultAnchors(0)).startsWith('Curva superior'));
+  assert.equal(describeTrackPoint(0, 0, 350, defaultAnchors(0)), 'Esquina superior izquierda');
 });
 
 test('label placement prefers leaving the running route unobstructed', () => {

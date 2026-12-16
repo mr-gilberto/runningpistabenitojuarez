@@ -1,4 +1,5 @@
 export const LAP_LENGTHS = [350, 357, 364];
+export const DEFAULT_WALK_LIMIT = 65;
 export const DEFAULT_PLAN = {
   lane: 1,
   start: 0,
@@ -32,6 +33,29 @@ function numberIn(value, min, max, message, integer = false, field = '') {
   return value;
 }
 
+export function validateTarget(raw) {
+  if (!['pace', 'seconds'].includes(raw?.mode)) throw invalidPlan('Selecciona ritmo o segundos.', 'target.mode');
+  const target = {
+    mode: raw.mode,
+    pace: typeof raw.pace === 'string' ? raw.pace : '5:00',
+    seconds: typeof raw.seconds === 'number' ? raw.seconds : 30,
+  };
+  if (target.mode === 'pace') {
+    try { parsePace(target.pace); } catch (error) { throw invalidPlan(error.message, 'target.pace'); }
+    if (!Number.isFinite(target.seconds) || target.seconds < 0.1 || target.seconds > 36000) target.seconds = 30;
+  } else numberIn(target.seconds, 0.1, 36000, 'El tiempo por serie debe estar entre 0.1 y 36,000 segundos.', false, 'target.seconds');
+  return target;
+}
+
+export function lookupTarget(mode, value) {
+  if (mode === 'seconds') return validateTarget({ mode, seconds: Number(value) });
+  // Numeric phone keyboards often lack a colon. Accept 530 as well as 5:30.
+  let pace = String(value).trim().replace(/[.,]/, ':');
+  if (/^\d{3,4}$/.test(pace)) pace = pace.slice(0, -2) + ':' + pace.slice(-2);
+  else if (/^\d{1,2}$/.test(pace)) pace += ':00';
+  return validateTarget({ mode, pace });
+}
+
 export function validatePlan(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('El entrenamiento no es válido.');
   const lane = numberIn(raw.lane, 0, 2, 'Selecciona un carril válido.', true, 'lane');
@@ -44,16 +68,7 @@ export function validatePlan(raw) {
     distance: numberIn(block?.distance, 1, 10000, 'Escribe entre 1 y 10,000 metros por serie.', false, 'blocks.' + index + '.distance'),
   }));
   if (blocks.reduce((total, block) => total + block.count, 0) > 200) throw invalidPlan('El máximo es de 200 series por entrenamiento.', 'blocks');
-  if (!['pace', 'seconds'].includes(raw.target?.mode)) throw invalidPlan('Selecciona ritmo o segundos.', 'target.mode');
-  const target = {
-    mode: raw.target.mode,
-    pace: typeof raw.target.pace === 'string' ? raw.target.pace : '5:00',
-    seconds: typeof raw.target.seconds === 'number' ? raw.target.seconds : 30,
-  };
-  if (target.mode === 'pace') {
-    try { parsePace(target.pace); } catch (error) { throw invalidPlan(error.message, 'target.pace'); }
-    if (!Number.isFinite(target.seconds) || target.seconds < 0.1 || target.seconds > 36000) target.seconds = 30;
-  } else numberIn(target.seconds, 0.1, 36000, 'El tiempo por serie debe estar entre 0.1 y 36,000 segundos.', false, 'target.seconds');
+  const target = validateTarget(raw.target);
   if (!['stay', 'jog', 'fixed'].includes(raw.recovery?.mode)) throw invalidPlan('Selecciona cómo te recuperas.', 'recovery.mode');
   const recovery = {
     mode: raw.recovery.mode,
@@ -65,28 +80,42 @@ export function validatePlan(raw) {
 }
 
 export function buildSession(raw) {
-  const plan = validatePlan(raw);
+  return calculateSession(validatePlan(raw));
+}
+
+function calculateSession(plan, { oppositeOffset, walkLimit = 0 } = {}) {
   const length = LAP_LENGTHS[plan.lane];
   const pace = plan.target.mode === 'pace' ? parsePace(plan.target.pace) : null;
   const rows = [];
-  let start = plan.start;
+  // Keep the user's reference fixed. Only the start of the run moves.
+  let origin = plan.start;
+  let walked = 0;
+  let travel = 0;
   plan.blocks.forEach((block, blockIndex) => {
     for (let repetition = 0; repetition < block.count; repetition++) {
+      // The athlete is already at the first start. Only connect consecutive runs.
+      const approach = rows.length && walkLimit ? walkingOffset(origin - plan.start, length, walkLimit, oppositeOffset) : 0;
+      const walkDistance = Math.abs(approach);
+      const start = approach ? mod(origin + approach, length) : origin;
+      if (approach && rows.length) rows.at(-1).next = start;
       const finish = mod(start + plan.direction * block.distance, length);
       const next = plan.recovery.mode === 'fixed' ? plan.start
-        : mod(finish + (plan.recovery.mode === 'jog' ? plan.direction * plan.recovery.distance : 0), length);
+        : plan.recovery.mode === 'jog' ? mod(finish + plan.direction * plan.recovery.distance, length) : finish;
       const seconds = pace === null ? plan.target.seconds : block.distance * pace / 1000;
       rows.push({
         index: rows.length, blockIndex, distance: block.distance, start, finish, next,
+        origin, walkDistance, walkDirection: Math.sign(approach), travelBefore: travel,
         laps: Math.floor(block.distance / length), remainder: mod(block.distance, length),
         seconds, pace: seconds * 1000 / block.distance,
       });
-      start = next;
+      walked += walkDistance;
+      travel += walkDistance + block.distance;
+      origin = next;
     }
   });
   return {
-    plan, length, rows,
-    workDistance: rows.reduce((total, row) => total + row.distance, 0),
+    plan, length, rows, walk: walked ? { distance: walked } : null,
+    workDistance: plan.blocks.reduce((total, block) => total + block.count * block.distance, 0),
     targetSeconds: rows.reduce((total, row) => total + row.seconds, 0),
     recoveryDistance: plan.recovery.mode === 'jog' ? (rows.length - 1) * plan.recovery.distance : 0,
   };
@@ -100,8 +129,34 @@ export function kilometerStops(start, length, direction, totalDistance) {
   }));
 }
 
-export function buildDistanceSession(plan, distance, count) {
-  return buildSession({ ...plan, blocks: [{ count, distance }], recovery: { mode: 'stay', distance: plan.recovery.distance } });
+function signedGap(distance, length) {
+  const offset = mod(distance, length);
+  return offset > length / 2 ? offset - length : offset;
+}
+
+export function nearestFinishReference(distance, length, oppositeOffset = length / 2) {
+  // Negative means the finish is before the reference, positive means past it.
+  const fromStart = signedGap(distance, length);
+  const fromOpposite = signedGap(distance - oppositeOffset, length);
+  // Fractional distances accumulated across laps can turn a tie into a tiny difference.
+  const opposite = Math.abs(fromOpposite) + 1e-8 < Math.abs(fromStart);
+  const delta = opposite ? fromOpposite : fromStart;
+  return { opposite, delta: Math.abs(delta) < 1e-8 ? 0 : delta };
+}
+
+function walkingOffset(distance, length, limit, oppositeOffset) {
+  // Shift the start by the opposite of the signed gap. The run stays counterclockwise.
+  const { delta } = nearestFinishReference(distance, length, oppositeOffset);
+  return delta && Math.abs(delta) <= limit + 1e-8 ? -delta : 0;
+}
+
+export function buildDistanceSession(plan, distance, count, optimize = false, { walkLimit = DEFAULT_WALK_LIMIT, oppositeOffset } = {}) {
+  const validated = validatePlan({ ...plan, direction: DEFAULT_PLAN.direction, blocks: [{ count, distance }], recovery: { mode: 'stay', distance: plan.recovery.distance } });
+  const length = LAP_LENGTHS[validated.lane];
+  const limit = optimize ? numberIn(walkLimit, 0, 91, 'Elige un máximo de caminata entre 0 y 91 m.') : 0;
+  const session = calculateSession(validated, { oppositeOffset, walkLimit: limit });
+  const reference = nearestFinishReference(session.rows.at(-1).finish - validated.start, length, oppositeOffset);
+  return { ...session, reference };
 }
 
 const formatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });

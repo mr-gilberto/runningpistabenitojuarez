@@ -8,11 +8,13 @@ test('new and legacy sessions default to the calculator without changing their d
   assert.equal(preferences.view, 'all');
   assert.equal(readPreferences().view, 'all');
   assert.equal(preferences.distanceCount, 1);
+  assert.equal(preferences.optimize, false);
   assert.equal(preferences.showTicks, true);
 });
 
 test('remembered lookup survives serialization separately from workout distance', () => {
-  const saved = { distance: 650, distanceCount: 4, view: 'km', showTicks: false, markerFilter: 'both', kilometers: 3000, customDistances: [125] };
+  const saved = { distance: 650, distanceCount: 4, optimize: true, walkLimit: 40, view: 'km', showTicks: false, markerFilter: 'both', kilometers: 3000, customDistances: [125] };
+  assert.deepEqual(readPreferences({ ...saved, referenceCorner: 2 }), readPreferences(saved));
   const restored = readPreferences(JSON.parse(JSON.stringify(readPreferences(saved))), 400);
   assert.deepEqual(restored, { ...saved, customDistances: [650, 125] });
   assert.equal(readPreferences({ ...saved, view: 'one' }).view, 'all');
@@ -25,8 +27,10 @@ test('custom shortcuts are valid, unique and limited to three, with current dist
 });
 
 test('invalid preferences in stored data or shared links fall back safely', () => {
-  const preferences = readPreferences({ distance: Infinity, view: 'unknown', showTicks: 'false', markerFilter: null, kilometers: -1, customDistances: {} }, 200);
-  assert.deepEqual(preferences, { distance: 200, distanceCount: 1, view: 'all', showTicks: true, markerFilter: 'finishes', kilometers: 5000, customDistances: [] });
+  const preferences = readPreferences({ distance: Infinity, optimize: 'true', view: 'unknown', showTicks: 'false', markerFilter: null, kilometers: -1, customDistances: {} }, 200);
+  assert.deepEqual(preferences, { distance: 200, distanceCount: 1, optimize: false, walkLimit: 65, view: 'all', showTicks: true, markerFilter: 'finishes', kilometers: 5000, customDistances: [] });
+  assert.equal(readPreferences({ walkLimit: 0 }).walkLimit, 0);
+  assert.equal(readPreferences({ walkLimit: 1000 }).walkLimit, 65);
   assert.equal(readPreferences(null, NaN).distance, 100);
 });
 

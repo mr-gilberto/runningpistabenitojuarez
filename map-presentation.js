@@ -1,3 +1,46 @@
+import { formatMeters } from './core.js';
+
+export function runDistanceText(meters) {
+  return formatMeters(meters) + (meters === 1 ? ' m corrido' : ' m corridos');
+}
+
+export function completedLaps(row, perRun = false) {
+  if (row.laps < 2) return '';
+  return row.laps + (perRun ? ' vueltas por serie' : ' vueltas completas');
+}
+
+export function runBreakdown(row, length) {
+  if (row.laps < 2) return '';
+  const turns = row.laps + ' vueltas de ' + formatMeters(length) + ' m';
+  return row.remainder ? turns + ' + ' + formatMeters(row.remainder) + ' m' : turns;
+}
+
+export function trackMark(offset) {
+  return offset ? 'Marca de ' + formatMeters(offset) + ' m' : 'Tu salida inicial';
+}
+
+export function finishLocation(offset, length) {
+  if (!offset) return 'Terminas en tu salida inicial';
+  if (offset > length / 2) return 'Terminas ' + formatMeters(length - offset) + ' m antes de tu salida inicial';
+  return 'Terminas en la marca de ' + formatMeters(offset) + ' m';
+}
+
+// Map coordinates wrap each circuit. A finish always describes the entire run.
+export function runStopLabel(stop, offset, row, oneRun = false) {
+  const start = stop.kind === 'start';
+  const numbers = start ? stop.starts : stop.finishes;
+  const name = start ? 'Salida' : 'Llegada';
+  const shared = numbers.length > 1;
+  const title = shared ? numbers.length + ' ' + name.toLowerCase() + 's' : oneRun ? name : name + ' ' + numbers[0];
+  const detail = start ? trackMark(offset) : shared ? formatMeters(row.distance) + ' m cada una' : runDistanceText(row.distance);
+  const laps = start ? '' : completedLaps(row, shared);
+  return { title, lines: laps ? [detail, laps] : [detail] };
+}
+
+export function walkInstruction(row) {
+  return (row.walkDirection < 0 ? 'Retrocede ' : 'Avanza ') + formatMeters(row.walkDistance) + ' m';
+}
+
 export function groupSessionStops(rows, filter = 'both') {
   const groups = new Map();
   const add = (station, type, series) => {
@@ -87,14 +130,19 @@ export function layoutLabels(items, width, height, blockers = [], trackAreas = [
     }
     let best;
     let bestCost = Infinity;
+    const obstacles = [...placed, ...blockers];
     for (const candidate of candidates) {
       const edgeX = Math.max(candidate.x, Math.min(candidate.x + candidate.width, item.x));
       const edgeY = Math.max(candidate.y, Math.min(candidate.y + candidate.height, item.y));
-      const collision = [...placed, ...blockers].reduce((total, box) => total + overlap(candidate, box), 0);
+      const distanceCost = (edgeX - item.x) ** 2 + (edgeY - item.y) ** 2;
+      // Overlap penalties cannot improve a candidate farther away than the best one.
+      if (distanceCost >= bestCost) continue;
+      const collision = obstacles.reduce((total, box) => total + overlap(candidate, box), 0);
       if (collision > .001) continue;
       const trackCover = trackAreas.reduce((total, box) => total + overlap(candidate, box), 0);
-      const cost = (edgeX - item.x) ** 2 + (edgeY - item.y) ** 2 + trackCover * 24;
+      const cost = distanceCost + trackCover * 24;
       if (cost < bestCost) { best = candidate; bestCost = cost; }
+      if (bestCost === 0) break;
     }
     if (best) placed.push({ ...item, ...best });
   }

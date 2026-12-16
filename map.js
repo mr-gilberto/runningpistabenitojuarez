@@ -1,14 +1,25 @@
-import { mod } from './core.js';
+import { LAP_LENGTHS, mod } from './core.js';
 
 export const MAP_WIDTH = 1148;
 export const MAP_HEIGHT = 1393;
-export const MAP_TURN_DEGREES = -5;
+export const MAP_SCALE = 8.4; // SVG units per metre.
 const radians = degrees => degrees * Math.PI / 180;
 
 // The reference has two long parallel straights joined by round bends.
 // Pixel arc length is a visual estimate; it is not a ground survey or a
 // georeferenced measurement. Measured lap lengths remain in core.js.
-export const TRACK_SHAPE = { centerX: 558, centerY: 663, radius: 344, straight: 411, rotation: radians(8.7 + MAP_TURN_DEGREES) };
+// Fit the two rims together. Solve 2S + 2πR = L for each measured lane.
+const straight = 47.25;
+const radii = LAP_LENGTHS.map(length => (length - 2 * straight) / (2 * Math.PI));
+const laneWidth = radii[1] - radii[0];
+export const TRACK_METERS = {
+  straight, radii, laneWidth, outerRadius: 44.3, rotationDegrees: 10.1,
+  innerRadius: radii[0] - laneWidth / 2,
+};
+export const TRACK_SHAPE = {
+  centerX: 558, centerY: 663, straight: straight * MAP_SCALE, rotation: radians(TRACK_METERS.rotationDegrees),
+};
+const laneRadius = lane => radii[lane] * MAP_SCALE;
 
 function fromCenter(x, y, angle) {
   return { x: TRACK_SHAPE.centerX + x * Math.cos(angle) - y * Math.sin(angle),
@@ -16,7 +27,7 @@ function fromCenter(x, y, angle) {
 }
 
 function makeTrace(lane) {
-  const radius = TRACK_SHAPE.radius + lane * 9;
+  const radius = laneRadius(lane);
   const straight = TRACK_SHAPE.straight;
   const quarter = Math.PI * radius / 2;
   const total = 2 * straight + 4 * quarter;
@@ -48,17 +59,45 @@ function makeTrace(lane) {
   return { points, cumulative, total: cumulative.at(-1) };
 }
 
-export const TRACES = [0, 1, 2].map(makeTrace);
-const usualStart = fromCenter(873 - TRACK_SHAPE.centerX, 287 - TRACK_SHAPE.centerY, radians(MAP_TURN_DEGREES));
-export const defaultAnchors = (lane = 0) => [{ distance: 0, fraction: nearestFraction(TRACES[lane], usualStart).fraction, measured: false }];
+export const TRACES = LAP_LENGTHS.map((_, lane) => makeTrace(lane));
+// Each corner is the tangent between a straight and a bend, in running order.
+const cornerFractions = TRACES.map((trace, lane) => [[1, -1], [-1, -1], [-1, 1], [1, 1]].map(([x, y]) => {
+  const corner = fromCenter(x * laneRadius(lane), y * TRACK_SHAPE.straight / 2, TRACK_SHAPE.rotation);
+  return nearestFraction(trace, corner).fraction;
+}));
+export const DEFAULT_CORNER = 1; // Upper left, where the bend meets the left straight.
+export const defaultAnchors = (lane = 0) => [{ distance: 0, fraction: cornerFractions[lane][DEFAULT_CORNER], measured: false }];
 export const defaultCalibration = () => [0, 1, 2].map(defaultAnchors);
 const ellipseDefaultFractions = [0.4034807687498705, 0.4023491333384299, 0.4012387348426536];
+const bendDefaultFractions = [0.3994449334216732, 0.3987715572167465, 0.3980419606553658];
+const previousLeftFractions = [0.6811189204419521, 0.682400231156568, 0.6836347430219194];
 
 export function upgradeDefaultAnchors(anchors, lane) {
   // Only replace the original unmeasured default. Preserve all user measurements.
   return anchors.length === 1 && !anchors[0].measured
-    && (anchors[0].fraction === 0 || Math.abs(anchors[0].fraction - ellipseDefaultFractions[lane]) < 1e-8)
+    && [0, ellipseDefaultFractions[lane], bendDefaultFractions[lane], 1 - previousLeftFractions[lane],
+      previousLeftFractions[lane], cornerFractions[lane][0]].some(value => Math.abs(anchors[0].fraction - value) < 1e-8)
     ? defaultAnchors(lane) : anchors;
+}
+
+export function upgradeOffsetStart(anchors, lane, start) {
+  const left = previousLeftFractions[lane];
+  if (anchors.length !== 1 || anchors[0].measured || Math.abs(anchors[0].fraction - left) >= 1e-8) {
+    return { anchors, start };
+  }
+  // Keep the chosen corner on the new outline. Free offsets stay in metres.
+  const length = LAP_LENGTHS[lane];
+  const oldCorners = [1 - left, left, 1.5 - left, left - .5];
+  const corner = oldCorners.findIndex(fraction => Math.round(mod(fraction - left, 1) * length * 10) / 10 === start);
+  const updated = defaultAnchors(lane);
+  return { anchors: updated, start: corner < 0 ? start : cornerStations(lane, length, updated)[corner] };
+}
+
+export function cornerStations(lane, length, anchors) {
+  return cornerFractions[lane].map(fraction => {
+    const distance = distanceAtFraction(fraction, length, anchors);
+    return Number(mod(Math.round(distance * 10) / 10, length).toFixed(1));
+  });
 }
 
 export function validateAnchors(raw, length) {
@@ -110,6 +149,14 @@ export function distanceAtFraction(fraction, length, anchors) {
   return mod(a.distance + (relative - a.fraction) / (b.fraction - a.fraction) * (b.distance - a.distance), length);
 }
 
+export function mirroredStartOffset(start, length, anchors) {
+  // A 180° rotation spans half the drawn path. Calibration can change the meters along that arc.
+  if (anchors.length === 1) return length / 2;
+  const fraction = fractionAtDistance(start, length, anchors);
+  const station = distanceAtFraction(mod(fraction + .5, 1), length, anchors);
+  return mod(station - start, length);
+}
+
 export function pointAtFraction(trace, fraction) {
   const distance = mod(fraction, 1) * trace.total;
   let low = 0;
@@ -152,15 +199,23 @@ export function describeTrackPoint(lane, station, length, anchors) {
   const rotation = TRACK_SHAPE.rotation;
   const x = dx * Math.cos(rotation) + dy * Math.sin(rotation);
   const y = -dx * Math.sin(rotation) + dy * Math.cos(rotation);
+  if (Math.abs(Math.abs(y) - TRACK_SHAPE.straight / 2) <= 1) {
+    return 'Esquina ' + (y < 0 ? 'superior' : 'inferior') + (x > 0 ? ' derecha' : ' izquierda');
+  }
   if (y < -TRACK_SHAPE.straight / 2 - 1) return 'Curva superior · lado ' + (x >= 0 ? 'derecho' : 'izquierdo');
   if (y > TRACK_SHAPE.straight / 2 + 1) return 'Curva inferior · lado ' + (x >= 0 ? 'derecho' : 'izquierdo');
   return 'Recta ' + (x >= 0 ? 'derecha' : 'izquierda') + (Math.abs(y) < 60 ? ' · a media cancha' : y < 0 ? ' · mitad superior de la cancha' : ' · mitad inferior de la cancha');
 }
 
 export function routePath(lane, start, distance, direction, length, anchors) {
-  const steps = Math.max(80, Math.ceil(distance / 2));
+  // Sample the drawn arc uniformly, even where calibration compresses many metres into a short span.
+  const trace = TRACES[lane];
+  const from = fractionAtDistance(start, length, anchors);
+  const to = fractionAtDistance(start + direction * distance, length, anchors);
+  const span = Math.floor(distance / length) + mod(direction * (to - from), 1);
+  const steps = Math.max(1, Math.ceil(span * (trace.points.length - 1)));
   return Array.from({ length: steps + 1 }, (_, index) => {
-    const point = pointAtDistance(lane, start + direction * distance * index / steps, length, anchors);
+    const point = pointAtFraction(trace, from + direction * span * index / steps);
     return (index ? 'L' : 'M') + point.x.toFixed(2) + ',' + point.y.toFixed(2);
   }).join(' ');
 }
