@@ -380,6 +380,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 2px s
 .metrics > div span { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .8125rem; font-weight: 550; }
 .metrics > div svg { width: 17px; height: 17px; }
 .metrics strong { font: 700 clamp(2rem, 3.15vw, 2.625rem)/1 Barlow, sans-serif; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.metrics > div small { font-size: .72rem; font-weight: 550; color: var(--muted); line-height: 1.2; }
 .lap-time strong, .lap-time svg { color: var(--emphasis); }
 .workout-total {
   grid-column: 1/-1;
@@ -452,6 +453,7 @@ th, td { padding: 17px 6px; white-space: nowrap; }
 th:first-child { text-align: left; padding-left: var(--pad); }
 tr > :last-child { padding-right: var(--pad); }
 thead th { position: sticky; top: 0; z-index: 1; font-size: .775rem; background: var(--inset); color: var(--muted); font-weight: 550; padding-block: 12px; }
+.splits thead small { display: block; margin-top: 2px; font-size: .9em; font-weight: 500; }
 tbody th { font-weight: 600; position: relative; }
 tbody th i { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; margin: 0 14px 0 3px; }
 tbody th svg.flag { display: inline-block; vertical-align: middle; color: var(--emphasis); width: 16px; height: 16px; margin-right: 11px; stroke-width: 2.4; }
@@ -842,7 +844,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .workspace:not(.map-expanded) #track-map { max-height: max(240px, 100svh - 100px); }
   .route-summary { padding-block: 12px; }
   .route-summary p { line-height: 1.4; }
-  .metrics > div { padding-inline: 7%; text-align: left; gap: 1px; }
+  .metrics > div { padding-inline: 7%; text-align: left; gap: 1px; align-self: stretch; }
   .metrics > div span { min-height: 0; justify-content: flex-start; align-items: center; }
   .metrics > div svg { display: block; }
   .metrics strong { font-size: 2rem; }
@@ -967,6 +969,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   thead th { font-size: .695rem; }
   .metrics > div span { font-size: .67rem; letter-spacing: -.02em; }
   .metrics strong { font-size: 1.4rem; }
+  .workout-total span + span { border: 0; padding-left: 0; }
   .recent-bar button { font-size: .72rem; gap: 4px; }
   .recent-bar .open-recent svg { display: none; }
   #recent-list button { font-size: .84rem; gap: 6px; }

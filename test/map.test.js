@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, LAP_LENGTHS, buildSession, buildDistanceSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
 import { MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, cornerStations, upgradeDefaultAnchors, upgradeOffsetStart, pointAtFraction, pointAtDistance, describeTrackPoint, mirroredStartOffset, initialFromRunStart, routePath } from '../map.js';
-import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation, checkpointLabel, startTimeLabel, kilometerLabel, labelLeader, finishCue } from '../map-presentation.js';
+import { formatElapsed, groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation, checkpointLabel, startTimeLabel, kilometerLabel, labelLeader, finishCue } from '../map-presentation.js';
 
 test('three 1,000 m repetitions show the full run on every finish, excluding the two walks', () => {
   const session = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, start: 77.9 }, 1000, 3, true);
@@ -355,8 +355,8 @@ test('kilometer endpoints account for lane, start and direction', () => {
 });
 
 test('kilometer labels show the correct clock and lap count even at a shared station', () => {
-  assert.deepEqual(kilometerLabel(1, 350, 210, true), { title: 'Km 1', lines: ['2 vueltas + 300 m', 'Tiempo 3:30'] });
-  assert.deepEqual(kilometerLabel(8, 350, 210, true), { title: 'Km 8', lines: ['22 vueltas + 300 m', 'Tiempo 28:00'] });
+  assert.deepEqual(kilometerLabel(1, 350, 210, true), { title: 'Km 1', lines: ['2 vueltas + 300 m', 'Tiempo 3 min 30 s'] });
+  assert.deepEqual(kilometerLabel(8, 350, 210, true), { title: 'Km 8', lines: ['22 vueltas + 300 m', 'Tiempo 28 min'] });
   assert.deepEqual(kilometerLabel(7, 350, 210, false), { title: 'Km 7', lines: ['20 vueltas completas'] });
 });
 
@@ -438,7 +438,7 @@ test('training finishes match the kilometer breakdown and show the current repet
   const finish = { kind: 'finish', finishes: [1] };
   for (const [lane, length] of LAP_LENGTHS.entries()) {
     const { rows } = buildDistanceSession({ ...DEFAULT_PLAN, lane, target: { mode: 'pace', pace: '4:39' } }, 1000, 2, true);
-    const lines = ['2 vueltas + ' + (1000 - 2 * length) + ' m', 'Tiempo 4:39'];
+    const lines = ['2 vueltas + ' + (1000 - 2 * length) + ' m', 'Tiempo 4 min 39 s'];
     assert.deepEqual(kilometerLabel(1, length, 279, true).lines, lines);
     assert.deepEqual(checkpointLabel(finish, rows[0], false, true, length), { title: 'Meta · 1,000 m', lines });
     assert.deepEqual(checkpointLabel(finish, rows[0], false, false, length).lines, [lines[0]]);
@@ -452,11 +452,11 @@ test('training labels handle short distances, fractional finishes and whole laps
   const start = { kind: 'start', starts: [1] };
   const finish = { kind: 'finish', finishes: [1] };
   const label = distance => checkpointLabel(finish, { distance, index: 0, seconds: 49.5 }, false, true, 350);
-  assert.deepEqual(checkpointLabel(start, { index: 0 }, false, true, 350), { title: 'Salida', lines: ['0:00'] });
-  assert.deepEqual(label(200), { title: 'Meta · 200 m', lines: ['Tiempo 0:49.5'] });
-  assert.deepEqual(label(350).lines, ['1 vuelta completa', 'Tiempo 0:49.5']);
-  assert.deepEqual(label(400.5).lines, ['1 vuelta + 50.5 m', 'Tiempo 0:49.5']);
-  assert.deepEqual(label(700).lines, ['2 vueltas completas', 'Tiempo 0:49.5']);
+  assert.deepEqual(checkpointLabel(start, { index: 0 }, false, true, 350), { title: 'Salida', lines: ['0 s'] });
+  assert.deepEqual(label(200), { title: 'Meta · 200 m', lines: ['Tiempo 49.5 s'] });
+  assert.deepEqual(label(350).lines, ['1 vuelta completa', 'Tiempo 49.5 s']);
+  assert.deepEqual(label(400.5).lines, ['1 vuelta + 50.5 m', 'Tiempo 49.5 s']);
+  assert.deepEqual(label(700).lines, ['2 vueltas completas', 'Tiempo 49.5 s']);
 });
 
 test('cues explain the last stretch relative to the start of that repeat', () => {
@@ -469,12 +469,12 @@ test('cues explain the last stretch relative to the start of that repeat', () =>
 test('the green tag matches the lap time and does not imply an extra lap for a short repeat', () => {
   const row = { seconds: 210, distance: 1000 };
   assert.deepEqual(LAP_LENGTHS.map(length => startTimeLabel(row, length, false, true)),
-    ['1:13.5 / vuelta', '1:15 / vuelta', '1:16.4 / vuelta']);
+    ['1 min 13.5 s / vuelta', '1 min 15 s / vuelta', '1 min 16.4 s / vuelta']);
   assert.equal(startTimeLabel(row, 350, false, false), '');
   const short = { seconds: 40, distance: 200 };
-  assert.equal(startTimeLabel(short, 350, false, true), '0:00');
-  assert.equal(startTimeLabel(short, 350, true, true), '1:10 / vuelta');
-  assert.equal(startTimeLabel({ seconds: 73.5, distance: 350 }, 350, false, true), '0:00');
+  assert.equal(startTimeLabel(short, 350, false, true), '0 s');
+  assert.equal(startTimeLabel(short, 350, true, true), '1 min 10 s / vuelta');
+  assert.equal(startTimeLabel({ seconds: 73.5, distance: 350 }, 350, false, true), '0 s');
 });
 
 test('dragging any repeat keeps its finish, elapsed time and walk connected in all three lanes', () => {
@@ -536,4 +536,22 @@ test('a finish leader takes a clear route around the start label on small screen
   assert.deepEqual(path.at(-1), end);
   const clear = { x: 40, y: 40 };
   assert.deepEqual(labelLeader(start, clear, box), [clear]);
+});
+
+test('the 2 km target and lap duration use elapsed units, not the per-km pace', () => {
+  const { rows, length } = buildDistanceSession({ ...DEFAULT_PLAN, lane: 2, target: { mode: 'pace', pace: '2:39' } }, 2000, 1);
+  const [row] = rows;
+  assert.equal(row.pace, 159);
+  assert.equal(startTimeLabel(row, length, false, true), '57.9 s / vuelta');
+  assert.deepEqual(checkpointLabel({ kind: 'finish', finishes: [1] }, row, false, true, length), {
+    title: 'Meta · 2,000 m', lines: ['5 vueltas + 180 m', 'Tiempo 5 min 18 s'],
+  });
+});
+
+test('elapsed time rounds tenths before separating minutes and seconds', () => {
+  assert.equal(formatElapsed(0), '0 s');
+  assert.equal(formatElapsed(59.91), '59.9 s');
+  assert.equal(formatElapsed(59.96), '1 min');
+  assert.equal(formatElapsed(60.1), '1 min 0.1 s');
+  assert.equal(formatElapsed(3601.3), '60 min 1.3 s');
 });

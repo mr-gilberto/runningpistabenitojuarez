@@ -1,6 +1,6 @@
 import { formatMeters, formatTime, formatTrackDistance, positionInLap, kilometerStops, mod } from './core.js';
 import { MAP_WIDTH, MAP_HEIGHT, MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, pointAtDistance, describeTrackPoint, routePath } from './map.js';
-import { sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, labelLeader, markerNumber, walkInstruction, checkpointLabel, startTimeLabel, kilometerLabel, runStopLabel, runDistanceText, finishCue, trackMark, completedLaps } from './map-presentation.js?v=lap-labels';
+import { formatElapsed, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, labelLeader, markerNumber, walkInstruction, checkpointLabel, startTimeLabel, kilometerLabel, runStopLabel, runDistanceText, finishCue, trackMark, completedLaps } from './map-presentation.js?v=time-units';
 import { calculatorPosition } from './playback.js';
 
 const $ = id => document.getElementById(id);
@@ -139,7 +139,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const unit = 'serie';
   const describeStop = stop => {
     const lines = stopLines(stop, unit);
-    if (stop.kilometers?.length === 1 && validTime) lines.push('Tiempo ' + formatTime(stop.travel * row.pace / 1000));
+    if (stop.kilometers?.length === 1 && validTime) lines.push('Tiempo ' + formatElapsed(stop.travel * row.pace / 1000));
     return lines;
   };
   const anchors = calibration[plan.lane];
@@ -276,7 +276,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
       lines: describeStop(stop),
     };
     return { ...stop, ...content, ...local(point(stop.station)),
-      width: content.lines.length > 1 ? 146 : bounds.width < 450 ? 128 : 134,
+      width: Math.max(128, textWidth(content.title, true) + 21, ...content.lines.map(line => textWidth(line) + 21)),
       height: 46 + Math.max(0, content.lines.length - 1) * 15 };
   });
   const labels = layoutLabels(labelItems, bounds.width, bounds.height, blockers, protectedAreas,
@@ -388,11 +388,11 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     const descriptions = [describeTrackPoint(plan.lane, active.station, session.length, anchors) + '.'];
     if (view === 'distance' && active.kind === 'finish') {
       descriptions.push(finishCue(row.distance, session.length));
-      if (validTime) descriptions.push('Tu cronómetro debe marcar ' + formatTime(row.seconds) + '.');
+      if (validTime) descriptions.push('Tu cronómetro debe marcar ' + formatElapsed(row.seconds) + '.');
     }
     if (active.distance !== undefined) descriptions.push('Terminas en la vuelta ' + markerNumber(active, selected + 1, session.length) + '. Desde tu salida: ' + active.route + '.');
-    if (active.kilometers?.length === 1 && validTime) descriptions.push('Tu cronómetro debe marcar ' + formatTime(active.travel * row.pace / 1000) + '.');
-    if (active.kilometers?.length > 1) descriptions.push(...active.kilometers.map(kilometer => kilometer + ' km: ' + formatTrackDistance(kilometer * 1000, session.length) + (validTime ? ' en ' + formatTime(kilometer * row.pace) : '') + '.'));
+    if (active.kilometers?.length === 1 && validTime) descriptions.push('Tu cronómetro debe marcar ' + formatElapsed(active.travel * row.pace / 1000) + '.');
+    if (active.kilometers?.length > 1) descriptions.push(...active.kilometers.map(kilometer => kilometer + ' km: ' + formatTrackDistance(kilometer * 1000, session.length) + (validTime ? ' en ' + formatElapsed(kilometer * row.pace) : '') + '.'));
     if (active.starts.length) descriptions.push(active.starts.length === 1 ? 'Aquí empieza la repetición ' + active.starts[0] + '.' : 'Aquí empiezan las repeticiones ' + active.starts.join(', ') + '.');
     if (active.finishes.length) descriptions.push(active.finishes.length === 1 ? 'Aquí termina la repetición ' + active.finishes[0] + '.' : 'Aquí terminan las repeticiones ' + active.finishes.join(', ') + '.');
     const samePoint = [...new Set([...active.starts, ...active.finishes])].filter(number => Math.abs(session.rows[number - 1].start - session.rows[number - 1].finish) < 1e-7);

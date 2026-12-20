@@ -1,8 +1,8 @@
 import { createApp, computed, nextTick, onMounted, onUnmounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
-import { formatMeters, formatDuration, formatTime, formatTrackDistance } from './core.js';
+import { formatMeters, formatTime, formatTrackDistance } from './core.js';
 import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint, initialFromRunStart } from './map.js';
-import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=lap-labels';
-import { finishCue, walkInstruction } from './map-presentation.js?v=lap-labels';
+import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=time-units';
+import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=time-units';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
 import { usePlanner } from './planner.js?v=pace-cards';
 import { favoritesKey } from './persistence.js';
@@ -107,7 +107,7 @@ function setup() {
   const routeTitle = computed(() => {
     const distance = overview.value ? session.value.workDistance : current.value.distance;
     const seconds = overview.value ? session.value.targetSeconds : current.value.seconds;
-    return formatMeters(distance) + ' m' + (planner.validTime.value ? ' en ' + formatTime(seconds) : '');
+    return formatMeters(distance) + ' m' + (planner.validTime.value ? ' en ' + formatElapsed(seconds) : '');
   });
   const routeCue = computed(() => {
     const distance = current.value.distance;
@@ -285,7 +285,7 @@ function setup() {
   const previewTime = computed(() => {
     if (previewMeters.value === null) return '';
     const goal = planner.splits.value.at(-1);
-    return formatTime(previewMeters.value >= goal.at ? goal.elapsed : goal.elapsed * previewMeters.value / goal.at);
+    return formatElapsed(previewMeters.value >= goal.at ? goal.elapsed : goal.elapsed * previewMeters.value / goal.at);
   });
   const nextPass = computed(() => previewMeters.value === null ? -1
     : planner.splits.value.findIndex(part => part.at >= previewMeters.value - 1e-8));
@@ -524,7 +524,7 @@ function setup() {
   });
 
   return {
-    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatDuration, formatTime,
+    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatTime, formatElapsed,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
     laneBreakdown, showFirstRun, backToTraining, showMap, showSplits, toggleRoute, showWalk, walkInstruction,
     overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,

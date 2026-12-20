@@ -1,4 +1,4 @@
-import { formatMeters, formatTime, formatTrackDistance, mod } from './core.js';
+import { formatMeters, formatTrackDistance, mod } from './core.js';
 
 export function runDistanceText(meters) {
   return formatMeters(meters) + (meters === 1 ? ' m corrido' : ' m corridos');
@@ -37,9 +37,18 @@ export function runStopLabel(stop, offset, row, oneRun = false) {
   return { title, lines: laps ? [detail, laps] : [detail] };
 }
 
+// Match the stopwatch's tenth of a second, including a carry into the next minute.
+export function formatElapsed(seconds) {
+  const tenths = Math.round(seconds * 10);
+  const minutes = Math.floor(tenths / 600);
+  const rest = (tenths % 600) / 10;
+  if (!minutes) return rest + ' s';
+  return minutes + ' min' + (rest ? ' ' + rest + ' s' : '');
+}
+
 function timedLabel(title, route, seconds, validTime) {
   const lines = route ? [route] : [];
-  if (validTime) lines.push('Tiempo ' + formatTime(seconds));
+  if (validTime) lines.push('Tiempo ' + formatElapsed(seconds));
   return { title, lines };
 }
 
@@ -49,7 +58,7 @@ export function checkpointLabel(stop, row, overview, validTime, length) {
   const numbers = start ? stop.starts : stop.finishes;
   const number = numbers.includes(row.index + 1) ? row.index + 1 : numbers[0];
   const group = numbers.length > 1 ? numbers.length + ' reps.' : 'Rep. ' + number;
-  if (start) return { title: overview ? 'Salida · ' + group : 'Salida', lines: validTime ? ['0:00'] : [] };
+  if (start) return { title: overview ? 'Salida · ' + group : 'Salida', lines: validTime ? ['0 s'] : [] };
   const title = 'Meta · ' + (overview ? group : formatMeters(row.distance) + ' m');
   const route = overview || row.distance >= length ? formatTrackDistance(row.distance, length) : '';
   return timedLabel(title, route, row.seconds, validTime);
@@ -57,8 +66,8 @@ export function checkpointLabel(stop, row, overview, validTime, length) {
 
 export function startTimeLabel(row, length, continuous, validTime) {
   if (!validTime) return '';
-  if (!continuous && row.distance <= length) return '0:00';
-  return formatTime(row.seconds * length / row.distance) + ' / vuelta';
+  if (!continuous && row.distance <= length) return '0 s';
+  return formatElapsed(row.seconds * length / row.distance) + ' / vuelta';
 }
 
 export function kilometerLabel(kilometer, length, pace, validTime) {

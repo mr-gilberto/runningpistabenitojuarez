@@ -13,8 +13,8 @@
     document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : 'actitu';
   </script>
   <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=pace-cards">
-  <script type="module" src="./app.js?v=pace-cards"></script>
+  <link rel="stylesheet" href="./styles.css?v=time-units">
+  <script type="module" src="./app.js?v=time-units"></script>
 </head>
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
@@ -375,17 +375,20 @@
 
         <section class="panel metrics" id="metrics" aria-label="Resumen del entrenamiento" aria-live="polite">
           <div>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0H3Z M12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>Ritmo (min/km)</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0H3Z M12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>Ritmo</span>
             <strong>{{ validTime ? formatTime(Math.round(row.pace)) : '—' }}</strong>
+            <small>min/km</small>
           </div>
           <div>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ km ? 'Tiempo en ' + totalMeters / 1000 + ' km' : byLaps ? 'Tiempo total' : 'Por repetición' }}</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ km ? 'Total ' + totalMeters / 1000 + ' km' : session.rows.length === 1 ? 'Tiempo total' : 'Por repetición' }}</span>
             <strong v-if="km" id="lookup-total">{{ validTime ? formatTime(totalSeconds) : '—' }}</strong>
             <strong v-else id="rep-time">{{ repetitionSummary }}</strong>
+            <small v-if="km || timeFormat === 'clock'">min:seg</small>
           </div>
           <div class="lap-time" :title="shortRun ? 'Tiempo estimado para una vuelta completa al mismo ritmo' : null">
             <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.2 9a8.5 8.5 0 1 1-.1 6M12 8v4l3 1.5"/></svg>Vuelta {{ length }} m</span>
             <strong id="lap-time">{{ validTime ? (shortRun ? '≈ ' : '') + formatTime(lapSeconds) : '—' }}</strong>
+            <small>min:seg</small>
           </div>
           <button class="edit-plan" aria-label="Editar entrenamiento" aria-controls="training" title="Volver a los controles" @click="backToTraining">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Editar
@@ -393,7 +396,7 @@
           <p v-if="!km" class="workout-total">
             <span v-if="byLaps">{{ prefs.laps }} {{ prefs.laps === 1 ? 'vuelta' : 'vueltas' }}</span>
             <span v-else-if="validRoute && session.rows.length > 1">{{ prefs.distanceCount }} × {{ formatMeters(row.distance) }} m</span>
-            <span>Total <b>{{ validRoute ? formatMeters(totalMeters) + ' m' : '—' }}</b> en <b id="lookup-total">{{ validTime ? formatTime(totalSeconds) : '—' }}</b></span>
+            <span>Total <b>{{ validRoute ? formatMeters(totalMeters) + ' m' : '—' }}</b> en <b id="lookup-total">{{ validTime ? formatElapsed(totalSeconds) : '—' }}</b></span>
           </p>
         </section>
 
@@ -405,11 +408,11 @@
           </div>
           <p v-if="!validTime" class="empty">Revisa los datos para ver tus parciales.</p>
           <template v-else>
-            <p class="split-target">{{ formatTime(Math.round(row.pace)) }} min/km<span v-if="!km"> · {{ formatDuration(row.seconds) }} {{ byLaps ? 'en total' : 'por repetición' }}</span></p>
+            <p class="split-target">{{ formatTime(Math.round(row.pace)) }} min/km<span v-if="!km"> · {{ formatElapsed(row.seconds) }} {{ session.rows.length === 1 ? 'en total' : 'por repetición' }}</span></p>
             <div class="table-wrap" :key="km + '-' + splitLength + '-' + splits.length" :tabindex="splits.length >= 6 ? 0 : null">
               <table>
                 <caption class="visually-hidden">Parciales y tiempo acumulado desde la salida</caption>
-                <thead><tr><th>{{ byLaps ? 'Vuelta' : 'Distancia' }}</th><th>{{ byLaps ? 'Distancia' : 'Tramo' }}</th><th>Parcial</th><th>Cronómetro</th></tr></thead>
+                <thead><tr><th>{{ byLaps ? 'Vuelta' : 'Distancia' }}</th><th>{{ byLaps ? 'Distancia' : 'Tramo' }}</th><th>Parcial<small>min:seg</small></th><th>Cronómetro<small>min:seg</small></th></tr></thead>
                 <tbody>
                   <tr v-for="(part,i) in splits" :key="part.at">
                     <th scope="row">
@@ -417,7 +420,7 @@
                       <i v-else></i>{{ byLaps ? i + 1 : formatMeters(part.at) + ' m' }}
                     </th>
                     <td>{{ formatMeters(byLaps ? part.at : part.meters) }} m</td>
-                    <td>{{ formatDuration(part.seconds) }}</td>
+                    <td>{{ formatTime(part.seconds) }}</td>
                     <td>{{ formatTime(part.elapsed) }}</td>
                   </tr>
                 </tbody>
@@ -590,7 +593,7 @@
             </div>
             <p v-if="!overview && splits.length > 1" id="map-times-label">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></svg>
-              {{ byLaps ? 'Tiempo acumulado por vuelta' : km ? 'Tiempo acumulado desde la salida' : 'Tiempo acumulado en esta repetición' }}
+              {{ !km && session.rows.length > 1 ? 'Acumulado por repetición' : 'Tiempo acumulado' }} (min:seg)
               <span v-if="byLaps && splits.length > 4" class="swipe-times">Desliza</span>
             </p>
             <ol v-if="!overview && splits.length > 1" id="map-times" class="map-times" aria-labelledby="map-times-label"

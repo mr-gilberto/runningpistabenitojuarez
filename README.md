@@ -14,6 +14,8 @@ Para correr intervalos, toca **Series en metros**. El resumen indica los metros 
 
 En **Series en metros**, elige el carril, la distancia por repetición y el ritmo. Una **repetición** es el intervalo completo de entrenamiento. Una **vuelta** es un circuito del carril elegido. El resumen muestra el ritmo, el tiempo por repetición y el tiempo por vuelta. Debajo aparecen la distancia total y el tiempo de carrera. Si la repetición es más corta que una vuelta, **≈** indica cuánto tardarías en completar la vuelta al mismo ritmo.
 
+El ritmo se expresa en **min/km** y los tiempos del cronómetro en **min:seg**. Por ejemplo, a 2:39 min/km, los 2,000 m se completan en **5 min 18 s**. El cronómetro marca **5:18**. En el carril exterior, cada vuelta de 364 m toma **57.9 s** a ese ritmo.
+
 En un navegador nuevo se abre el ejemplo de **2 × 1,000 m a 3:30 min/km** en el carril interior. Son 7 minutos de carrera en total. **Restablecer** recupera el ejemplo y conserva las referencias físicas de la pista.
 
 Para correr 1,000 m necesitas dos vueltas completas y un tramo final que cambia con el carril. Ese tramo mide 300 m en el interior, 286 m en el medio y 272 m en el exterior. Los botones de los tres carriles muestran la comparación antes de elegir.
@@ -171,7 +173,7 @@ El plano toma como referencia la [vista satelital del Deportivo Benito Juárez](
 
 El rectángulo de juego mide aproximadamente 90.4 × 59.7 m dentro de la superficie azul de 94 × 63 m. La cancha queda unos 1.1 m al sur del centro de la pista. Las cuatro cubiertas del lado derecho, la cubierta curva al sur, las bancas y las porterías ayudan a ubicar la salida y la meta. Se omiten los árboles para mantener los bordes visibles.
 
-La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. La etiqueta verde indica cuánto tarda cada vuelta. Si la repetición mide una vuelta o menos, indica 0:00 y las marcas visibles muestran el tiempo de paso. La bandera naranja muestra la distancia, las vueltas completas, el tramo final y el tiempo de esa repetición. Por ejemplo, si corres 1,000 m en el exterior a 4:39 min/km, verás **Meta · 1,000 m**, **2 vueltas + 272 m** y **Tiempo 4:39**. Si corres menos de una vuelta, verás la distancia y el tiempo. Al tocar el mapa no aparece un contorno. El uso con teclado mantiene visible el foco de cada control.
+La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. La etiqueta verde indica cuánto tarda cada vuelta. Si la repetición mide una vuelta o menos, indica 0 s y las marcas visibles muestran el tiempo de paso. La bandera naranja muestra la distancia, las vueltas completas, el tramo final y el tiempo de esa repetición. Por ejemplo, si corres 1,000 m en el exterior a 4:39 min/km, verás **Meta · 1,000 m**, **2 vueltas + 272 m** y **Tiempo 4 min 39 s**. Si corres menos de una vuelta, verás la distancia y el tiempo. Al tocar el mapa no aparece un contorno. El uso con teclado mantiene visible el foco de cada control.
 
 La franja **Tiempo acumulado** bajo la pista muestra lo que debe marcar el cronómetro al pasar por cada distancia. A 3:26 min/km, por ejemplo, debes ver 1:12.1 a los 350 m y 2:24.2 a los 700 m. En distancias cortas muestra los pasos cada 100 m. Deslízala para consultar más tiempos. Durante la simulación se resalta el siguiente paso y el reloj se reinicia en cada repetición. Las caminatas quedan fuera del reloj.
 
