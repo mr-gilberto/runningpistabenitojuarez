@@ -24,7 +24,9 @@ En el interior, estos son los pasos de cada repetición.
 
 En **Pace**, elige el dato que buscas y completa los otros dos. La distancia se expresa en kilómetros. Por ejemplo, 0.4 km en 1:30 equivalen a 3:45 min/km. Para el tiempo puedes escribir `25:00`, `2500` o `1:30:00`. Los atajos de 21K y 42K corresponden a 21.0975 y 42.195 km.
 
-**Calcular pace** en Entrenamiento carga la distancia y el tiempo de una repetición. En la vista por kilómetro carga el recorrido completo. **Usar en Entrenamiento** aplica solo el ritmo redondeado al segundo por kilómetro. Al abrir la pestaña **Pace** recuperas tu último cálculo. Al compartirlo, el enlace incluye únicamente los datos de la calculadora.
+Los botones **−** y **+** ajustan la distancia en pasos de 100 m o 1 km, el tiempo en pasos de 1 s o 1 min y el pace en pasos de 1 o 10 s por kilómetro. Mantén pulsado un botón para repetir el ajuste. Con el teclado, usa las flechas arriba y abajo para el paso corto o combínalas con Mayús para el paso largo.
+
+**Calcular pace** en Entrenamiento carga la distancia y el tiempo de una repetición. En la vista por kilómetro carga el recorrido completo. El cálculo deja intacto el entrenamiento. Al abrir la pestaña **Pace** recuperas tu último cálculo. Al compartirlo, el enlace incluye únicamente los datos de la calculadora.
 
 ### Otras vistas
 
@@ -47,7 +49,7 @@ Cuando ya hay un cálculo anterior, el resumen ofrece dos accesos.
 
 La app agrupa los ajustes rápidos y conserva la calibración actual. El historial se guarda en este navegador y queda fuera de los enlaces compartidos. **Borrar historial** conserva el cálculo abierto.
 
-El botón de luna o sol cambia entre tema claro y oscuro. Se usa el tema del sistema hasta tu primera elección. La preferencia se guarda solo en ese navegador y queda fuera del enlace compartido.
+El selector con la paleta de colores permite elegir **ACTITÚ**, **Blanco** u **Oscuro**. ACTITÚ usa un fondo rosa y negro con letras a mano y es el tema inicial si no tienes una elección guardada. La preferencia se guarda solo en ese navegador y queda fuera del enlace compartido.
 
 ## Ejecutar localmente
 
@@ -170,7 +172,7 @@ La app usa una separación básica de modelo, vista y modelo de vista.
 - `index.html` y `styles.css` definen la vista y los temas. `map-presentation.js` y `map-view.js` distribuyen y dibujan las referencias del SVG.
 - `vendor/` incluye la distribución de navegador de Vue 3.5.48. `fonts/` incluye Inter y Barlow Condensed. Las licencias se distribuyen junto a los archivos.
 
-La revisión aplicó [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) al contraste, los controles táctiles y la tipografía de los tiempos. El mapa mantiene su fondo oscuro en ambos temas para que los colores de la ruta y las marcas se reconozcan en pista.
+La revisión aplicó [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) al contraste, los controles táctiles y la tipografía de los tiempos. El mapa mantiene su fondo oscuro en los tres temas para que los colores de la ruta y las marcas se reconozcan en pista.
 
 ## Precisión de las referencias
 

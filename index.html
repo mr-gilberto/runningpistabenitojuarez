@@ -3,15 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f6f8">
-  <meta name="description" content="Calcula tu ritmo y los parciales de cada vuelta en la pista Benito Juárez, CDMX. Planea tus repeticiones y ubica la meta.">
-  <title>Pista BJ · Calculadora de ritmo y parciales</title>
-  <link rel="icon" href="./icon.svg">
+  <meta name="theme-color" content="#111013">
+  <meta name="description" content="Planea tus entrenamientos en pista. Calcula tu ritmo y los tiempos por vuelta, y ubica la salida y la meta de cada repetición.">
+  <title>Don Gil · Pista Benito Juárez · Calculadora de ritmo y parciales</title>
+  <link rel="icon" href="./assets/don-gil-retrato.webp" type="image/webp">
   <script>
     let theme;
     try { theme = localStorage.getItem('pista-bj-theme'); } catch {}
-    document.documentElement.dataset.theme = theme === 'light' || theme === 'dark'
-      ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : 'actitu';
   </script>
   <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles.css">
@@ -26,11 +25,10 @@
     </svg>
     <header>
       <div class="container topbar">
-        <a class="brand" href="./" aria-label="Pista BJ, inicio">
-          <img src="./icon.svg" width="44" height="38" alt="">
-          <span>Pista <b>BJ</b></span>
+        <a class="brand" href="./" aria-label="Don Gil, Pista Benito Juárez, inicio">
+          <span class="brand-name"><img src="./assets/don-gil-retrato.webp" width="56" height="56" alt=""></span>
+          <span class="brand-track">Pista Benito Juárez</span>
         </a>
-        <span class="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>Benito Juárez, CDMX</span>
         <nav aria-label="Modo de cálculo">
           <button data-view="all" :aria-pressed="onTrack && !km" @click="changeView('all')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></svg>
@@ -49,10 +47,17 @@
           </button>
         </nav>
         <div class="actions">
-          <button id="theme-toggle" class="square" aria-label="Modo oscuro" :title="dark ? 'Usar modo claro' : 'Usar modo oscuro'" :aria-pressed="dark" @click="toggleTheme">
-            <svg v-if="dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19m0-14-1.4 1.4M6.4 17.6 5 19"/></svg>
-            <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9.1 9.1 0 0 1 10 3.3 9.1 9.1 0 1 0 20.7 14Z"/></svg>
-          </button>
+          <label class="theme-picker" title="Cambiar tema">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.4 2 2 0 0 1 1.5-3.4h2A3.8 3.8 0 0 0 21.8 10C21 6 17 3 12 3Z"/>
+              <circle cx="7.5" cy="10" r=".8"/><circle cx="12" cy="7.5" r=".8"/><circle cx="16.5" cy="9.5" r=".8"/><circle cx="7.5" cy="14.8" r=".8"/>
+            </svg>
+            <select id="theme-toggle" aria-label="Tema" :value="theme" @change="setTheme($event.target.value)">
+              <option value="actitu">ACTITÚ</option>
+              <option value="light">Blanco</option>
+              <option value="dark">Oscuro</option>
+            </select>
+          </label>
           <button id="history" aria-haspopup="dialog" aria-controls="recent-dialog" @click="openRecent()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2.1 8M12 7v5l3 2"/></svg>Historial
           </button>
@@ -65,6 +70,7 @@
         </div>
       </div>
     </header>
+    <img v-if="theme === 'actitu'" class="motto" src="./assets/actitu-letras.svg" width="416" height="88" alt="ACTITÚ">
     <main class="container">
       <h1 class="visually-hidden">Calculadora de ritmo y parciales de la pista Benito Juárez</h1>
       <div role="status" id="message" class="notice" v-show="message">{{ message }}</div>
@@ -84,14 +90,25 @@
         <div class="pace-fields">
           <div v-for="field in calculatorFields" :key="field.id" :class="{ result: field.result }">
             <label :for="'calc-' + field.id">{{ field.label }}</label>
-            <span class="unit-input">
-              <input :id="'calc-' + field.id" type="text" inputmode="decimal" autocomplete="off" maxlength="16"
-                :placeholder="field.result ? '—' : field.example" :readonly="field.result"
-                :value="field.value" :aria-invalid="!!field.error"
-                :aria-describedby="'calc-help-' + field.id" @focus="$event.target.select()"
-                @input="editCalculation(field.id, $event.target.value)" @blur="finishCalculation" @keydown.enter="$event.target.blur()">
-              <span>{{ field.unit }}</span>
-            </span>
+            <div :class="{ 'pace-stepper': !field.result }">
+              <span class="unit-input">
+                <input :id="'calc-' + field.id" type="text" inputmode="decimal" autocomplete="off" maxlength="16"
+                  :placeholder="field.result ? '—' : field.example" :readonly="field.result"
+                  :value="field.value" :aria-invalid="!!field.error" :class="{ long: field.value.length > 7 }"
+                  :aria-describedby="'calc-help-' + field.id" @focus="$event.target.select()"
+                  @input="editCalculation(field.id, $event.target.value)" @blur="finishCalculation" @keydown.enter="$event.target.blur()"
+                  @keydown.up.prevent="adjustCalculation(field.id, field.steps[$event.shiftKey ? 1 : 0].amount)"
+                  @keydown.down.prevent="adjustCalculation(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
+                <span>{{ field.unit }}</span>
+              </span>
+              <button v-for="step in field.adjustments" :key="step.change" :disabled="step.disabled"
+                :aria-label="(step.change < 0 ? 'Restar ' : 'Sumar ') + step.label + ' en ' + field.label"
+                @pointerdown="startAdjustment($event, field.id, step.change)" @lostpointercapture="stopAdjustment"
+                @pointerup="stopAdjustment" @pointercancel="stopAdjustment" @contextmenu.prevent
+                @click="clickAdjustment($event, field.id, step.change)">
+                <span aria-hidden="true">{{ step.change < 0 ? '−' : '+' }}</span>{{ step.label }}
+              </button>
+            </div>
             <template v-if="!field.result">
               <div v-if="field.id === 'distance'" class="race-distances" role="group" aria-label="Distancias frecuentes en km">
                 <button v-for="n in [1, 5, 10, 21.0975, 42.195]" :key="n" :aria-pressed="Number(paceForm.distance) === n"
@@ -104,10 +121,6 @@
             </p>
           </div>
         </div>
-        <button class="apply-pace" :disabled="!trainingPace" @click="applyPace">Usar {{ trainingPace ? trainingPace + '/km' : 'este pace' }} en Entrenamiento
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
-        </button>
-        <p>{{ calculation && !trainingPace ? 'El ritmo está fuera del intervalo de Entrenamiento.' : 'Solo cambia el ritmo. Conservas la distancia, las repeticiones y el carril.' }}</p>
       </section>
       <section v-if="paces" class="pace-reference" aria-labelledby="reference-title">
         <div class="reference-heading">
@@ -588,6 +601,19 @@
           </details>
         </section>
       </div>
+      <section class="panel about-app" aria-labelledby="about-title">
+        <h2 id="about-title">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <g transform="rotate(-35 12 12)">
+              <rect x="1" y="5" width="22" height="14" rx="7"/>
+              <rect x="4.5" y="8.5" width="15" height="7" rx="3.5"/>
+              <path d="M14 5v3.5"/>
+            </g>
+          </svg>
+          Planea tu entrenamiento en pista
+        </h2>
+        <p>Calcula tu ritmo por kilómetro y el tiempo de cada vuelta según el carril que elijas. Consulta en el mapa dónde empieza y termina cada repetición. Guarda tus entrenamientos favoritos y compártelos con tu grupo.</p>
+      </section>
       <dialog id="recent-dialog" ref="historyDialog" aria-labelledby="recent-title" @click.self="$event.target.close()" @close="showFavorites = false">
         <div class="recent-content">
           <div class="heading">

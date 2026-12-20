@@ -2,7 +2,7 @@ import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
 import { DEFAULT_PLAN, LAP_LENGTHS, buildDistanceSession, formatTime, lapSplits, lookupTarget, mod } from './core.js';
 import { cornerStations, defaultCalibration, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
-import { calculatePace, paceClock, paceFields, paceFieldError } from './pace-calculator.js';
+import { calculatePace, paceClock, paceFields, paceFieldError, stepPaceField } from './pace-calculator.js';
 import { readPreferences, DISTANCE_GROUPS } from './preferences.js';
 import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js';
 import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js';
@@ -35,7 +35,12 @@ export function usePlanner(browser, notify) {
       const result = field.id === form.mode;
       const value = result ? calculation.value?.entry[field.id] ?? '' : form[field.id];
       const unit = field.id === 'time' && !/^\d+:\d\d:/.test(value) ? 'min:seg' : field.unit;
-      return { ...field, result, value, unit, error: result ? '' : paceFieldError(field.id, value) };
+      const [small, large] = field.steps;
+      const adjustments = result ? [] : [large, small, small, large].map((step, index) => {
+        const change = index < 2 ? -step.amount : step.amount;
+        return { change, label: step.label, disabled: stepPaceField(field.id, value, change) === null };
+      });
+      return { ...field, result, value, unit, adjustments, error: result ? '' : paceFieldError(field.id, value) };
     }).sort((a, b) => Number(a.result) - Number(b.result));
   });
   const calculationHint = computed(() => {
@@ -44,10 +49,6 @@ export function usePlanner(browser, notify) {
     if (mode === 'pace') return distance + ' km en ' + time;
     if (mode === 'time') return distance + ' km a ' + pace + ' min/km';
     return time + ' a ' + pace + ' min/km';
-  });
-  const trainingPace = computed(() => {
-    const seconds = Math.round(calculation.value?.pace);
-    return seconds > 0 && seconds < 6000 ? formatTime(seconds) : '';
   });
   const table = computed(() => PACE_TABLES[prefs.value.paceTable ?? 0]);
   const km = computed(() => prefs.value.view === 'km');
@@ -354,11 +355,10 @@ export function usePlanner(browser, notify) {
     finishCalculation();
   }
 
-  function applyPace() {
-    if (!trainingPace.value) return;
-    const lookup = lookupTarget('pace', trainingPace.value);
-    restore({ preferences: { ...prefs.value, view: 'all', lookup } });
-    save('switch');
+  function adjustCalculation(id, change) {
+    if (!calculator.value || paceForm.value.mode === id) return;
+    const next = stepPaceField(id, paceForm.value[id], change);
+    if (next !== null) setCalculationField(id, next);
   }
 
   function changeView(view, fromTraining = false) {
@@ -391,8 +391,8 @@ export function usePlanner(browser, notify) {
     state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS,
     shortcuts, distanceGroups: DISTANCE_GROUPS, presets, custom, recent, meterOffset,
     paces, table, tables: PACE_TABLES, selectTable,
-    calculator, onTrack, paceFields, paceForm, calculatorFields, calculation, calculationHint, trainingPace, repetitionTime,
-    editCalculation, finishCalculation, setCalculationField, applyPace,
+    calculator, onTrack, paceFields, paceForm, calculatorFields, calculation, calculationHint, repetitionTime,
+    editCalculation, finishCalculation, setCalculationField, adjustCalculation,
     walkMode, walkMax, walkLimit, blockedWalk, requiredLimit, setWalkMode, allowWalk,
     session, row, countValid, distanceValid, validRoute, validTime, shortRun, splitLength,
     runMeters, totalMeters, totalSeconds, lapSeconds, splits, paceValue, secondsValue,

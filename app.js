@@ -10,23 +10,19 @@ import { favoritesKey } from './persistence.js';
 const $ = id => document.getElementById(id);
 
 function useTheme() {
-  const system = matchMedia('(prefers-color-scheme: dark)');
-  const dark = ref(document.documentElement.dataset.theme === 'dark');
-  function apply(enabled) {
-    dark.value = enabled;
-    document.documentElement.dataset.theme = enabled ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]').content = enabled ? '#111316' : '#f5f6f8';
+  const root = document.documentElement;
+  const theme = ref(root.dataset.theme);
+  const colors = { actitu: '#111013', light: '#f5f6f8', dark: '#111316' };
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  themeColor.content = colors[theme.value];
+
+  function setTheme(value) {
+    theme.value = value;
+    root.dataset.theme = value;
+    themeColor.content = colors[value];
+    try { localStorage.setItem('pista-bj-theme', value); } catch { /* Session only. */ }
   }
-  apply(dark.value);
-  let manual = false;
-  try { manual = !!localStorage.getItem('pista-bj-theme'); } catch { /* Session only. */ }
-  system.addEventListener('change', event => { if (!manual) apply(event.matches); });
-  function toggleTheme() {
-    manual = true;
-    apply(!dark.value);
-    try { localStorage.setItem('pista-bj-theme', document.documentElement.dataset.theme); } catch { /* Session only. */ }
-  }
-  return { dark, toggleTheme };
+  return { theme, setTheme };
 }
 
 function setup() {
@@ -40,6 +36,30 @@ function setup() {
 
   const planner = usePlanner(window, notify);
   const { state, prefs, session, km, paces, calculator, onTrack, length, anchors, validRoute, setStart, save } = planner;
+  let repeatTimer;
+  let repeated = false;
+  function stopAdjustment() {
+    clearTimeout(repeatTimer);
+  }
+  function startAdjustment(event, id, change) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    stopAdjustment();
+    repeated = false;
+    const button = event.currentTarget;
+    button.setPointerCapture(event.pointerId);
+    const start = performance.now();
+    function repeat() {
+      if (!button.isConnected || button.disabled || !button.hasPointerCapture(event.pointerId)) return;
+      repeated = true;
+      planner.adjustCalculation(id, change);
+      repeatTimer = setTimeout(repeat, performance.now() - start > 1400 ? 70 : 150);
+    }
+    repeatTimer = setTimeout(repeat, 400);
+  }
+  function clickAdjustment(event, id, change) {
+    // A held pointer also fires click on release. Keyboard activation has detail zero.
+    if (!repeated || !event.detail) planner.adjustCalculation(id, change);
+  }
   const shareUrl = ref('');
   async function share() {
     const url = new URL(location.href);
@@ -429,7 +449,8 @@ function setup() {
         if (expanded.value) toggleExpanded();
       }
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { finishDrag(null, true); pause(); } });
+    window.addEventListener('blur', stopAdjustment);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAdjustment(); finishDrag(null, true); pause(); } });
     window.addEventListener('storage', event => {
       if (event.key === favoritesKey || event.key === null) planner.refreshFavorites();
     });
@@ -445,6 +466,7 @@ function setup() {
 
   return {
     ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatDuration, formatTime,
+    startAdjustment, stopAdjustment, clickAdjustment,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
     laneBreakdown, backToTraining, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, previewTime, nextPass, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,

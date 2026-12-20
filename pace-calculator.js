@@ -1,8 +1,11 @@
 // Durations and pace are in seconds. The distance is always in kilometers.
 export const paceFields = [
-  { id: 'distance', label: 'Distancia', unit: 'km', example: '5', hint: 'Por ejemplo, 0.4 km son 400 m.' },
-  { id: 'time', label: 'Tiempo', unit: 'h:mm:ss', example: '25:00', hint: 'Usa 25:00, 2500 o 1:30:00.' },
-  { id: 'pace', label: 'Pace', unit: 'min/km', example: '5:00', hint: 'Usa 5:00 o 500 para cinco minutos por km.' },
+  { id: 'distance', label: 'Distancia', unit: 'km', example: '5', hint: 'Por ejemplo, 0.4 km son 400 m.',
+    steps: [{ amount: 0.1, label: '100 m' }, { amount: 1, label: '1 km' }] },
+  { id: 'time', label: 'Tiempo', unit: 'h:mm:ss', example: '25:00', hint: 'Usa 25:00, 2500 o 1:30:00.',
+    steps: [{ amount: 1, label: '1 s' }, { amount: 60, label: '1 min' }] },
+  { id: 'pace', label: 'Pace', unit: 'min/km', example: '5:00', hint: 'Usa 5:00 o 500 para cinco minutos por km.',
+    steps: [{ amount: 1, label: '1 s' }, { amount: 10, label: '10 s' }] },
 ];
 
 function readClock(text, hours) {
@@ -23,6 +26,13 @@ function readField(id, raw) {
   const text = String(raw ?? '').trim();
   if (id !== 'distance') return readClock(text, id === 'time');
   return /^(?:\d{1,5}(?:[.,]\d{0,4})?|[.,]\d{1,4})$/.test(text) ? Number(text.replace(',', '.')) : NaN;
+}
+
+export function stepPaceField(id, raw, change) {
+  const next = readField(id, raw) + change;
+  if (!(next > 0)) return null;
+  const text = id === 'distance' ? String(+next.toFixed(4)) : paceClock(next, id === 'time');
+  return readField(id, text) > 0 ? text : null;
 }
 
 export function paceClock(seconds, hours = false) {

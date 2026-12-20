@@ -415,7 +415,7 @@ test('a reload before blur preserves the previous calculation without adding dig
   assert.deepEqual(restored.recent.value.map(item => item.target), ['1:28']);
 });
 
-test('quick pace uses one repetition and applies only the chosen rhythm', () => {
+test('quick pace uses one repetition and adjustments leave the workout unchanged', () => {
   const runtime = browser();
   const app = usePlanner(runtime, assert.fail);
   app.chooseLane(2);
@@ -427,21 +427,23 @@ test('quick pace uses one repetition and applies only the chosen rhythm', () => 
   assert.equal(app.repetitionTime.value, '1:30');
   app.changeView('pace', true);
   assert.equal(app.paceForm.value.distance, '0.4');
-  assert.equal(app.trainingPace.value, '3:45');
-  app.setCalculationField('distance', 10);
-  app.setCalculationField('time', '50:00');
-  assert.equal(app.trainingPace.value, '5:00');
+  assert.equal(app.calculation.value.entry.pace, '3:45');
+  app.adjustCalculation('distance', 0.1);
+  app.adjustCalculation('time', 60);
+  assert.equal(app.calculation.value.entry.pace, '5:00');
+  app.adjustCalculation('pace', 1);
+  assert.equal(app.calculation.value.entry.pace, '5:00');
   assert.equal(app.secondsValue.value, 90);
-  app.applyPace();
+  app.changeView('all');
   assert.equal(app.onTrack.value, true);
-  assert.equal(app.paceValue.value, '5:00');
-  assert.equal(app.repetitionTime.value, '2:00');
+  assert.equal(app.paceValue.value, '3:45');
+  assert.equal(app.repetitionTime.value, '1:30');
   assert.equal(app.prefs.value.distanceCount, 8);
   assert.equal(app.prefs.value.distance, 400);
   assert.equal(app.state.plan.lane, 2);
   assert.equal(app.state.plan.start, 25);
   app.changeView('pace');
-  assert.equal(app.paceForm.value.distance, '10');
+  assert.equal(app.paceForm.value.distance, '0.5');
   app.changeView('all');
   assert.equal(JSON.parse(app.shareParams().get('session')).preferences.calculation, undefined);
 });
@@ -477,5 +479,25 @@ test('pace calculator supports private favorites, history, reload and standalone
   assert.equal(again.calculation.value.entry.time, '25:00');
   again.editCalculation('pace', '0:00');
   assert.equal(again.currentFavorite.value, undefined);
-  assert.equal(again.trainingPace.value, '');
+  assert.equal(again.calculation.value, null);
+});
+
+test('pace adjustments update editable fields, respect drafts and persist the result', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.changeView('pace');
+  app.setCalculationField('mode', 'distance');
+  app.editCalculation('time', '0:');
+  app.adjustCalculation('pace', 10);
+  assert.equal(app.paceForm.value.time, '0:');
+  assert.equal(app.paceForm.value.pace, '3:40');
+  assert.equal(app.calculation.value, null);
+  app.setCalculationField('time', '11:00');
+  assert.equal(app.calculation.value.entry.distance, '3');
+  app.setCalculationField('mode', 'time');
+  app.adjustCalculation('pace', -10);
+  app.adjustCalculation('distance', -1);
+  const restored = usePlanner(runtime, assert.fail);
+  assert.equal(restored.calculation.value.entry.time, '7:00');
+  assert.equal(restored.calculatorFields.value.find(field => field.result).adjustments.length, 0);
 });

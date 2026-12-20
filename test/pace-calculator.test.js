@@ -1,7 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculatePace, paceClock } from '../pace-calculator.js';
+import { calculatePace, paceClock, stepPaceField } from '../pace-calculator.js';
 import { formatDuration, lookupTarget } from '../core.js';
+
+test('calculator steps preserve exact distance and clock fractions across boundaries', () => {
+  assert.equal(stepPaceField('distance', '21,0975', 0.1), '21.1975');
+  assert.equal(stepPaceField('distance', '0.3', -0.1), '0.2');
+  assert.equal(stepPaceField('time', '59:59.125', 1), '1:00:00.125');
+  assert.equal(stepPaceField('time', '1:00:00', -60), '59:00');
+  assert.equal(stepPaceField('pace', '500', -1), '4:59');
+  assert.equal(stepPaceField('pace', '0:10', -10), null);
+  assert.equal(stepPaceField('time', '1:60', 1), null);
+  assert.equal(stepPaceField('distance', '', 1), null);
+  assert.equal(stepPaceField('distance', '0.1', -0.1), null);
+  assert.equal(stepPaceField('distance', '99999.9999', 1), null);
+});
 
 test('distance in km and total time yield minutes per kilometer', () => {
   for (const distance of ['0,4', '0.4', '.4']) {
