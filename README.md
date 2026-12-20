@@ -32,9 +32,9 @@ En el interior, estos son los pasos de cada repetición.
 
 ### Calcular el pace
 
-En **Pace**, las tarjetas **Distancia**, **Pace** y **Tiempo** mantienen su posición. Edita dos datos y la tarjeta **Resultado** muestra el tercero. También puedes tocar **Calcular** junto al dato que buscas.
+En **Pace**, elige qué quieres calcular con las pestañas **Distancia**, **Pace** y **Tiempo**. Edita los otros dos datos y verás el resultado en la tarjeta de color. Las tres pestañas comparten el mismo cálculo.
 
-Si editas el resultado, la app conserva el último dato que modificaste. Por ejemplo, elige 5 km y escribe un pace de 5:00 para obtener 25:00. Si luego cambias el tiempo a 30:00, la app mantiene el pace y calcula 6 km.
+Por ejemplo, en **Tiempo** escribe 5 km y 5:00 min/km para obtener 25:00. Cambia a **Distancia** y ajusta el tiempo a 30:00. El resultado será 6 km. Al pasar a **Pace** verás esos 6 km y los 30:00 que acabas de ingresar.
 
 La distancia se expresa en kilómetros. Por ejemplo, 0.4 km en 1:30 equivalen a 3:45 min/km. Para el tiempo puedes escribir `25:00`, `2500` o `1:30:00`. Los atajos de 21K y 42K corresponden a 21.0975 y 42.195 km.
 

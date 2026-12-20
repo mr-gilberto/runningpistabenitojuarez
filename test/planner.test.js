@@ -611,9 +611,9 @@ test('quick pace uses one repetition and adjustments leave the workout unchanged
   app.adjustCalculation('time', 60);
   assert.equal(app.calculation.value.entry.pace, '5:00');
   app.adjustCalculation('pace', 1);
-  assert.equal(app.calculation.value.entry.pace, '5:01');
+  assert.equal(app.calculation.value.entry.pace, '5:00');
   assert.equal(app.calculation.value.entry.time, '2:30');
-  assert.equal(app.calculation.value.entry.mode, 'distance');
+  assert.equal(app.calculation.value.entry.mode, 'pace');
   assert.equal(app.secondsValue.value, 90);
   app.changeView('all');
   assert.equal(app.onTrack.value, true);
@@ -624,7 +624,7 @@ test('quick pace uses one repetition and adjustments leave the workout unchanged
   assert.equal(app.state.plan.lane, 2);
   assert.equal(app.state.plan.start, 25);
   app.changeView('pace');
-  assert.equal(app.paceForm.value.distance, '0.4983');
+  assert.equal(app.paceForm.value.distance, '0.5');
   app.changeView('all');
   assert.equal(JSON.parse(app.shareParams().get('session')).preferences.calculation, undefined);
 });
@@ -680,9 +680,9 @@ test('pace adjustments update editable fields, respect drafts and persist the re
   app.adjustCalculation('distance', -1);
   const restored = usePlanner(runtime, assert.fail);
   assert.equal(restored.calculation.value.entry.time, '7:00');
-  assert.ok(restored.calculatorFields.value.every(field => field.adjustments.length === 4));
+  assert.deepEqual(restored.calculatorFields.value.map(field => field.adjustments.length), [4, 4, 0]);
   restored.adjustCalculation('time', 60);
-  assert.equal(restored.calculation.value.entry.pace, '4:00');
+  assert.equal(restored.calculation.value.entry.pace, '3:30');
 });
 
 test('continuous laps keep the corner and lap count across lanes, independent of series', () => {
@@ -799,42 +799,62 @@ test('a dragged start uses the new lane calibration without changing any referen
   assert.equal(JSON.stringify(app.state.calibration), saved);
 });
 
-test('any pair of edits solves the remaining field without moving the cards', () => {
-  const values = { distance: '5', pace: '5:00', time: '25:00' };
-  const order = Object.keys(values);
-  for (const first of order) {
-    for (const second of order.filter(id => id !== first)) {
-      const app = usePlanner(browser(), assert.fail);
-      app.changeView('pace');
-      app.setCalculationField(first, values[first]);
-      app.setCalculationField(second, values[second]);
-      const expected = order.find(id => id !== first && id !== second);
-      const fields = app.calculatorFields.value;
-      assert.deepEqual(fields.map(field => field.id), order);
-      assert.deepEqual(fields.filter(field => field.result).map(field => field.id), [expected]);
-      assert.deepEqual(fields.map(field => field.value), Object.values(values));
-    }
+test('each pace tab uses the latest inputs and result from the other tabs', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.changeView('pace');
+  const checkTab = (mode, distance, pace, time) => {
+    app.setCalculationField('mode', mode);
+    const fields = app.calculatorFields.value;
+    assert.deepEqual(fields.filter(field => field.result).map(field => field.id), [mode]);
+    assert.deepEqual(Object.fromEntries(fields.map(field => [field.id, field.value])), { distance, pace, time });
+  };
+  app.setCalculationField('mode', 'time');
+  app.setCalculationField('distance', 5);
+  app.editCalculation('pace', '500');
+  checkTab('distance', '5', '5:00', '25:00');
+  app.editCalculation('time', '3000');
+  checkTab('pace', '6', '5:00', '30:00');
+  app.setCalculationField('distance', 10);
+  checkTab('time', '10', '3:00', '30:00');
+  app.adjustCalculation('pace', 10);
+  checkTab('distance', '10', '3:10', '31:40');
+});
+
+test('switching tabs keeps fractional results stable through favorites, reload and links', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.changeView('pace');
+  app.setCalculationField('mode', 'distance');
+  app.setCalculationField('time', '25:00');
+  app.setCalculationField('pace', '4:39');
+  app.toggleFavorite();
+  const original = app.calculation.value.entry;
+  assert.equal(original.distance, '5.3763');
+  for (const mode of ['time', 'pace', 'distance', 'pace']) {
+    app.setCalculationField('mode', mode);
+    assert.equal(app.isFavorite(app.currentFavorite.value), true);
+    assert.equal(app.calculation.value.distance, 1500 / 279);
+    assert.equal(app.calculation.value.entry.pace, '4:39');
+    assert.equal(app.calculation.value.entry.time, '25:00');
+  }
+  const shared = usePlanner(browser(null, '#' + app.shareParams()), assert.fail);
+  for (const copy of [usePlanner(runtime, assert.fail), shared]) {
+    assert.equal(copy.paceForm.value.mode, 'pace');
+    copy.setCalculationField('mode', 'distance');
+    assert.deepEqual(copy.calculation.value.entry, original);
   }
 });
 
-test('typing in the highlighted card keeps the last input and handles incomplete drafts', () => {
+test('switching tabs with an incomplete input clears the stale result and allows recovery', () => {
   const app = usePlanner(browser(), assert.fail);
   app.changeView('pace');
-  app.setCalculationField('distance', '5');
-  app.setCalculationField('pace', '500');
-  assert.equal(app.calculation.value.entry.time, '25:00');
+  app.setCalculationField('distance', 5);
   app.editCalculation('time', '');
+  app.setCalculationField('mode', 'time');
   assert.equal(app.calculation.value, null);
   assert.equal(app.calculationSummary.value, '');
-  assert.equal(app.paceForm.value.mode, 'distance');
-  app.editCalculation('time', '3000');
-  app.finishCalculation();
-  assert.equal(app.calculation.value.entry.distance, '6');
-  assert.equal(app.calculation.value.entry.pace, '5:00');
-  app.setCalculationField('distance', 10);
-  assert.equal(app.calculation.value.entry.pace, '3:00');
-  assert.equal(app.calculation.value.entry.time, '30:00');
-  app.setCalculationField('mode', 'time');
+  assert.equal(app.paceForm.value.pace, '');
+  assert.equal(app.paceForm.value.distance, '5');
   app.setCalculationField('pace', '530');
-  assert.equal(app.calculation.value.entry.time, '55:00');
+  assert.equal(app.calculation.value.entry.time, '27:30');
 });

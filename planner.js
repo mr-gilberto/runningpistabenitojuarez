@@ -2,10 +2,10 @@ import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
 import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, formatMeters, formatSeconds, formatTime, formatTrackDistance, lapSplits, lookupTarget, mod, stepTarget } from './core.js';
 import { adjacentStation, cornerStations, defaultCalibration, describeTrackPoint, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
-import { calculatePace, nextPaceMode, paceClock, paceFields, paceFieldError, paceResult, stepPaceField } from './pace-calculator.js?v=pace-cards';
-import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs } from './preferences.js';
-import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js';
-import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js';
+import { calculatePace, paceClock, paceFields, paceFieldError, paceResult, stepPaceField } from './pace-calculator.js?v=pace-tabs';
+import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs } from './preferences.js?v=pace-tabs';
+import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js?v=pace-tabs';
+import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js?v=pace-tabs';
 
 const countSliderMax = 30;
 
@@ -37,9 +37,7 @@ export function usePlanner(browser, notify) {
   const calculator = computed(() => prefs.value.view === 'pace');
   const onTrack = computed(() => !calculator.value && !paces.value);
   const paceDraft = ref(null);
-  let lastPaceInput;
   function resetPaceDraft() {
-    lastPaceInput = undefined;
     paceDraft.value = null;
   }
   const paceForm = computed(() => paceDraft.value ?? prefs.value.calculation);
@@ -51,9 +49,9 @@ export function usePlanner(browser, notify) {
       const result = field.id === form.mode;
       const value = result ? paceResult(calculation.value?.entry) : String(form[field.id]);
       const unit = field.id === 'time' && !/^\d+:\d\d:/.test(value) ? 'min:seg' : field.unit;
-      const buttons = adjustments(field.steps, change => stepPaceField(field.id, value, change) !== null);
+      const buttons = result ? [] : adjustments(field.steps, change => stepPaceField(field.id, value, change) !== null);
       return { ...field, result, value, unit, adjustments: buttons, error: result ? '' : paceFieldError(field.id, value) };
-    });
+    }).sort((a, b) => a.result - b.result);
   });
   const calculationSummary = computed(() => {
     const field = calculatorFields.value.find(item => item.result);
@@ -273,8 +271,8 @@ export function usePlanner(browser, notify) {
     if (paces.value) return new URLSearchParams({ ritmos: table.value.key });
     history.settle();
     if (calculator.value) {
-      const { mode, distance, time, pace } = calculation.value.entry;
-      return new URLSearchParams({ solve: mode, distance, time, pace });
+      const { mode, derived, distance, time, pace } = calculation.value.entry;
+      return new URLSearchParams({ solve: mode, ...(derived && { derived }), distance, time, pace });
     }
     const data = snapshot();
     // Older clients need the continuous distance and count, not the hidden series.
@@ -463,13 +461,15 @@ export function usePlanner(browser, notify) {
   function editCalculation(id, value) {
     const form = paceForm.value;
     if (id === 'mode') {
-      lastPaceInput = undefined;
-      paceDraft.value = { ...(calculation.value?.entry ?? form), mode: value };
+      if (value === form.mode || !paceFields.some(field => field.id === value)) return;
+      const entry = calculation.value?.entry;
+      paceDraft.value = entry
+        ? { ...entry, mode: value, derived: entry.derived ?? entry.mode }
+        : { ...form, mode: value, derived: value, [form.mode]: '' };
       return;
     }
-    const mode = nextPaceMode(form, id, lastPaceInput);
-    lastPaceInput = id;
-    paceDraft.value = { ...form, mode, [id]: value };
+    if (id === form.mode) return;
+    paceDraft.value = { ...form, derived: form.mode, [id]: value };
   }
 
   function finishCalculation() {
@@ -485,9 +485,8 @@ export function usePlanner(browser, notify) {
   }
 
   function adjustCalculation(id, change) {
-    if (!calculator.value) return;
-    const value = paceForm.value.mode === id ? calculation.value?.entry[id] : paceForm.value[id];
-    const next = stepPaceField(id, value, change);
+    if (!calculator.value || id === paceForm.value.mode) return;
+    const next = stepPaceField(id, paceForm.value[id], change);
     if (next !== null) setCalculationField(id, next);
   }
 
@@ -523,7 +522,7 @@ export function usePlanner(browser, notify) {
     planDistance, planFinish, byLaps, maxLaps: MAX_LAPS, setLapMode, setLaps,
     shortcuts, distanceGroups: DISTANCE_GROUPS, presets, custom, recent, meterOffset,
     paces, table, tables: PACE_TABLES, selectTable,
-    calculator, onTrack, paceForm, calculatorFields, calculation, calculationSummary, repetitionTime,
+    calculator, onTrack, paceForm, paceFields, calculatorFields, calculation, calculationSummary, repetitionTime,
     editCalculation, finishCalculation, setCalculationField, adjustCalculation,
     walkMode, walkMax, walkLimit, firstWalk, defaultRun, noWalkReason, blockedWalk, requiredLimit,
     toggleOptimization, setWalkMode, limitWalk, allowWalk,

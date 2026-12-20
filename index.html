@@ -13,8 +13,8 @@
     document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : 'actitu';
   </script>
   <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=time-units">
-  <script type="module" src="./app.js?v=time-units"></script>
+  <link rel="stylesheet" href="./styles.css?v=pace-tabs">
+  <script type="module" src="./app.js?v=pace-tabs"></script>
 </head>
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
@@ -91,36 +91,33 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>{{ favorited ? 'Guardado' : 'Guardar' }}
           </button>
         </div>
-        <p class="pace-intro">Edita dos datos y se calcula el tercero.</p>
+        <p id="solve-label">¿Qué quieres calcular?</p>
+        <div class="solve-picker" role="group" aria-labelledby="solve-label">
+          <button v-for="field in paceFields" :key="field.id" :data-solve="field.id" :aria-pressed="paceForm.mode === field.id"
+            @click="setCalculationField('mode', field.id)">{{ field.label }}</button>
+        </div>
         <div class="pace-fields">
           <section v-for="field in calculatorFields" :key="field.id" class="pace-card" :class="{ result: field.result }"
             :aria-labelledby="'calc-label-' + field.id">
-            <div class="pace-card-heading">
-              <label :id="'calc-label-' + field.id" :for="'calc-' + field.id">{{ field.label }}</label>
-              <button :data-solve="field.id" :aria-pressed="field.result" :aria-label="'Calcular ' + field.label"
-                @click="setCalculationField('mode', field.id)">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calculator-icon"/></svg>
-                {{ field.result ? 'Resultado' : 'Calcular' }}
-              </button>
-            </div>
-            <div class="pace-stepper">
+            <label :id="'calc-label-' + field.id" :for="'calc-' + field.id">{{ field.label }}</label>
+            <div :class="{ 'pace-stepper': !field.result }">
               <span class="unit-input">
                 <input :id="'calc-' + field.id" type="text" inputmode="decimal" autocomplete="off" maxlength="16"
-                  :placeholder="field.result ? '—' : field.example"
+                  :placeholder="field.result ? '—' : field.example" :readonly="field.result"
                   :value="field.value" :aria-invalid="!!field.error" :class="{ long: field.value.length > 7 }"
-                  :aria-describedby="'calc-help-' + field.id" @focus="$event.target.select()"
+                  :aria-describedby="field.result ? null : 'calc-help-' + field.id" @focus="$event.target.select()"
                   @input="editCalculation(field.id, $event.target.value)" @blur="finishCalculation" @keydown.enter="$event.target.blur()"
                   @keydown.up.prevent="adjustCalculation(field.id, field.steps[$event.shiftKey ? 1 : 0].amount)"
                   @keydown.down.prevent="adjustCalculation(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
                 <span>{{ field.unit }}</span>
               </span>
-              <step-buttons :field="field" :adjust="adjustCalculation"></step-buttons>
+              <step-buttons v-if="!field.result" :field="field" :adjust="adjustCalculation"></step-buttons>
             </div>
-            <div v-if="field.id === 'distance'" class="race-distances" role="group" aria-label="Distancias frecuentes en km">
+            <div v-if="!field.result && field.id === 'distance'" class="race-distances" role="group" aria-label="Distancias frecuentes en km">
               <button v-for="n in [1, 5, 10, 21.0975, 42.195]" :key="n" :aria-pressed="Number(field.value) === n"
                 @click="setCalculationField('distance', n)">{{ n === 21.0975 ? '21K' : n === 42.195 ? '42K' : n + 'K' }}</button>
             </div>
-            <p :id="'calc-help-' + field.id" :class="{ error: field.error }">{{ field.error || field.hint }}</p>
+            <p v-if="!field.result" :id="'calc-help-' + field.id" :class="{ error: field.error }">{{ field.error || field.hint }}</p>
           </section>
           <span class="visually-hidden" role="status">{{ calculationSummary }}</span>
         </div>

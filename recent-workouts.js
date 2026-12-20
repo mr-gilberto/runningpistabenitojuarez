@@ -1,6 +1,6 @@
 import { LAP_LENGTHS, formatMeters, formatDuration, formatTime, parsePace, validateTarget } from './core.js';
-import { readPreferences, trainingInputs } from './preferences.js';
-import { calculatePace, paceResult } from './pace-calculator.js';
+import { readPreferences, trainingInputs } from './preferences.js?v=pace-tabs';
+import { calculatePace, paceResult } from './pace-calculator.js?v=pace-tabs';
 
 const LIMIT = 8;
 const EDIT_PAUSE = 2500;

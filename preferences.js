@@ -1,5 +1,5 @@
 import { DEFAULT_WALK_LIMIT, LAP_LENGTHS, MAX_WALK_LIMIT, WALK_MODES, validateTarget } from './core.js';
-import { calculatePace } from './pace-calculator.js';
+import { calculatePace } from './pace-calculator.js?v=pace-tabs';
 
 // The shortcuts change only the buttons, never the session.
 export const DISTANCE_GROUPS = [

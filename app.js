@@ -4,8 +4,8 @@ import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFra
 import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=time-units';
 import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=time-units';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
-import { usePlanner } from './planner.js?v=pace-cards';
-import { favoritesKey } from './persistence.js';
+import { usePlanner } from './planner.js?v=pace-tabs';
+import { favoritesKey } from './persistence.js?v=pace-tabs';
 import { useAnalytics } from './site-usage.js?v=ccb627e';
 
 const $ = id => document.getElementById(id);

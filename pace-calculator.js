@@ -8,17 +8,6 @@ export const paceFields = [
     steps: [{ amount: 1, label: '1 s' }, { amount: 60, label: '1 min' }] },
 ];
 
-// When the runner edits the result, keep the most recent input. On the
-// first edit keep the distance, or the pace if the distance itself changes.
-export function nextPaceMode(form, edited, previous) {
-  if (edited !== form.mode) return form.mode;
-  const inputs = paceFields.filter(field => field.id !== edited);
-  const incomplete = inputs.find(field => paceFieldError(field.id, form[field.id]));
-  if (incomplete) return incomplete.id;
-  const keep = previous ?? (edited === 'distance' ? 'pace' : 'distance');
-  return inputs.find(field => field.id !== keep).id;
-}
-
 function readClock(text, hours) {
   // Phone keyboards may have no colon. Read the final two digits as seconds.
   if (/^\d{1,2}$/.test(text)) text += ':00';
@@ -70,19 +59,23 @@ export function paceClock(seconds, hours = false) {
 export function calculatePace(form) {
   const mode = form?.mode;
   if (!paceFields.some(field => field.id === mode)) return null;
+  // A tab switch changes the displayed result, not the pair that was entered.
+  // Reusing a rounded distance here would change the original time or pace.
+  const derived = form.derived ?? mode;
+  if (!paceFields.some(field => field.id === derived)) return null;
   const values = {};
   for (const field of paceFields) {
-    if (field.id === mode) continue;
+    if (field.id === derived) continue;
     const value = readField(field.id, form[field.id]);
     if (!(value > 0)) return null;
     values[field.id] = value;
   }
-  if (mode === 'distance') values.distance = values.time / values.pace;
-  if (mode === 'time') values.time = values.distance * values.pace;
-  if (mode === 'pace') values.pace = values.time / values.distance;
+  if (derived === 'distance') values.distance = values.time / values.pace;
+  if (derived === 'time') values.time = values.distance * values.pace;
+  if (derived === 'pace') values.pace = values.time / values.distance;
   const { distance, time, pace } = values;
   const entry = {
-    view: 'pace', mode, distance: String(+distance.toFixed(4)),
+    view: 'pace', mode, ...(derived !== mode && { derived }), distance: String(+distance.toFixed(4)),
     time: paceClock(time, true), pace: paceClock(pace),
   };
   return { entry, distance, time, pace };
