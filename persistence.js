@@ -4,7 +4,7 @@ import { readPreferences } from './preferences.js';
 
 export const storageKey = 'pista-bj-session-v1';
 
-export function readPackage(text) {
+export function readPackage(text, { local = false } = {}) {
   if (text.length > 24000) throw new Error('El enlace contiene demasiados datos.');
   const data = JSON.parse(text);
   if (data.version !== 1) throw new Error('Versión de entrenamiento no compatible.');
@@ -23,7 +23,11 @@ export function readPackage(text) {
       return upgradeDefaultAnchors(checked, index);
     });
   }
-  return { plan: parsedPlan, calibration: parsedCalibration, preferences: readPreferences(data.preferences, parsedPlan.blocks[0].distance) };
+  return {
+    plan: parsedPlan, calibration: parsedCalibration,
+    preferences: readPreferences(data.preferences, parsedPlan.blocks[0].distance),
+    ...(local && { recents: data.recents }),
+  };
 }
 
 export function persistSession(runtime, key, state) {

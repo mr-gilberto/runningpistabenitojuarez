@@ -31,10 +31,10 @@ function useTheme() {
 function setup() {
   const message = ref('');
   let noticeTimer;
-  function notify(text) {
+  function notify(text, duration = 5000) {
     message.value = text;
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { message.value = ''; }, 5000);
+    noticeTimer = setTimeout(() => { message.value = ''; }, duration);
   }
 
   const planner = usePlanner(window, notify);
@@ -77,6 +77,7 @@ function setup() {
       : formatTrackDistance(distance, meters).replace(/ completas?$/, '').replace(/ m$/, '\u00a0m');
   }
   function showSplits() {
+    planner.settleWorkout();
     $('splits-title').focus({ preventScroll: true });
     $('splits-title').scrollIntoView({ block: 'start' });
   }
@@ -110,6 +111,30 @@ function setup() {
   function resetPlan() {
     chooseRun(1);
     planner.resetPlan();
+  }
+
+  const confirmingClear = ref(false);
+  function openRecent() {
+    pause();
+    message.value = '';
+    planner.settleWorkout();
+    confirmingClear.value = false;
+    $('recent-dialog').showModal();
+    $('recent-list').scrollTop = 0;
+  }
+
+  function useRecent(item) {
+    $('recent-dialog').close();
+    const saved = planner.recall(item.entry);
+    chooseRun(!km.value && prefs.value.distanceCount > 1 ? 1 : 0);
+    if (saved) notify(item.title + ' · ' + item.target + ' · ' + item.details, 1800);
+  }
+
+  function removeRecent() {
+    $('recent-dialog').close();
+    const saved = planner.clearRecents();
+    $('training-title').focus({ preventScroll: true });
+    if (saved) notify('Historial borrado. Conservas el cálculo actual.');
   }
 
   function chooseRun(number) {
@@ -172,6 +197,7 @@ function setup() {
   }
   function togglePlayback() {
     if (playing.value) return pause();
+    planner.settleWorkout();
     if (progress.value >= limit.value) progress.value = 0;
     mapAction.value = null;
     activePoint.value = '';
@@ -325,6 +351,7 @@ function setup() {
       }
     });
     document.addEventListener('keydown', event => {
+      if ($('recent-dialog').open) return;
       if (event.key === 'Escape') {
         finishDrag(null, true);
         mapAction.value = null;
@@ -345,6 +372,7 @@ function setup() {
 
   return {
     ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatSeconds, formatTime,
+    openRecent, useRecent, removeRecent, confirmingClear,
     laneBreakdown, backToTraining, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
     startCalibration, resetCalibration,

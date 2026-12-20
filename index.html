@@ -128,10 +128,10 @@
                 <div class="stepper">
                   <button aria-label="Quitar una repetición" :disabled="prefs.distanceCount === 1" @click="setCount(prefs.distanceCount - 1)">−</button>
                   <input id="distance-count" type="number" inputmode="numeric" min="1" max="50" required @focus="$event.target.select()" :value="draft.count"
-                    @input="setCount($event.target.value)" :aria-invalid="!countValid" aria-describedby="count-error">
+                    @input="setCount($event.target.value, true)" @change="save()" :aria-invalid="!countValid" aria-describedby="count-error">
                   <button aria-label="Agregar una repetición" :disabled="prefs.distanceCount === 50" @click="setCount(prefs.distanceCount + 1)">+</button>
                 </div>
-                <input id="count-slider" type="range" min="1" max="50" :value="prefs.distanceCount" @input="setCount($event.target.value)"
+                <input id="count-slider" type="range" min="1" max="50" :value="prefs.distanceCount" @input="setCount($event.target.value, true)" @change="save()"
                   :style="{ '--progress': (prefs.distanceCount - 1) / 49 * 100 + '%' }" aria-label="Ajustar repeticiones">
               </div>
               <div>
@@ -139,7 +139,7 @@
                 <div class="stepper">
                   <button aria-label="Restar 50 metros" title="Restar 50 m" :disabled="prefs.distance <= 1" @click="adjustMeters(-50)">−</button>
                   <input id="explore-distance" type="number" inputmode="decimal" min="1" max="10000" step="0.1" required @focus="$event.target.select()" :value="draft.distance"
-                    @input="setDistance($event.target.value)" @change="rememberDistance" @keydown.up.prevent="stepDistance(1, $event.shiftKey)"
+                    @input="setDistance($event.target.value, 'draft')" @change="rememberDistance(); save('preset')" @keydown.up.prevent="stepDistance(1, $event.shiftKey)"
                     @keydown.down.prevent="stepDistance(-1, $event.shiftKey)" :aria-invalid="!distanceValid" aria-describedby="distance-error">
                   <button aria-label="Sumar 50 metros" title="Sumar 50 m" :disabled="prefs.distance >= 10000" @click="adjustMeters(50)">+</button>
                 </div>
@@ -157,16 +157,19 @@
             </div>
             <div id="distance-presets" class="presets" role="group" aria-label="Distancias rápidas">
               <button v-for="d in presets" :key="d" :id="d === length ? 'lane-distance' : null" :data-distance="d" :aria-pressed="distanceValid && prefs.distance === d"
-                :aria-label="formatMeters(d) + ' m' + (d === length ? ', una vuelta' : '')" @click="setDistance(d, true)" :title="d === length ? 'Una vuelta completa al carril' : null">
+                :aria-label="formatMeters(d) + ' m' + (d === length ? ', una vuelta' : '')" @click="setDistance(d, 'preset')" :title="d === length ? 'Una vuelta completa al carril' : null">
                 <svg v-if="d === length" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9A8.5 8.5 0 1 0 20 15M20 4v5h-5"/></svg>
                 {{ formatMeters(d) }} <span class="preset-unit">m</span>
               </button>
             </div>
-            <div v-if="recent.length" class="recent"><span>Recientes</span><button v-for="d in recent" :key="d" @click="setDistance(d, true)">{{ formatMeters(d) }} m</button></div>
+            <div v-if="custom.length" class="custom-distances">
+              <span>Otras distancias</span>
+              <button v-for="d in custom" :key="d" @click="setDistance(d, 'preset')">{{ formatMeters(d) }} m</button>
+            </div>
           </div>
           <div class="pair pace" :id="km ? 'km-controls' : null">
             <label v-if="km">Distancia total
-              <select id="km-distance" v-model.number="prefs.kilometers" @change="save">
+              <select id="km-distance" v-model.number="prefs.kilometers" @change="save('preset')">
                 <option v-for="n in [1,2,3,5,10]" :key="n" :value="n * 1000">{{ n }} km</option>
               </select>
             </label>
@@ -232,6 +235,17 @@
           <button class="edit-plan" aria-label="Editar entrenamiento" title="Volver a los controles" @click="backToTraining">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Editar
           </button>
+          <section v-if="recent.length" class="recent-bar" aria-label="Cálculos anteriores">
+            <button class="previous" @click="useRecent(recent[0])" :title="recent[0].details">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>
+              <span>Anterior</span>
+              <b>{{ recent[0].title }} · {{ recent[0].target }}</b>
+            </button>
+            <button class="open-recent" aria-haspopup="dialog" aria-controls="recent-dialog" @click="openRecent">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2.1 8M12 7v5l3 2"/></svg>
+              Recientes
+            </button>
+          </section>
         </section>
 
         <section class="panel splits" aria-labelledby="splits-title">
@@ -498,6 +512,33 @@
           </details>
         </section>
       </div>
+      <dialog id="recent-dialog" ref="historyDialog" aria-labelledby="recent-title" @click.self="$event.target.close()">
+        <div class="recent-content">
+          <div class="heading">
+            <h2 id="recent-title">Cálculos recientes</h2>
+            <button class="square" aria-label="Cerrar historial" autofocus @click="$refs.historyDialog.close()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+          <p>Elige un cálculo para volver a usarlo.</p>
+          <div id="recent-list">
+            <button v-for="(item, i) in recent" :key="i" @click="useRecent(item)">
+              <span><strong>{{ item.title }}</strong><small>{{ item.details }}</small></span>
+              <span><strong>{{ item.target }}</strong><small>{{ item.equivalent }}</small></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+          </div>
+          <footer v-if="confirmingClear">
+            <p role="alert">¿Borrar el historial? Se conserva el cálculo actual.</p>
+            <button @click="confirmingClear = false">Cancelar</button>
+            <button class="clear-recent" @click="removeRecent">Sí, borrar</button>
+          </footer>
+          <footer v-else>
+            <p>Solo en este navegador</p>
+            <button class="text-button" @click="confirmingClear = true">Borrar historial</button>
+          </footer>
+        </div>
+      </dialog>
     </main>
   </div>
 </body>

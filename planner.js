@@ -4,6 +4,7 @@ import { cornerStations, defaultCalibration, mirroredStartOffset } from './map.j
 import { PACE_TABLES } from './pace-tables.js';
 import { readPreferences, DISTANCE_GROUPS } from './preferences.js';
 import { persistSession, readPackage, storageKey } from './persistence.js';
+import { describeWorkout, recentWorkouts, sameWorkout, workout } from './recent-workouts.js';
 
 function example() {
   return {
@@ -63,7 +64,7 @@ export function usePlanner(browser, notify) {
   const splits = computed(() => validTime.value ? lapSplits(run.value, splitLength.value) : []);
   const shortcuts = computed(() => DISTANCE_GROUPS.find(group => group.name === prefs.value.shortcuts) ?? DISTANCE_GROUPS[0]);
   const presets = computed(() => [...shortcuts.value.meters, length.value].sort((a, b) => a - b));
-  const recent = computed(() => prefs.value.customDistances.filter(d => !presets.value.includes(d) && d !== prefs.value.distance));
+  const custom = computed(() => prefs.value.customDistances.filter(d => !presets.value.includes(d) && d !== prefs.value.distance));
   const paceValue = computed(() => {
     if (draft.editing === 'pace') return draft.value;
     if (draft.error) return '';
@@ -85,11 +86,32 @@ export function usePlanner(browser, notify) {
     meterOffset.value = 0;
   }
 
+  function loadLocal() {
+    try {
+      const saved = browser.localStorage.getItem(storageKey);
+      if (saved) {
+        const { recents, ...data } = readPackage(saved, { local: true });
+        restore(data);
+        return recentWorkouts(recents, workout(state));
+      }
+    } catch {
+      notify('No se pudo recuperar la sesión guardada.');
+    }
+    restore(example());
+    return recentWorkouts([], null);
+  }
+
+  const history = loadLocal();
+  const past = ref(history.items);
+  const recent = computed(() => {
+    const active = workout(state);
+    return past.value.filter(item => !sameWorkout(item, active)).map(describeWorkout);
+  });
+
   function loadLink() {
     const params = new URLSearchParams(browser.location.hash.slice(1));
     const index = PACE_TABLES.findIndex(item => item.key === params.get('ritmos'));
     if (index >= 0) {
-      if (!state.preferences) loadLocal();
       Object.assign(prefs.value, { view: 'paces', paceTable: index });
       return true;
     }
@@ -97,6 +119,7 @@ export function usePlanner(browser, notify) {
     if (!shared) return false;
     try {
       restore(readPackage(shared));
+      if (!paces.value) past.value = history.update(workout(state), 'switch');
       notify('Vista compartida cargada.');
       return true;
     } catch {
@@ -105,39 +128,47 @@ export function usePlanner(browser, notify) {
     }
   }
 
-  function loadLocal() {
-    try {
-      const saved = browser.localStorage.getItem(storageKey);
-      if (saved) {
-        const data = readPackage(saved);
-        if (data.preferences.view !== 'paces') data.preferences.view = 'all';
-        restore(data);
-      } else restore(example());
-    } catch {
-      restore(example());
-      notify('No se pudo recuperar la sesión guardada.');
-    }
-  }
-
-  if (!loadLink()) loadLocal();
+  loadLink();
 
   function snapshot() {
     return { version: 1, ...state, preferences: readPreferences(prefs.value) };
   }
 
   function shareParams() {
-    return new URLSearchParams(paces.value ? { ritmos: table.value.key } : { session: JSON.stringify(snapshot()) });
+    if (paces.value) return new URLSearchParams({ ritmos: table.value.key });
+    history.settle();
+    const data = snapshot();
+    delete data.preferences.customDistances;
+    return new URLSearchParams({ session: JSON.stringify(data) });
   }
 
-  function save() {
-    if (!persistSession(browser, storageKey, snapshot())) notify('No se pudo guardar la sesión. Usa Compartir para conservar un enlace.');
+  function save(action) {
+    if (action !== 'clear' && !paces.value && validTime.value) {
+      past.value = history.update(workout(state), action);
+    }
+    const data = { ...snapshot(), recents: past.value };
+    const stored = persistSession(browser, storageKey, data);
+    if (!stored) notify('No se pudo guardar la sesión. Usa Compartir para conservar un enlace.');
+    return stored;
+  }
+
+  function recall({ lane, start, ...inputs }) {
+    const preferences = readPreferences({ ...prefs.value, ...inputs });
+    restore({ plan: { ...state.plan, lane, start }, preferences });
+    return save('switch');
+  }
+
+  function clearRecents() {
+    past.value = history.clear();
+    prefs.value.customDistances = [];
+    return save('clear');
   }
 
   function resetPlan() {
     const { distance, distanceCount, lookup } = example().preferences;
     const preferences = { ...prefs.value, distance, distanceCount, lookup, optimize: false };
     restore({ plan: { ...state.plan, lane: 0, start: 0 }, preferences });
-    save();
+    save('switch');
   }
 
   function chooseLane(lane) {
@@ -153,23 +184,23 @@ export function usePlanner(browser, notify) {
     if (commit) save();
   }
 
-  function setCount(value) {
+  function setCount(value, editing = false) {
     draft.count = value;
     if (!countValid.value) return;
     prefs.value.distanceCount = +value;
-    save();
+    save(editing ? 'draft' : 'count');
   }
 
   function rememberDistance() {
     if (distanceValid.value) state.preferences = readPreferences(prefs.value);
   }
 
-  function setDistance(value, remember = false) {
+  function setDistance(value, action = 'distance') {
     draft.distance = value;
     if (!distanceValid.value) return;
     prefs.value.distance = +value;
-    if (remember) rememberDistance();
-    save();
+    if (action === 'preset') rememberDistance();
+    save(action);
   }
 
   function stepDistance(direction, largeStep) {
@@ -183,12 +214,13 @@ export function usePlanner(browser, notify) {
   function slideMeters(offset) {
     if (!meterOffset.value) slideOrigin = prefs.value.distance;
     meterOffset.value = offset;
-    setDistance(Math.max(1, Math.min(10000, +(slideOrigin + offset).toFixed(1))));
+    setDistance(Math.max(1, Math.min(10000, +(slideOrigin + offset).toFixed(1))), 'draft');
   }
 
   function finishSlide() {
     meterOffset.value = 0;
     rememberDistance();
+    save();
   }
 
   function editTarget(mode, value) {
@@ -197,7 +229,7 @@ export function usePlanner(browser, notify) {
     try {
       prefs.value.lookup = lookupTarget(mode, value);
       draft.error = '';
-      save();
+      save('draft');
     } catch {
       draft.error = mode === 'pace' ? 'Escribe el ritmo como 5:30 o 530.' : 'Escribe entre 0.1 y 36,000 segundos por repetición.';
     }
@@ -224,6 +256,7 @@ export function usePlanner(browser, notify) {
     if (view === prefs.value.view) return;
     // A seconds draft belongs to the repetition field, which is hidden in km mode.
     if (draft.editing === 'seconds') Object.assign(draft, { editing: '', error: '' });
+    history.settle();
     prefs.value.view = view;
     save();
   }
@@ -231,12 +264,16 @@ export function usePlanner(browser, notify) {
   function finishTarget() {
     // Keep a pointer action stable: inserting an error before mouseup can move
     // the button away from the pointer and swallow the user's click.
-    if (!draft.error) draft.editing = '';
+    if (!draft.error && draft.editing) {
+      draft.editing = '';
+      save();
+      history.settle();
+    }
   }
 
   return {
     state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS,
-    shortcuts, distanceGroups: DISTANCE_GROUPS, presets, recent, meterOffset,
+    shortcuts, distanceGroups: DISTANCE_GROUPS, presets, custom, recent, meterOffset,
     paces, table, tables: PACE_TABLES, selectTable,
     walkMode, walkMax, walkLimit, blockedWalk, requiredLimit, setWalkMode, allowWalk,
     session, row, countValid, distanceValid, validRoute, validTime, shortRun, splitLength,
@@ -244,5 +281,6 @@ export function usePlanner(browser, notify) {
     editTarget, finishTarget, setCount, setDistance, stepDistance, adjustMeters,
     rememberDistance, slideMeters, finishSlide, changeView, chooseLane, setStart,
     resetPlan, snapshot, loadLink, shareParams, save,
+    recall, clearRecents, settleWorkout: history.settle,
   };
 }

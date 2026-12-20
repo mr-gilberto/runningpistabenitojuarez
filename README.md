@@ -26,6 +26,15 @@ En el interior, estos son los pasos de cada repetición.
 
 En celular, **Parciales** junto al objetivo lleva a la tabla. El resumen permanece visible al desplazarte y **Editar** regresa a los controles.
 
+### Volver a un cálculo
+
+Cuando ya hay un cálculo anterior, el resumen ofrece dos accesos.
+
+- **Anterior** intercambia el cálculo actual y el anterior con un toque. Sirve para alternar entre dos ritmos mientras estás en la pista.
+- **Recientes** muestra hasta ocho cálculos anteriores. Cada fila destaca el ritmo o los segundos que escribiste y muestra su equivalencia. Al tocarla recuperas la distancia, las repeticiones, el objetivo, el carril, la salida y la opción de caminata. También puedes recuperar una carrera continua.
+
+La app agrupa los ajustes rápidos y conserva la calibración actual. El historial se guarda en este navegador y queda fuera de los enlaces compartidos. **Borrar historial** conserva el cálculo abierto.
+
 El botón de luna o sol cambia entre tema claro y oscuro. Se usa el tema del sistema hasta tu primera elección. La preferencia se guarda solo en ese navegador y queda fuera del enlace compartido.
 
 ## Ejecutar localmente
@@ -105,6 +114,7 @@ La app usa una separación básica de modelo, vista y modelo de vista.
 
 - `core.js`, `map.js` y `playback.js` calculan sesiones, parciales, posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
+- `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.
 - `index.html` y `styles.css` definen la vista y los temas. `map-presentation.js` y `map-view.js` distribuyen y dibujan las referencias del SVG.
 - `vendor/` incluye la distribución de navegador de Vue 3.5.48. `fonts/` incluye Inter y Barlow Condensed. Las licencias se distribuyen junto a los archivos.
 

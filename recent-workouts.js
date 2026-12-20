@@ -1,0 +1,106 @@
+import { LAP_LENGTHS, formatMeters, formatSeconds, formatTime, parsePace, validateTarget } from './core.js';
+import { readPreferences } from './preferences.js';
+
+const LIMIT = 8;
+const EDIT_PAUSE = 2500;
+
+// Keep only the inputs needed to reproduce this calculation. In particular,
+// restoring a workout must never roll back a calibration or change the theme.
+export function workout({ plan, preferences }) {
+  const { distance, distanceCount, view, kilometers, lookup, optimize, walkMode, walkLimit } = preferences;
+  const target = lookup ?? plan.target;
+  const entry = {
+    lane: plan.lane, start: plan.start,
+    lookup: target.mode === 'seconds' ? { mode: 'seconds', seconds: target.seconds }
+      : { mode: 'pace', pace: formatTime(parsePace(target.pace)) },
+  };
+  if (view === 'km') {
+    // A target in seconds derives its pace from the interval length.
+    if (target.mode === 'seconds') entry.distance = distance;
+    return { ...entry, view: 'km', kilometers };
+  }
+  return { ...entry, view: 'all', distance, distanceCount, optimize,
+    ...(optimize && { walkMode: walkMode ?? 'nearest', walkLimit }) };
+}
+
+export function readRecents(raw) {
+  if (!Array.isArray(raw)) return [];
+  const items = [];
+  for (const value of raw.slice(0, LIMIT)) {
+    try {
+      const { lane, start, view, distance, distanceCount, kilometers } = value;
+      if (!Number.isInteger(lane) || !Number.isFinite(start) || start < 0 || !(start < LAP_LENGTHS[lane])) continue;
+      const preferences = readPreferences({ ...value, lookup: validateTarget(value.lookup) });
+      if (view === 'km') {
+        if (kilometers !== preferences.kilometers) continue;
+      } else if (view !== 'all' || distanceCount !== preferences.distanceCount) continue;
+      if (view !== 'km' || preferences.lookup.mode === 'seconds') {
+        if (distance !== preferences.distance || !Number.isInteger(distance * 10)) continue;
+      }
+      const entry = workout({ plan: { lane, start }, preferences });
+      if (!items.some(item => sameWorkout(item, entry))) items.push(entry);
+    } catch { /* Skip a damaged entry without losing the current session. */ }
+  }
+  return items;
+}
+
+export const sameWorkout = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+export function describeWorkout(entry) {
+  const { lookup, distance, distanceCount, kilometers, view, lane, start, optimize, walkMode, walkLimit } = entry;
+  const pace = lookup.mode === 'pace' ? parsePace(lookup.pace) : lookup.seconds * 1000 / distance;
+  const seconds = view === 'km' ? kilometers * pace / 1000
+    : lookup.mode === 'seconds' ? lookup.seconds : distance * pace / 1000;
+  const title = view === 'km' ? kilometers / 1000 + ' km' : distanceCount + ' × ' + formatMeters(distance) + ' m';
+  const paceText = formatTime(Math.round(pace)) + '/km';
+  const time = view === 'km' ? formatTime(seconds) : formatSeconds(seconds) + ' s';
+  const bySeconds = view !== 'km' && lookup.mode === 'seconds';
+  const target = bySeconds ? time : paceText;
+  const equivalent = bySeconds ? paceText : time + (view === 'km' ? ' en total' : ' por rep.');
+  const details = [['Interior', 'Medio', 'Exterior'][lane]];
+  if (start) details.push('Salida a ' + formatMeters(start) + ' m');
+  if (optimize) {
+    const strategy = { nearest: 'Más cercana', origin: 'Al inicio', forward: 'Adelante' }[walkMode];
+    details.push(strategy + ' · hasta ' + walkLimit + ' m');
+  }
+  return { entry, title, target, equivalent, details: details.join(' · ') };
+}
+
+// A rapid sequence of edits normally belongs to one calculation. Explicit
+// switches, repeated preset choices and a finished time entry are boundaries.
+export function recentWorkouts(saved, initial, now = Date.now) {
+  let items = readRecents(saved);
+  let current = initial;
+  let editedAt = -Infinity;
+  let distanceChosen = false;
+  function settle() {
+    editedAt = -Infinity;
+    distanceChosen = false;
+  }
+  function update(next, action) {
+    if (sameWorkout(current, next)) return items;
+    const time = now();
+    const switching = action === 'switch' || current?.view !== next.view;
+    const separate = switching || time - editedAt >= EDIT_PAUSE || (action === 'preset' && distanceChosen);
+    const previous = current && separate
+      ? [current, ...items.filter(item => !sameWorkout(item, current) && !sameWorkout(item, next))].slice(0, LIMIT)
+      : items;
+    // Keep the last completed calculation available even if the browser is
+    // closed mid-edit. The digits of the draft never become separate entries.
+    if (action === 'draft') return previous;
+    items = previous;
+    if (separate) distanceChosen = false;
+    current = next;
+    if (action === 'switch') settle();
+    else {
+      editedAt = time;
+      if (action === 'preset') distanceChosen = true;
+    }
+    return items;
+  }
+  return {
+    update, settle,
+    clear() { items = []; settle(); return items; },
+    get items() { return items; },
+  };
+}
