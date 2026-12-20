@@ -21,7 +21,7 @@ export function tableFields(table) {
   const distance = field('goal', 'Distancia de mi serie', 'meters', 'm', Math.round(goal * 1000), meterSteps, trackDistances);
   distance.secondary = true;
   const rhythm = field(kind === 'duration' ? 'pace' : 'at', 'Tiempo por kilómetro', 'pace', 'min/km',
-    formatTime(pace ?? at ?? 360), secondSteps, (kind === 'pace' ? trackPaces : pacePresets).map(formatTime));
+    formatTime(pace ?? at ?? 360), secondSteps, (['pace', 'series'].includes(kind) ? trackPaces : pacePresets).map(formatTime));
   const interval = field('step', 'Diferencia entre ritmos', 'interval', 's', step, secondSteps, [1, 5, 10, 15, 30]);
   const search = field('at', table.group ? 'Quiero correr' : 'Distancia exacta', 'meters', 'm', at ?? '', meterSteps);
   search.example = String(Math.min(limit, 400));
@@ -44,7 +44,8 @@ export function tableFields(table) {
       formatTime(at ?? 120), secondSteps, lapTimes)];
     case 'pace': return [distance, rhythm, { ...interval, optional: true }];
     case 'series': return [
-      field('start', table.compare ? 'Primera distancia' : 'Metros por repetición', 'meters', 'm', start, meterSteps, table.compare ? [100, 200, 400, 800, 1000] : []),
+      { ...field('start', table.compare ? 'Primera distancia' : 'Distancia de mi serie', 'meters', 'm', start, meterSteps,
+        table.compare ? trackDistances : []), secondary: true },
       rhythm,
       ...(table.compare ? [
         { ...field('spacing', 'Metros entre columnas', 'meters', 'm', spacing, meterSteps, [50, 100, 200, 400, 500]), optional: true },

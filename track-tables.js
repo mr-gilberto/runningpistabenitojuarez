@@ -3,26 +3,25 @@ import { LAP_LENGTHS, formatMeters, formatTime, formatTrackDistance, lapSplits, 
 import { formatElapsed } from './map-presentation.js?v=km-input';
 import { paceClock, readField } from './pace-calculator.js?v=pace-tabs';
 
-export const topics = [
-  { label: 'Distancia y vueltas', choices: [
+// Keep the saved calculation IDs independent from the five navigation choices.
+export const mainTables = [
+  { id: 'distance', label: 'Distancia y vueltas', modes: [
     { id: 'distance', question: '¿Cuántas vueltas doy?' },
-    { id: 'intervals', kind: 'distance', question: 'Ver distancias por intervalos', hint: 'Elige la separación entre filas. Por ejemplo, cada 100 m hasta llegar a 2 km.' },
-    { id: 'laps', question: '¿Cuántos metros recorrí?' },
-    { id: 'duration', question: '¿Cuánto alcanzo a correr?', hint: 'Calcula dónde terminarías si mantienes el mismo ritmo durante todo el recorrido.' },
+    { id: 'intervals', kind: 'distance', question: 'Ver distancias por intervalos', hint: 'Elige cada cuántos metros quieres una fila y hasta dónde vas a correr.' },
   ] },
-  { label: 'Ritmo y cronómetro', choices: [
-    { id: 'pace', question: '¿Cuánto debe durar una vuelta?', hint: 'El ritmo es lo que tardas en correr 1 km. Úsalo para saber qué debe marcar el reloj en cada vuelta.' },
-    { id: 'clock', question: '¿A qué ritmo corrí?', hint: 'Usa el tiempo de una vuelta completa para calcular cuánto tardarías en recorrer 1 km.' },
-  ] },
-  { label: 'Tiempo objetivo', choices: [
-    { id: 'goal', question: '¿Qué debe marcar mi reloj?', hint: 'Elige la distancia y el tiempo que quieres hacer. Verás qué debe marcar el cronómetro cada vez que pases por la salida.' },
-  ] },
-  { label: 'Series en metros', choices: [
-    { id: 'series', question: '¿Cuánto dura cada repetición?', hint: 'Una repetición es cada vez que corres la misma distancia. Elige los metros y tu ritmo para calcular su duración.' },
-    { id: 'compare', kind: 'series', question: 'Comparar distancias y ritmos', hint: 'Cada fila muestra un ritmo. Lee de izquierda a derecha para comparar cuánto tardarías en recorrer distintas distancias.' },
+  { id: 'pace', label: 'Ritmo y tiempos', modes: [
+    { id: 'pace', question: '¿Cuánto debe durar una vuelta?', hint: 'El ritmo es lo que tardas en correr 1 km. Úsalo para calcular el tiempo de cada vuelta y de la serie completa.' },
+    { id: 'clock', question: '¿A qué ritmo corrí?', hint: 'Escribe el tiempo de una vuelta completa para saber cuánto tardarías en correr 1 km.' },
+    { id: 'series', question: '¿Cuánto dura cada repetición?' },
+    { id: 'compare', kind: 'series', question: 'Comparar distancias y ritmos' },
   ] },
 ];
-export const queries = topics.flatMap(topic => topic.choices);
+export const extraTables = [
+  { id: 'laps', question: '¿Cuántos metros recorrí?' },
+  { id: 'duration', question: '¿Cuánto alcanzo a correr?', hint: 'Calcula dónde terminarías si mantienes el mismo ritmo durante todo el recorrido.' },
+  { id: 'goal', question: '¿Qué debe marcar mi reloj para llegar a tiempo?', hint: 'Elige la distancia y tu tiempo de llegada. Verás qué debe marcar el cronómetro al completar cada vuelta.' },
+];
+export const queries = [...mainTables.flatMap(table => table.modes), ...extraTables];
 const kinds = new Set(queries.map(item => item.kind ?? item.id));
 
 export function tableQuery(table) {
@@ -228,12 +227,15 @@ export function tableAnswer(table, input) {
   const meters = input.distance ?? input.meters ?? laps * length;
   const distance = formatMeters(meters) + ' m';
   const route = routeInstruction(table.kind === 'duration' ? Math.round(meters) : meters, lane);
+  if (['pace', 'clock', 'series'].includes(table.kind)) {
+    const lap = formatElapsed(pace * length / 1000) + ' por vuelta';
+    const series = distance + ' en ' + formatElapsed(pace * meters / 1000);
+    const title = table.kind === 'clock' ? formatElapsed(pace) + ' por kilómetro' : lap;
+    return { title, series, detail: route };
+  }
   switch (table.kind) {
     case 'laps': return { title: 'Recorriste ' + distance, detail: (laps === 1 ? '1 vuelta' : laps + ' vueltas') + ' de ' + length + ' m. Terminas donde saliste.' };
     case 'duration': return { title: 'En ' + selectedValue(table) + ' min recorrerás unos ' + formatMeters(Math.round(meters)) + ' m', detail: route };
-    case 'pace': return { title: formatElapsed(pace * length / 1000) + ' por vuelta', detail: 'Para ' + distance + ', ' + route.replace(/^./, c => c.toLowerCase()) };
-    case 'clock': return { title: formatElapsed(pace) + ' por kilómetro', detail: 'Para ' + distance + ', ' + route.replace(/^./, c => c.toLowerCase()) };
-    case 'series': return { title: distance + ' en ' + formatElapsed(pace * meters / 1000), detail: route };
     default: return { title: distance + ' · ' + laneNames[lane], detail: route };
   }
 }

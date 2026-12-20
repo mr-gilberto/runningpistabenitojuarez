@@ -24,22 +24,23 @@ Para correr intervalos, toca **Series en metros**. El resumen indica los metros 
 
 ### Consultar tablas de pista
 
-En **Entrenamiento**, abre **Tablas**. La primera pregunta es **¿Cuántas vueltas doy?**. Escribe los metros o toca un atajo y elige tu carril. Justo debajo verás cuántas vueltas dar y cuántos metros correr después de volver a pasar por la salida. Toca la pregunta para cambiar de consulta.
+En **Entrenamiento**, abre **Tablas**. Las dos consultas principales están siempre visibles. **Más** reúne otras tres preguntas.
 
 | Consulta | Para qué sirve |
 | --- | --- |
-| Distancia y vueltas | Convierte kilómetros o metros en vueltas y tramo final. Si contaste las vueltas, consulta cuántos metros recorriste. Con **¿Cuánto alcanzo a correr?** puedes estimar un recorrido según el tiempo disponible y fijar después la distancia a repetir. |
-| Ritmo y cronómetro | Calcula el tiempo por vuelta para un ritmo o deduce el ritmo a partir de una vuelta cronometrada. Elige la distancia para ver las vueltas y los metros finales de cada carril. |
-| Tiempo objetivo | Escribe los metros de una repetición y el tiempo total que quieres hacer. Verás cuánto debe marcar el cronómetro al terminar cada vuelta y al llegar a la meta. |
-| Series en metros | Compara las distancias de tus series. Para cada una verás cuántas vueltas dar, cuántos metros más correr y cuánto tardarás. |
+| Distancia y vueltas | Escribe los metros o toca un atajo y elige tu carril. Verás cuántas vueltas dar y cuántos metros correr después de pasar por la salida. |
+| Ritmo y tiempos | Escribe cuánto tardas en correr 1 km. Verás el tiempo por vuelta y por serie. Si ya cronometraste una vuelta, toca **Usar el tiempo de una vuelta** para calcular tu ritmo. |
+| Más · ¿Cuántos metros recorrí? | Convierte vueltas completas en metros según el carril. |
+| Más · ¿Cuánto alcanzo a correr? | Estima qué distancia recorrerás en los minutos disponibles si mantienes el mismo ritmo. |
+| Más · ¿Qué debe marcar mi reloj para llegar a tiempo? | Elige una distancia y un tiempo de llegada. Consulta el cronómetro al terminar cada vuelta y al llegar a la meta. |
 
 Los 16 atajos incluyen las 15 distancias de series de **Entrenamiento** y una vuelta del carril seleccionado. Si cambias de carril, la distancia que elegiste sigue igual. La app vuelve a calcular las vueltas y los metros que faltan.
 
-Toca un atajo y cambia el número con **−**, **+**, **Ruedas** o el teclado. En el carril medio, una serie de 400 m equivale a una vuelta de 357 m y 43 m más. A 5:00 min/km, cada repetición dura 2 minutos. En **Tiempo objetivo**, escribe **400** en metros y **2:00** en tiempo. Deja correr el cronómetro. Al terminar la vuelta debe marcar 1 min 47.1 s. Esos últimos 43 m completan los 400 m.
+Toca un atajo y cambia el número con **−**, **+**, **Ruedas** o el teclado. En el carril medio, una serie de 400 m equivale a una vuelta de 357 m y 43 m más. A 5:00 min/km, cada repetición dura 2 minutos. En **Más**, elige **¿Qué debe marcar mi reloj para llegar a tiempo?**. Escribe **400** en metros y **2:00** en tiempo. Deja correr el cronómetro. Al terminar la vuelta debe marcar 1 min 47.1 s. Esos últimos 43 m completan los 400 m.
 
 Toca **Ver por intervalos** para elegir cada cuántos metros quieres una fila y hasta dónde quieres correr. La tabla conserva la distancia seleccionada. Empieza con una fila cada 100 m hasta 2 km y se amplía si tu distancia es mayor. Puedes introducir intervalos de 10 m en adelante y distancias de hasta 10 km. Si eliges cada 250 m hasta 1,100 m, después de la fila de 1,000 m aparece la de 1,100 m. **Buscar una distancia exacta** agrega esa fila sin cambiar las demás.
 
-En **Comparar distancias y ritmos**, abre **Ajustar filas y columnas** para elegir cuántos metros se suman en cada columna y cuántos segundos por kilómetro separan dos filas. Las tablas usan ritmos de **4:00 a 10:00 min/km**. Los controles de Entrenamiento admiten otros valores.
+En **Ritmo y tiempos**, elige **Por carril** para comparar vueltas o **Por distancia** para comparar series al mismo ritmo. En **Comparar ritmos**, abre **Ajustar filas y columnas** para elegir cuántos metros se suman en cada columna y cuántos segundos por kilómetro separan dos filas. Las tablas usan ritmos de **4:00 a 10:00 min/km**. Los controles de Entrenamiento admiten otros valores.
 
 Si buscas 5:37 min/km con intervalos de cinco segundos, aparece entre 5:35 y 5:40. Toca una fila para resaltarla. En una tabla con varios carriles, toca la columna de tu carril. Puedes arrastrar la selección desde la primera columna o desde la fila marcada. Desliza sobre las demás celdas para recorrer la tabla. Con teclado, usa las flechas para seleccionar, Inicio y Fin para ir a los extremos y Tab para salir.
 

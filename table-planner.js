@@ -4,7 +4,7 @@ import { formatElapsed } from './map-presentation.js?v=km-input';
 import { seriesPresets } from './distance-groups.js';
 import { useRowSelection } from './table-selection.js';
 import { fieldError, fieldPatch, nextFieldValue, tableFields } from './table-fields.js';
-import { defaultLimit, goalSchedule, laneNames, longestSeries, maxPace, minPace, queries, referenceGrid, selectedValue, seriesGrid, tableAnswer, tableQuery, tableRange, topics } from './track-tables.js';
+import { defaultLimit, extraTables, goalSchedule, laneNames, longestSeries, mainTables, maxPace, minPace, queries, referenceGrid, selectedValue, seriesGrid, tableAnswer, tableQuery, tableRange } from './track-tables.js';
 
 function presetLabel(field, n) {
   if (field.kind === 'meters' && n === 1000) return '1 km';
@@ -32,7 +32,12 @@ export default {
     const draft = ref(null);
     const kind = computed(() => props.config.kind);
     const query = computed(() => tableQuery(props.config));
-    const topic = computed(() => topics.find(item => item.choices.includes(query.value)));
+    const section = computed(() => mainTables.find(table => table.modes.includes(query.value))?.id);
+    const paceView = computed(() => kind.value === 'clock' ? 'pace' : query.value.id);
+    let lastPace;
+    let lastStep;
+    let lastSpacing;
+    let beforeClock;
     const schedule = computed(() => kind.value === 'goal' ? goalSchedule(props.config) : null);
     const seriesList = computed(() => kind.value === 'series' && !props.config.compare);
     const distances = computed(() => seriesPresets(LAP_LENGTHS[props.config.lane]));
@@ -61,19 +66,22 @@ export default {
       emit('change', { ...props.config, ...patch });
     }
     function showDistances(usePresets) {
-      const { step, limit, at, group } = props.config;
+      const { limit, at, group } = props.config;
       if (usePresets === !!group) return;
       if (usePresets) {
-        intervalSettings = { step, limit };
         update({ group: 'Todas', at: at ?? limit });
       } else {
         update({ group: undefined, step: intervalSettings?.step, limit: Math.max(intervalSettings?.limit ?? defaultLimit, at) });
       }
     }
     function selectQuery(value) {
+      if (value === query.value.id) return;
       const choice = queries.find(item => item.id === value);
       const id = choice.kind ?? choice.id;
       const previous = props.config;
+      if (query.value.id === 'intervals') intervalSettings = { step: previous.step, limit: previous.limit };
+      if (previous.kind === 'pace' || previous.kind === 'series') lastStep = previous.step;
+      if (previous.compare) lastSpacing = previous.spacing;
       if (id === previous.kind) {
         if (id === 'distance') showDistances(value === 'distance');
         if (id === 'series') update({ compare: value === 'compare', start: activeCell.value?.input.distance ?? previous.start });
@@ -86,15 +94,20 @@ export default {
       const training = props.trainingDistance <= longestSeries ? props.trainingDistance : 400;
       const start = Math.round(meters || training);
       const goal = start >= 100 ? start / 1000 : 1;
-      const current = Math.round(input?.pace ?? props.trainingPace);
+      // Switching the input back without editing a rounded lap must not change the runner's pace.
+      const unchangedLap = previous.kind === 'clock' && beforeClock?.lane === lane && beforeClock.at === previous.at;
+      if (input?.pace) lastPace = unchangedLap ? beforeClock.pace : Math.round(input.pace);
+      const current = lastPace ?? Math.round(props.trainingPace);
       const pace = current >= minPace && current <= maxPace ? current : 360;
       const [fast, slow] = tableRange({ kind: 'clock' });
       const at = {
         clock: Math.max(fast, Math.min(slow, Math.round(pace * length / 1000))),
         goal: Math.round(goal * pace), pace, series: pace, laps: 1, duration: 10, distance: start,
       }[id];
+      beforeClock = id === 'clock' ? { lane, pace, at } : null;
       draft.value = null;
       emit('change', { kind: id, lane, goal, pace, start, at, limit: Math.max(defaultLimit, start),
+        step: id === 'distance' ? undefined : lastStep, spacing: lastSpacing,
         group: value === 'distance' ? 'Todas' : undefined, compare: value === 'compare' });
     }
 
@@ -233,7 +246,7 @@ export default {
       comparing.value = !comparing.value;
       if (comparing.value) nextTick(locate);
     }
-    return { topics, topic, schedule, comparing, more, toggleComparison, seriesList, distances, selected,
+    return { mainTables, extraTables, section, paceView, schedule, comparing, more, toggleComparison, seriesList, distances, selected,
       primary, secondary, optional, adjustmentLabel, toggleOptions, fieldEvents: { edit, finish, wheels }, adjust, invalid,
       answer, applySelection, activeCell, activeColumn, highlighted, highlightedSplit, moveSplit,
       gridEvents: gridSelection.events, splitEvents: splitSelection.events, formatElapsed, formatMeters,

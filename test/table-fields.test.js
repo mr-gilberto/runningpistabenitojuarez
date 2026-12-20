@@ -55,7 +55,8 @@ test('only inputs needed for the main answer come before the lane selector', () 
     [{ kind: 'distance' }, ['step', 'limit']],
     [{ kind: 'pace' }, ['at']],
     [{ kind: 'clock' }, ['at']],
-    [{ kind: 'series', compare: true }, ['start', 'at']],
+    [{ kind: 'series' }, ['at']],
+    [{ kind: 'series', compare: true }, ['at']],
   ]) {
     const primary = tableFields(readTable(source)).filter(field => !field.optional && !field.secondary);
     assert.deepEqual(primary.map(field => field.id), ids);

@@ -43,15 +43,30 @@
   </template>
   <template id="reference-tables">
     <div class="track-reference">
-      <label class="reference-query">{{ topic.label }}
-        <select :value="query.id" :aria-label="topic.label + ', ¿qué quieres consultar?'" @change="selectQuery($event.target.value)">
-          <optgroup v-for="group in topics" :key="group.label" :label="group.label">
-            <option v-for="item in group.choices" :key="item.id" :value="item.id">{{ item.question }}</option>
-          </optgroup>
-        </select>
-      </label>
+      <div class="reference-query" role="group" aria-label="Consultas de pista">
+        <button v-for="item in mainTables" :key="item.id" :aria-pressed="section === item.id"
+          @click="section !== item.id && selectQuery(item.id)">{{ item.label }}</button>
+        <label :class="{ active: !section }">
+          Más
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <select aria-label="Más consultas" :value="section ? '' : query.id" @change="selectQuery($event.target.value)">
+            <option value="" disabled hidden>Más consultas</option>
+            <option v-for="item in extraTables" :key="item.id" :value="item.id">{{ item.question }}</option>
+          </select>
+        </label>
+      </div>
+      <h3 v-if="!section" class="reference-title">{{ query.question }}</h3>
+      <button v-if="query.id === 'intervals'" class="text-button reference-more" @click="selectQuery('distance')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+        Volver a las distancias de series
+      </button>
       <p v-if="query.hint" class="reference-question">{{ query.hint }}</p>
       <reference-fields :fields="primary" :adjust="adjust" v-on="fieldEvents"></reference-fields>
+      <button v-if="section === 'pace'" class="text-button reference-more reference-inverse"
+        @click="selectQuery(kind === 'clock' ? 'pace' : 'clock')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-5-5M21 16H4l5 5"/></svg>
+        {{ kind === 'clock' ? 'Usar el ritmo por km' : 'Usar el tiempo de una vuelta' }}
+      </button>
       <p class="goal-lane-label">Carril y metros por vuelta</p>
       <div class="lanes reference-lanes" role="group" aria-label="Carril de referencia">
         <button v-for="(meters, i) in lanes" :key="meters" :aria-pressed="config.lane === i" @click="update({ lane: i })">
@@ -59,10 +74,16 @@
         </button>
       </div>
       <div v-if="answer && !invalid" class="goal-answer reference-selection" aria-live="polite">
-        <strong>{{ answer.title }}</strong>
+        <strong>{{ answer.title }}<span v-if="answer.series">{{ answer.series }}</span></strong>
         <p>{{ answer.detail }}</p>
         <button v-if="activeCell" class="text-button" @click="applySelection">Ver en la pista</button>
       </div>
+      <div v-if="section === 'pace'" class="solve-picker reference-views" role="group" aria-label="Cómo comparar los tiempos">
+        <button :aria-pressed="paceView === 'pace'" @click="paceView !== 'pace' && selectQuery('pace')">Por carril</button>
+        <button :aria-pressed="paceView === 'series'" @click="selectQuery('series')">Por distancia</button>
+        <button :aria-pressed="paceView === 'compare'" @click="selectQuery('compare')">Comparar ritmos</button>
+      </div>
+      <p v-if="paceView === 'compare'" class="reference-question">Cada fila corresponde a un ritmo. Lee hacia la derecha para comparar lo que tardarías en cada distancia.</p>
       <reference-fields v-if="secondary.length" :fields="secondary" :adjust="adjust" v-on="fieldEvents"></reference-fields>
       <template v-if="optional.length">
         <button class="text-button reference-more" :aria-expanded="more" @click="toggleOptions">
@@ -73,9 +94,7 @@
       <template v-if="seriesList || (kind === 'distance' && config.group)">
         <div class="series-shortcuts reference-shortcuts">
           <span>Atajos</span>
-          <button class="text-button" @click="selectQuery(seriesList ? 'compare' : 'intervals')">
-            {{ seriesList ? 'Comparar ritmos' : 'Ver por intervalos' }}
-          </button>
+          <button v-if="!seriesList" class="text-button" @click="selectQuery('intervals')">Ver por intervalos</button>
         </div>
         <div class="presets reference-distances" role="group" aria-label="Elegir los metros de una repetición">
           <button v-for="d in distances" :key="d" :aria-label="formatMeters(d) + ' m' + (d === lanes[config.lane] ? ', una vuelta' : '')" :aria-pressed="selected === d" @click="update(seriesList ? { start: d } : { at: d })">
@@ -116,6 +135,9 @@
       </div>
       <p v-else-if="!schedule" class="reference-tip reference-guide">
         <template v-if="kind === 'distance'">Lee las vueltas y los metros extra en tu carril. </template>
+        <template v-else-if="kind === 'pace'">Cada columna indica el tiempo de una vuelta en ese carril. </template>
+        <template v-else-if="kind === 'clock'">Cada columna indica el ritmo por kilómetro según el carril. </template>
+        <template v-else-if="seriesList">Cada fila indica las vueltas y el tiempo para una repetición. </template>
         Toca una fila o arrastra desde la primera columna.
       </p>
       <div id="reference-comparison" ref="scroll" v-on="gridEvents" v-show="!schedule || (comparing && !invalid)" class="reference-scroll" :class="{ 'distance-table': kind === 'distance', 'series-table': kind === 'series' && !seriesList }" role="region" :aria-label="query.question" @keydown="moveFocus">

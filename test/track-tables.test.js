@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findRow, goalSchedule, readTable, referenceGrid, seriesGrid, routeInstruction, selectedValue, tableAnswer, tableQuery, queries } from '../track-tables.js';
+import { findRow, goalSchedule, readTable, referenceGrid, seriesGrid, routeInstruction, selectedValue, tableAnswer, tableQuery, queries, mainTables, extraTables } from '../track-tables.js';
 
 function grid(kind, options = {}) {
   return referenceGrid(readTable({ kind, ...options }));
@@ -167,7 +167,14 @@ test('a short goal inside a lap stops at the actual finish', () => {
   assert.deepEqual(plan.rows, [{ label: 'Meta', distance: '200 m', time: '1 min 10 s' }]);
 });
 
-test('each menu choice reopens the matching table and has a usable initial row', () => {
+test('two primary tables and three extra questions cover all saved calculations', () => {
+  assert.deepEqual(mainTables.map(item => item.id), ['distance', 'pace']);
+  assert.deepEqual(mainTables[0].modes.map(item => item.id), ['distance', 'intervals']);
+  assert.deepEqual(mainTables[1].modes.map(item => item.id), ['pace', 'clock', 'series', 'compare']);
+  assert.deepEqual(extraTables.map(item => item.id), ['laps', 'duration', 'goal']);
+});
+
+test('each calculation reopens the matching table and has a usable initial row', () => {
   assert.equal(queries.length, 9);
   for (const { id, kind } of queries) {
     const table = readTable({ kind: kind ?? id, step: 7, group: id === 'distance' ? 'Todas' : undefined, compare: id === 'compare' });
@@ -195,7 +202,7 @@ test('a fixed repetition has a different finish in each lane, including a custom
 test('the selected column determines both the repetition time and the finish', () => {
   const table = readTable({ kind: 'series', compare: true, start: 200, at: 300, lane: 1 });
   const cell = referenceGrid(table).rows.find(row => row.n === 300).cells[2];
-  assert.deepEqual(tableAnswer(table, cell.input), { title: '400 m en 2 min', detail: 'Da una vuelta y corre 43 m más.' });
+  assert.deepEqual(tableAnswer(table, cell.input), { title: '1 min 47.1 s por vuelta', series: '400 m en 2 min', detail: 'Da una vuelta y corre 43 m más.' });
 });
 
 test('time, laps and pace each show the answer for the selected lane', () => {
@@ -207,4 +214,21 @@ test('time, laps and pace each show the answer for the selected lane', () => {
     const cell = referenceGrid(table).rows.find(row => row.n === at).cells[1];
     assert.equal(tableAnswer(table, cell.input).title, title);
   }
+});
+
+test('the time per lap changes by lane while the time for the full series stays fixed', () => {
+  const table = readTable({ kind: 'pace', goal: 0.8, at: 300 });
+  const row = referenceGrid(table).rows.find(item => item.n === 300);
+  const answers = row.cells.map(cell => tableAnswer(table, cell.input));
+  assert.deepEqual(answers.map(item => item.title), ['1 min 45 s por vuelta', '1 min 47.1 s por vuelta', '1 min 49.2 s por vuelta']);
+  assert.ok(answers.every(item => item.series === '800 m en 4 min'));
+  assert.equal(answers[1].detail, 'Da 2 vueltas y corre 86 m más.');
+});
+
+test('a measured lap gives the pace and time for the selected distance', () => {
+  const table = readTable({ kind: 'clock', goal: 0.8, at: 105 });
+  const row = referenceGrid(table).rows.find(item => item.n === 105);
+  const answer = tableAnswer(table, row.cells[0].input);
+  assert.equal(answer.title, '5 min por kilómetro');
+  assert.equal(answer.series, '800 m en 4 min');
 });

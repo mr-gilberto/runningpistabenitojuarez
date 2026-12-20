@@ -1242,9 +1242,39 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 /* Training reference tables share the training mode selector and lane controls. */
 .workspace.tables-open { display: block; max-width: 820px; margin-inline: auto; }
 .workspace.tables-open > :not(.training) { display: none; }
-.track-reference { margin-top: 16px; }
-.reference-query { gap: 6px; }
-.reference-query select { height: 42px; font-size: .875rem; padding-left: 10px; }
+.track-reference { margin-top: 8px; }
+.reference-query {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr auto;
+  border-bottom: 1px solid var(--line);
+}
+.reference-query :is(button, label) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 44px;
+  padding: 3px 8px;
+  gap: 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-size: .84rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.reference-query :is([aria-pressed="true"], .active) { color: var(--emphasis); border-bottom-color: var(--emphasis); }
+.reference-query :is(button, label):hover { background: var(--inset); }
+.reference-query svg { width: 15px; height: 15px; }
+.reference-query select { position: absolute; inset: 0; opacity: 0; height: 100%; }
+.reference-query label:focus-within { outline: 3px solid var(--emphasis); }
+.reference-title { margin: 14px 0 0; font-size: .98rem; }
+.reference-inverse + .goal-lane-label { margin-top: 4px; }
+.reference-views { margin-top: 12px; }
+.reference-views button { text-wrap: balance; }
+.reference-selection strong span { display: block; font-size: .82rem; margin-top: 2px; color: var(--ink); font-weight: 600; }
 .reference-question { margin-top: 8px; color: var(--label); }
 .track-reference .error { margin-top: 10px; color: var(--error); }
 .reference-lanes { margin: 12px 0 8px; }
@@ -1277,7 +1307,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .reference-scroll .requested > * { background: var(--tint); box-shadow: inset 0 1px var(--accent), inset 0 -1px var(--accent); }
 .reference-scroll .requested th, .reference-scroll .requested .chosen { color: var(--surface); background: var(--emphasis); }
 @container (width < 32rem) {
-  .reference-query select { font-size: .82rem; background-position: right 4px center; padding-inline: 6px 20px; }
+  .reference-query :is(button, label), .reference-views button { font-size: .775rem; padding-inline: 4px; }
   .reference-scroll { margin-inline: calc(0px - var(--pad)); border-radius: 0; border-inline: 0; }
   .reference-scroll table { font-size: .77rem; }
   .reference-scroll th { font-size: .74rem; }
