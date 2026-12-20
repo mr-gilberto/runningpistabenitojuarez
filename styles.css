@@ -327,7 +327,22 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 2px s
 .walk-options { margin-top: 6px; display: grid; gap: 8px; }
 .walk-limit { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .walk-limit strong { color: var(--emphasis); }
-#auto-summary { padding: 10px 12px; border-radius: 9px; background: var(--tint); color: var(--emphasis); }
+#walk-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--tint);
+  scroll-margin-block: 110px 12px;
+}
+#walk-result p { color: var(--label); }
+#walk-result strong, #walk-result button, #optimize[aria-pressed="true"] { color: var(--emphasis); }
+#walk-result button { flex: none; font-weight: 650; gap: 3px; }
+@media (min-width: 901px) {
+  #walk-result button svg { transform: rotate(-90deg); }
+}
 .optional-limit { margin-top: 0; min-height: 44px; justify-content: flex-start; cursor: pointer; }
 .optional-limit input { flex-shrink: 0; margin: 0; }
 .optional-limit strong { margin-left: auto; white-space: nowrap; }
@@ -473,6 +488,7 @@ td:last-child { font-weight: 700; }
 .work-path, .full-work, .walk-path, .jog-path { stroke: var(--run-line, var(--route-color)); stroke-width: clamp(3px, var(--lane-width), 5px); }
 .full-work, .full-jog { opacity: .72; }
 .walk-path, .jog-path { stroke: var(--walk); stroke-dasharray: 5 7; }
+.walk-path { stroke-width: 5px; filter: drop-shadow(0 1px 1px #171b22); }
 .jog-path { stroke: var(--jog); }
 .walk-arrow, .direction-arrow { stroke: white; stroke-width: 2.5; filter: drop-shadow(0 1px 1px #000a); }
 .walk-arrow { stroke: var(--walk); }
@@ -551,7 +567,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .lap-guide { padding-block: 12px; }
 .lap-guide + .route-summary { padding-top: 8px; }
 .lap-guide { border-bottom: 0; }
-.walk-cue { color: var(--ink); font-weight: 600; }
+.walk-cue { color: var(--emphasis); font-weight: 650; }
 .where { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 18px var(--pad); border-bottom: 1px solid var(--line); }
 .where > div { display: grid; grid-template-columns: auto 1fr; gap: 6px; font-size: .825rem; align-content: start; }
 .where svg { color: #178157; width: 17px; height: 17px; }

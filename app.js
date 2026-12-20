@@ -123,13 +123,26 @@ function setup() {
   let trainingOffset = 0;
   function jumpTo(id, top) {
     $(id).focus({ preventScroll: true });
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollBy({ top, behavior: reduced ? 'instant' : 'smooth' });
+    window.scrollBy({ top, behavior: scrollBehavior() });
+  }
+  function scrollBehavior() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+  }
+  async function toggleRoute() {
+    planner.toggleOptimization();
+    await nextTick();
+    $('walk-result')?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+  }
+  async function showWalk() {
+    chooseRun(planner.defaultRun.value);
+    await nextTick();
+    showMap();
   }
   function showMap() {
     planner.settleWorkout();
     trainingOffset = Math.max(0, -$('training').getBoundingClientRect().top);
-    const inset = $('metrics').offsetHeight + 8;
+    const metrics = $('metrics');
+    const inset = getComputedStyle(metrics).position === 'sticky' ? metrics.offsetHeight + 8 : 8;
     const stage = $('pista').getBoundingClientRect();
     const track = $('track-map').getBoundingClientRect();
     // On short screens prioritize the track over the instructions above it.
@@ -204,7 +217,7 @@ function setup() {
   function useRecent(item) {
     $('recent-dialog').close();
     const saved = planner.recall(item.entry);
-    chooseRun(!km.value && prefs.value.distanceCount > 1 ? 1 : 0);
+    chooseRun(planner.defaultRun.value);
     if (saved) notify(item.title + ' · ' + item.target + ' · ' + item.details, 1800);
     if (!onTrack.value) window.scrollTo(0, 0);
   }
@@ -319,7 +332,7 @@ function setup() {
     () => prefs.value.optimize, planner.walkMode, () => prefs.value.walkLimit, () => prefs.value.kilometers, anchors], () => {
     resetPlayback();
     activePoint.value = '';
-    selection.value = !km.value && prefs.value.distanceCount > 1 ? 1 : 0;
+    selection.value = planner.defaultRun.value;
     mapAction.value = null;
   }, { immediate: true });
   watch([session, anchors, selection, activePoint, playing, km, nextKilometer, onTrack, planner.validTime, validRoute, () => prefs.value.showTicks,
@@ -500,7 +513,8 @@ function setup() {
   return {
     ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatDuration, formatTime,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
-    laneBreakdown, backToTraining, showMap, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
+    laneBreakdown, backToTraining, showMap, showSplits, toggleRoute, showWalk, walkInstruction,
+    overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, previewTime, nextPass, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
     startCalibration, resetCalibration,
   };

@@ -255,6 +255,20 @@ test('pace rounds the result for display and keeps exact time when switching fie
   assert.equal(result(), '5:42');
 });
 
+test('the slider stops at 30 without truncating manual or saved repetitions', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  assert.equal(app.countSliderMax, 30);
+  for (const count of [1, 29, 30, 31, 50]) {
+    app.setCount(count);
+    assert.equal(app.sliderCount.value, Math.min(count, 30));
+    assert.equal(app.session.value.rows.length, count);
+  }
+  const copy = usePlanner(runtime, assert.fail);
+  assert.equal(copy.draft.count, 50);
+  assert.equal(copy.sliderCount.value, 30);
+});
+
 test('new and reset sessions default to two repeats, saved and shared counts take precedence', () => {
   const runtime = browser();
   const app = usePlanner(runtime, assert.fail);
@@ -319,6 +333,31 @@ test('short repeats show the goal, intermediate 100 m passes and the last partia
   app.chooseLane(1);
   assert.equal(app.shortRun.value, true);
   assert.deepEqual(app.splits.value.map(s => s.at), [100, 200, 300, 350]);
+});
+
+test('the map opens on the first actual walk and explains an unchanged route', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  assert.equal(app.defaultRun.value, 1);
+  app.toggleOptimization();
+  assert.equal(app.defaultRun.value, 2);
+  assert.equal(app.firstWalk.value.walkDistance, 50);
+  assert.equal(app.noWalkReason.value, '');
+  assert.equal(usePlanner(runtime, assert.fail).defaultRun.value, 2);
+  app.chooseLane(1);
+  app.setDistance(600);
+  app.setCount(6);
+  assert.equal(app.defaultRun.value, 4);
+  assert.equal(app.firstWalk.value.walkDirection, -1);
+  app.prefs.value.walkLimit = 0;
+  assert.equal(app.defaultRun.value, 1);
+  assert.match(app.noWalkReason.value, /límite de 0 m/);
+  app.setDistance(357);
+  assert.match(app.noWalkReason.value, /termina en la salida/);
+  app.setCount(1);
+  assert.equal(app.defaultRun.value, 0);
+  app.toggleOptimization();
+  assert.equal(app.noWalkReason.value, '');
 });
 
 test('automatic walks and the optional cap survive favorites, recents, reload and sharing', () => {

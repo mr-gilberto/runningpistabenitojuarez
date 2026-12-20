@@ -7,6 +7,8 @@ import { readPreferences, DISTANCE_GROUPS } from './preferences.js';
 import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js';
 import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js';
 
+const countSliderMax = 30;
+
 function adjustments([small, large], canStep) {
   return [large, small, small, large].map((step, index) => {
     const change = index < 2 ? -step.amount : step.amount;
@@ -80,10 +82,24 @@ export function usePlanner(browser, notify) {
       walkMode: walkMode.value, walkLimit: walkLimit.value, oppositeOffset: opposite.value,
     });
   });
+  const firstWalk = computed(() => session.value.rows.find(r => r.walkDistance > 0));
+  const defaultRun = computed(() => {
+    if (km.value || prefs.value.distanceCount === 1) return 0;
+    return (firstWalk.value?.index ?? 0) + 1;
+  });
   const blockedWalk = computed(() => session.value.rows.find(r => r.requestedWalk && !r.walkDistance));
   const requiredLimit = computed(() => blockedWalk.value ? Math.ceil(Math.abs(blockedWalk.value.requestedWalk) - 1e-8) : 0);
   const row = computed(() => session.value.rows[0]);
+  const noWalkReason = computed(() => {
+    if (!prefs.value.optimize || firstWalk.value) return '';
+    if (!row.value.remainder) return 'Cada repetición termina en la salida.';
+    if (walkLimit.value === 0) return 'El límite de 0 m impide caminar entre repeticiones.';
+    if (blockedWalk.value) return 'La caminata supera el límite de ' + walkLimit.value + ' m.';
+    return session.value.autoRoute ? 'Con estos ajustes conviene salir desde cada meta.'
+      : 'Las metas ya coinciden con las salidas elegidas.';
+  });
   const countValid = computed(() => Number.isInteger(+draft.count) && +draft.count >= 1 && +draft.count <= 50);
+  const sliderCount = computed(() => Math.min(prefs.value.distanceCount, countSliderMax));
   const distanceValid = computed(() => +draft.distance >= 1 && +draft.distance <= 10000 && Number.isInteger(+draft.distance * 10));
   const validRoute = computed(() => countValid.value && distanceValid.value);
   const validTime = computed(() => (km.value || validRoute.value) && !draft.error);
@@ -378,6 +394,11 @@ export function usePlanner(browser, notify) {
     save();
   }
 
+  function toggleOptimization() {
+    prefs.value.optimize = !prefs.value.optimize;
+    save();
+  }
+
   function setWalkMode(mode) {
     prefs.value.walkMode = mode;
     save();
@@ -449,11 +470,12 @@ export function usePlanner(browser, notify) {
     paces, table, tables: PACE_TABLES, selectTable,
     calculator, onTrack, paceFields, paceForm, calculatorFields, calculation, calculationHint, repetitionTime,
     editCalculation, finishCalculation, setCalculationField, adjustCalculation,
-    walkMode, walkMax, walkLimit, blockedWalk, requiredLimit, setWalkMode, limitWalk, allowWalk,
+    walkMode, walkMax, walkLimit, firstWalk, defaultRun, noWalkReason, blockedWalk, requiredLimit,
+    toggleOptimization, setWalkMode, limitWalk, allowWalk,
     session, row, countValid, distanceValid, validRoute, validTime, shortRun, splitLength,
     runMeters, totalMeters, totalSeconds, lapSeconds, splits, paceValue, secondsValue,
     targetFields, targetError, timeFormat, setTimeFormat, editTarget, finishTarget, adjustTarget,
-    setCount, setDistance, stepDistance, adjustMeters,
+    countSliderMax, sliderCount, setCount, setDistance, stepDistance, adjustMeters,
     rememberDistance, slideMeters, finishSlide, changeView, chooseLane, setStart,
     resetPlan, snapshot, loadLink, shareParams, save,
     favorites, currentFavorite, isFavorite, toggleFavorite, refreshFavorites,

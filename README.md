@@ -67,7 +67,7 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 
 ## Configurar el entrenamiento
 
-- Ajusta **Repeticiones** entre 1 y 50 con los botones o el teclado. En pantallas grandes también hay deslizadores. Al cambiar la distancia o el carril se conserva el número de repeticiones.
+- Ajusta **Repeticiones** entre 1 y 50 con los botones o el teclado. En pantallas grandes, el deslizador abarca de 1 a 30. Al cambiar la distancia o el carril se conserva el número de repeticiones.
 - En **Metros por repetición**, usa − y + para ajustar de 50 en 50 m o escribe de 1 a 10,000 m con hasta un decimal. Las flechas ajustan 1 m y con Shift ajustan 10 m. El deslizador suma o resta hasta 100 m y vuelve al centro al soltarlo.
 - **Atajos** permite cambiar las distancias disponibles entre Base, 10K, 21K y 42K. La elección solo cambia los botones. Cada grupo incluye una vuelta del carril seleccionado. Las longitudes medidas son 350 m en el interior, 357 m en el medio y 364 m en el exterior.
 - En **Ritmo objetivo** y **Tiempo por repetición**, toca **−** o **+** para ajustar un segundo. Los botones exteriores ajustan 10 s/km o un minuto por repetición. Mantén pulsado para repetir. Las flechas arriba y abajo también funcionan, con Mayús para el paso largo. El último dato editado se mantiene al cambiar los metros.
@@ -80,6 +80,8 @@ Por ejemplo, 200 m en 40 s equivalen a 3:20 min/km. Cuatro repeticiones suman 2:
 ### Optimizar la ruta
 
 Al principio sales de la meta anterior. Con dos o más repeticiones puedes activar **Optimizar ruta**. En una sesión nueva, **Automática** compara la serie completa. Busca reutilizar puntos de salida y meta con poca caminata.
+
+Al activar la opción, el mapa muestra la primera repetición que requiere caminar. El resumen indica el total a pie y cómo llegar a esa salida. Toca **Ver en mapa** para localizar el tramo amarillo. Si el recorrido se conserva, **Ruta sin cambios** explica el motivo.
 
 En el carril medio de 357 m, **6 × 600 m** usa tres salidas. Las tres primeras repeticiones suman 1,800 m, cinco vueltas más 15 m. Basta una caminata de 15 m entre la tercera y la cuarta para repetir las mismas salidas. En **3 × 100 m**, la app conserva las tres salidas y evita caminar.
 
