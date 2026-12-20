@@ -1,6 +1,6 @@
 import { createApp, computed, nextTick, onMounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
 import { formatMeters, formatSeconds, formatTime, formatTrackDistance } from './core.js';
-import { TRACES, DEFAULT_CORNER, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint } from './map.js';
+import { TRACES, DEFAULT_CORNER, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint, initialFromRunStart } from './map.js';
 import { renderTrackMap, renderPreviewPosition } from './map-view.js';
 import { finishCue, walkInstruction } from './map-presentation.js';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
@@ -59,6 +59,7 @@ function setup() {
   const selected = computed(() => (selection.value || session.value.rows.length) - 1);
   const current = computed(() => session.value.rows[selected.value]);
   const overview = computed(() => !km.value && !selection.value && session.value.rows.length > 1);
+  const handleIndex = computed(() => km.value || overview.value ? 0 : selected.value);
   const locate = station => describeTrackPoint(state.plan.lane, station, length.value, anchors.value);
   const startZone = computed(() => locate(overview.value ? state.plan.start : current.value.start));
   const finishZone = computed(() => locate(current.value.finish));
@@ -102,7 +103,7 @@ function setup() {
     mapStops = renderTrackMap({
       plan: session.value.plan, session: session.value, selected: selected.value, calibration: state.calibration,
       view: km.value ? 'km' : 'distance', filter: km.value ? 'finishes' : 'both',
-      activePoint: activePoint.value, previewDistance: progress.value, previewMax: prefs.value.kilometers,
+      activePoint: activePoint.value, previewDistance: progress.value, previewMax: prefs.value.kilometers, nextKilometer: nextKilometer.value,
       previewActive: playing.value || progress.value > 0, showTicks: prefs.value.showTicks,
       overview: overview.value, validTime: planner.validTime.value,
     });
@@ -152,7 +153,7 @@ function setup() {
       chooseRun(runs.includes(selected.value + 1) ? selected.value + 1 : runs[0]);
     } else if (stop.travel !== undefined) {
       pause();
-      progress.value = stop.travel;
+      progress.value = stop.kilometers?.includes(nextKilometer.value) ? nextKilometer.value * 1000 : stop.travel;
     }
     activePoint.value = key;
     nextTick(() => {
@@ -172,6 +173,26 @@ function setup() {
 
   const progress = ref(0);
   const playing = ref(false);
+  const nextKilometer = computed(() => km.value ? Math.max(1, Math.ceil(progress.value / 1000)) : 0);
+  const previewMeters = computed(() => {
+    if (!progress.value || !planner.validTime.value) return null;
+    if (km.value) return progress.value;
+    const position = calculatorPosition(session.value, progress.value);
+    return position.walking ? null : position.lapDistance;
+  });
+  const previewTime = computed(() => {
+    if (previewMeters.value === null) return '';
+    const goal = planner.splits.value.at(-1);
+    return formatTime(previewMeters.value >= goal.at ? goal.elapsed : goal.elapsed * previewMeters.value / goal.at);
+  });
+  const nextPass = computed(() => previewMeters.value === null ? -1
+    : planner.splits.value.findIndex(part => part.at >= previewMeters.value - 1e-8));
+  watch(nextPass, index => {
+    const strip = $('map-times');
+    if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+    const label = strip.children[index];
+    strip.scrollLeft = label ? label.offsetLeft - (strip.clientWidth - label.offsetWidth) / 2 : 0;
+  }, { flush: 'post' });
   const limit = computed(() => km.value ? prefs.value.kilometers : session.value.workDistance + (session.value.walk?.distance ?? 0));
   const playLabel = computed(() => playing.value ? 'Pausar' : progress.value >= limit.value ? 'Volver a animar'
     : progress.value > 0 ? 'Continuar' : !km.value && session.value.rows.length > 1 ? 'Animar todo' : 'Animar recorrido');
@@ -223,7 +244,7 @@ function setup() {
     selection.value = !km.value && prefs.value.distanceCount > 1 ? 1 : 0;
     mapAction.value = null;
   }, { immediate: true });
-  watch([session, anchors, selection, activePoint, playing, km, paces, planner.validTime, validRoute, () => prefs.value.showTicks,
+  watch([session, anchors, selection, activePoint, playing, km, nextKilometer, paces, planner.validTime, validRoute, () => prefs.value.showTicks,
     () => prefs.value.kilometers], drawMap, { flush: 'post' });
   watch(paces, () => { if (expanded.value) toggleExpanded(); });
   watch(state, () => { shareUrl.value = ''; });
@@ -264,11 +285,23 @@ function setup() {
     save();
   }
 
+  function saveMovedStart() {
+    // The first saved change can add the Recientes row above the map on phones.
+    const track = $('track-map');
+    const top = track.getBoundingClientRect().top;
+    save();
+    nextTick(() => {
+      const shift = track.getBoundingClientRect().top - top;
+      if (Math.abs(shift) > .5) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+  }
+
   function moveStart(station, commit = true) {
     resetPlayback();
     activePoint.value = '';
     mapAction.value = null;
-    setStart(station, commit);
+    setStart(station, false);
+    if (commit) saveMovedStart();
   }
 
   function stationAtPointer(event) {
@@ -286,7 +319,8 @@ function setup() {
     }
     const coordinate = pointer.matrixTransform(matrix.inverse());
     const nearest = nearestFraction(TRACES[state.plan.lane], coordinate);
-    return distanceAtFraction(nearest.fraction, length.value, anchors.value);
+    const station = distanceAtFraction(nearest.fraction, length.value, anchors.value);
+    return initialFromRunStart(drag.session, drag.index, station, anchors.value);
   }
 
   function startDrag(event) {
@@ -296,6 +330,7 @@ function setup() {
     pause();
     const anchor = $('start-grip').getBoundingClientRect();
     drag = {
+      session: session.value, index: handleIndex.value,
       pointerId: event.pointerId, previousStart: state.plan.start, x: event.clientX, y: event.clientY,
       dx: anchor.left + anchor.width / 2 - event.clientX, dy: anchor.top + anchor.height / 2 - event.clientY,
     };
@@ -320,7 +355,7 @@ function setup() {
     $('initial-start-handle').classList.remove('dragging');
     if ($('initial-start-handle').hasPointerCapture(previous.pointerId)) $('initial-start-handle').releasePointerCapture(previous.pointerId);
     if (cancelled) moveStart(previous.previousStart, false);
-    else if (previous.moved) save();
+    else if (previous.moved) saveMovedStart();
     $('selected-guide').setAttribute('aria-live', 'polite');
   }
 
@@ -339,8 +374,9 @@ function setup() {
       if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
       const step = event.shiftKey ? 10 : 1;
-      moveStart(event.key === 'Home' ? 0 : event.key === 'End' ? length.value - .1
-        : state.plan.start + (['ArrowRight', 'ArrowUp'].includes(event.key) ? step : -step));
+      const station = event.key === 'Home' ? 0 : event.key === 'End' ? length.value - .1
+        : session.value.rows[handleIndex.value].start + (['ArrowRight', 'ArrowUp'].includes(event.key) ? step : -step);
+      moveStart(initialFromRunStart(session.value, handleIndex.value, station, anchors.value));
     });
     $('track-map').addEventListener('click', mapClick);
     $('track-map').addEventListener('keydown', event => {
@@ -374,7 +410,7 @@ function setup() {
     ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatSeconds, formatTime,
     openRecent, useRecent, removeRecent, confirmingClear,
     laneBreakdown, backToTraining, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
-    expanded, toggleExpanded, progress, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
+    expanded, toggleExpanded, progress, previewTime, nextPass, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
     startCalibration, resetCalibration,
   };
 }

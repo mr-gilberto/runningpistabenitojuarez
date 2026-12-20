@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, LAP_LENGTHS, buildSession, buildDistanceSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
-import { MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, cornerStations, upgradeDefaultAnchors, upgradeOffsetStart, pointAtFraction, pointAtDistance, describeTrackPoint, mirroredStartOffset, routePath } from '../map.js';
-import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation, checkpointLabel, finishCue } from '../map-presentation.js';
+import { MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, cornerStations, upgradeDefaultAnchors, upgradeOffsetStart, pointAtFraction, pointAtDistance, describeTrackPoint, mirroredStartOffset, initialFromRunStart, routePath } from '../map.js';
+import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation, checkpointLabel, startTimeLabel, kilometerLabel, labelLeader, finishCue } from '../map-presentation.js';
 
 test('three 1,000 m repetitions show the full run on every finish, excluding the two walks', () => {
   const session = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, start: 77.9 }, 1000, 3, true);
@@ -354,6 +354,12 @@ test('kilometer endpoints account for lane, start and direction', () => {
   assert.equal(kilometerStops(0, 357, 1, 999).length, 0);
 });
 
+test('kilometer labels show the correct clock and lap count even at a shared station', () => {
+  assert.deepEqual(kilometerLabel(1, 350, 210, true), { title: 'Km 1', lines: ['2 vueltas + 300 m', 'Tiempo 3:30'] });
+  assert.deepEqual(kilometerLabel(8, 350, 210, true), { title: 'Km 8', lines: ['22 vueltas + 300 m', 'Tiempo 28:00'] });
+  assert.deepEqual(kilometerLabel(7, 350, 210, false), { title: 'Km 7', lines: ['20 vueltas completas'] });
+});
+
 test('marker numbers distinguish series, arrival laps and kilometers, including shared points', () => {
   assert.equal(markerNumber({ distance: 800 }, 1, 357), '3');
   assert.equal(markerNumber({ distance: 714 }, 1, 357), '2');
@@ -432,9 +438,9 @@ test('a finish identifies the target time and uses repetition numbers only on th
   const { rows } = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, target: { mode: 'pace', pace: '3:30' } }, 1000, 2, true);
   const start = { kind: 'start', starts: [1] };
   const finish = { kind: 'finish', finishes: [1] };
-  assert.deepEqual(checkpointLabel(start, rows[0], false, true), { title: 'Salida', lines: [] });
-  assert.deepEqual(checkpointLabel(finish, rows[0], false, true), { title: 'Meta', lines: ['1,000 m · 3:30'] });
-  assert.deepEqual(checkpointLabel(finish, rows[0], false, true, true), { title: 'Meta', lines: ['3:30'] });
+  assert.deepEqual(checkpointLabel(start, rows[0], false, true), { title: 'Salida', lines: ['0:00'] });
+  assert.deepEqual(checkpointLabel(finish, rows[0], false, true), { title: 'Meta · 1,000 m', lines: ['3:30 · 210 s'] });
+  assert.deepEqual(checkpointLabel(finish, rows[0], false, true, true), { title: 'Meta', lines: ['3:30 · 210 s'] });
   assert.deepEqual(checkpointLabel(finish, rows[0], false, false, true), { title: 'Meta', lines: ['1,000 m'] });
   assert.equal(checkpointLabel(finish, rows[0], true, true).title, 'Meta · Rep. 1');
   assert.equal(checkpointLabel({ ...finish, finishes: [1, 2] }, rows[1], true, true).title, 'Meta · 2 reps.');
@@ -445,4 +451,64 @@ test('cues explain the last stretch relative to the start of that repeat', () =>
   assert.equal(finishCue(400, 357), 'Da 1 vuelta y corre 43 m más.');
   assert.equal(finishCue(728, 364), '2 vueltas completas. Termina donde saliste.');
   assert.equal(finishCue(349.9, 350), 'Termina 0.1 m antes de completar la vuelta.');
+});
+
+test('the green tag matches the lap time and does not imply an extra lap for a short repeat', () => {
+  const row = { seconds: 210, distance: 1000 };
+  assert.deepEqual(LAP_LENGTHS.map(length => startTimeLabel(row, length, false, true)),
+    ['1:13.5 / vuelta', '1:15 / vuelta', '1:16.4 / vuelta']);
+  assert.equal(startTimeLabel(row, 350, false, false), '');
+  const short = { seconds: 40, distance: 200 };
+  assert.equal(startTimeLabel(short, 350, false, true), '0:00');
+  assert.equal(startTimeLabel(short, 350, true, true), '1:10 / vuelta');
+  assert.equal(startTimeLabel({ seconds: 73.5, distance: 350 }, 350, false, true), '0:00');
+});
+
+test('dragging any repeat keeps its finish, elapsed time and walk connected in all three lanes', () => {
+  for (const [lane, length] of LAP_LENGTHS.entries()) {
+    const anchors = defaultAnchors(lane);
+    for (const distance of [100, 200, 400, 1000, length, 1600.5]) {
+      for (const walkMode of [null, 'nearest', 'origin', 'forward']) {
+        const build = start => buildDistanceSession({ ...DEFAULT_PLAN, lane, start }, distance, 5,
+          !!walkMode, { walkMode, walkLimit: 75 });
+        const original = build(75);
+        for (const { index, seconds } of original.rows) {
+          for (const station of [0, 13.4, length / 2, length - .1]) {
+            const start = initialFromRunStart(original, index, station, anchors);
+            const session = build(start);
+            const row = session.rows[index];
+            assert.ok(Math.abs(row.start - station) < 1e-7);
+            assert.ok(Math.abs(row.finish - ((station + distance) % length)) < 1e-7);
+            assert.equal(row.seconds, seconds);
+            if (index) assert.equal(session.rows[index - 1].next, row.start);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('dragging an opposite start uses measured arcs instead of assuming a symmetric lane', () => {
+  const anchors = [{ distance: 0, fraction: 0 }, { distance: 165, fraction: .5 }];
+  const build = start => buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, start }, 200, 2, true,
+    { oppositeOffset: mirroredStartOffset(start, 350, anchors) });
+  const original = build(0);
+  assert.equal(original.rows[1].start, 165);
+  const start = initialFromRunStart(original, 1, 210, anchors);
+  assert.ok(Math.abs(start - 45 * 165 / 185) < 1e-7);
+  assert.ok(Math.abs(build(start).rows[1].start - 210) < 1e-7);
+});
+
+test('a finish leader takes a clear route around the start label on small screens', () => {
+  const box = { x: 50, y: 40, width: 100, height: 50 };
+  const start = { x: 10, y: 70 };
+  const end = { x: 190, y: 70 };
+  const path = labelLeader(start, end, box);
+  assert.equal(path.length, 3);
+  assert.ok(path[0].x < 50 && path[1].x > 150);
+  assert.equal(path[0].y, path[1].y);
+  assert.ok(path[0].y > 90 || path[0].y < 40);
+  assert.deepEqual(path.at(-1), end);
+  const clear = { x: 40, y: 40 };
+  assert.deepEqual(labelLeader(start, clear, box), [clear]);
 });

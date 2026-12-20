@@ -157,6 +157,19 @@ export function mirroredStartOffset(start, length, anchors) {
   return mod(station - start, length);
 }
 
+// The draggable point belongs to the displayed repetition. Translate its
+// position back to the first start, keeping all the runs connected. A walk
+// may have snapped the runner to the opposite side of a calibrated lane.
+export function initialFromRunStart(session, index, station, anchors) {
+  const { plan, rows, length } = session;
+  let reference = index;
+  while (reference > 0 && !rows[reference].walkDistance) reference--;
+  const base = rows[reference].start;
+  const target = mod(station - (rows[index].start - base), length);
+  return mod(base - plan.start, length) === 0 ? target
+    : mod(target + mirroredStartOffset(target, length, anchors), length);
+}
+
 export function pointAtFraction(trace, fraction) {
   const distance = mod(fraction, 1) * trace.total;
   let low = 0;

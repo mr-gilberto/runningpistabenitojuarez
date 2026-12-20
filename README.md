@@ -92,17 +92,19 @@ El plano toma como referencia la [vista satelital del Deportivo Benito Juárez](
 
 El rectángulo de juego mide aproximadamente 90.4 × 59.7 m dentro de la superficie azul de 94 × 63 m. La cancha queda unos 1.1 m al sur del centro de la pista. Las cuatro cubiertas del lado derecho, la cubierta curva al sur, las bancas y las porterías ayudan a ubicar la salida y la meta. Se omiten los árboles para mantener los bordes visibles.
 
-La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. El corredor verde marca la salida y la bandera naranja indica la meta y su tiempo objetivo. **Inicio habitual** recupera la esquina superior izquierda.
+La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. La etiqueta verde indica cuánto tarda cada vuelta. Si la repetición mide una vuelta o menos, indica 0:00 y las marcas visibles muestran el tiempo de paso. La bandera naranja indica el tiempo de meta en minutos y segundos y su equivalente en segundos. **Inicio habitual** recupera la esquina superior izquierda.
 
-Arrastra la etiqueta del corredor o su punto sobre la pista para mover la salida. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
+La franja bajo la pista muestra lo que debe marcar el cronómetro en cada vuelta y en la meta. En distancias cortas muestra los pasos cada 100 m. Deslízala para consultar más tiempos. Durante la simulación se resalta el siguiente paso y el reloj se reinicia en cada repetición. Las caminatas quedan fuera del reloj.
 
-Cuando hay varias repeticiones, las flechas y el selector sobre el mapa permiten consultar la salida, la llegada y la caminata de cada una. **Todas las repeticiones** muestra el conjunto. Selecciona un círculo para ver su detalle. Si varias repeticiones coinciden, el selector permite abrir cualquiera de ellas. Tanto las posiciones como las marcas opcionales cada 50 m se cuentan desde la salida inicial en sentido antihorario.
+Arrastra la etiqueta verde o su punto en cualquier repetición para mover el recorrido completo. Al soltar se conserva la nueva salida. Cancelar el arrastre recupera la anterior. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
+
+Cuando hay varias repeticiones, las flechas y el selector sobre el mapa permiten consultar la salida, la llegada y la caminata de cada una. **Todas las repeticiones** muestra el conjunto. Selecciona un círculo para ver su detalle. Si varias repeticiones coinciden, el selector permite abrir cualquiera de ellas. Las marcas opcionales cada 50 m se cuentan desde la salida de la repetición elegida, en sentido antihorario. En la vista general y en **Por kilómetro** se cuentan desde la salida inicial.
 
 **Opciones del mapa** reúne las marcas cada 50 m, el regreso al inicio habitual y la calibración física. La ampliación conserva el tamaño de los círculos y recuadra la pista.
 
 ### Explorar kilómetros
 
-**Por kilómetro** muestra un recorrido continuo desde la salida elegida. El deslizador permite inspeccionar cualquier metro. Las etiquetas indican dónde termina cada kilómetro; seleccionarlas coloca el avance allí.
+**Por kilómetro** muestra un recorrido continuo desde la salida elegida. El deslizador permite inspeccionar cualquier metro. La etiqueta indica dónde termina el kilómetro en curso, cuántas vueltas habrás dado y el tiempo acumulado. Toca una marca para saltar a ese kilómetro.
 
 La reproducción es una simulación acelerada de 1 km cada 5 segundos, con pausa y repetición. No usa GPS ni representa la posición real del corredor.
 

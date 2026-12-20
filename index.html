@@ -428,6 +428,7 @@
                       <rect id="start-tag-bg" height="36" rx="18"></rect>
                       <use id="start-person" href="#runner-person" y="7" width="21" height="21"></use>
                       <text id="start-caption" class="start-caption" y="22">Salida</text>
+                      <text id="start-time" x="10" y="38"></text>
                     </g>
                   </g>
                 </g>
@@ -437,6 +438,16 @@
                 <button @click="mapAction = null">Cancelar</button>
               </div>
             </div>
+            <ol v-if="!overview && splits.length > 1" id="map-times" class="map-times" aria-label="Cronómetro al pasar por cada distancia"
+              :key="runMeters + '-' + length" :tabindex="splits.length > 3 ? 0 : null">
+              <li v-for="(part, i) in splits" :key="part.at" :aria-current="nextPass === i ? 'step' : null">
+                <span>
+                  <svg v-if="i === splits.length - 1" viewBox="0 0 24 24" aria-label="Meta"><use href="#finish-flag"></use></svg>
+                  {{ formatMeters(part.at) }} m
+                </span>
+                <strong>{{ formatTime(part.elapsed) }}</strong>
+              </li>
+            </ol>
             <div v-show="km || overview || current.walkDistance" class="map-legend">
               <span><i class="start"></i><span id="origin-legend">Salida</span></span>
               <span id="walk-legend" hidden><i class="walk"></i>A pie</span>
@@ -451,11 +462,11 @@
               </button>
               <div class="play-position" v-if="km">
                 <input id="distance-progress" type="range" min="0" :max="limit" :value="progress" @input="seek(+$event.target.value)" aria-label="Distancia recorrida">
-                <output id="progress-value" for="distance-progress">0 m</output>
+                <div><span id="progress-value">0 m</span><b v-if="previewTime"> · {{ previewTime }}</b></div>
               </div>
               <div class="play-position" v-else>
                 <progress :value="progress" :max="limit" aria-label="Avance de la simulación"></progress>
-                <output v-show="progress > 0" id="calculator-progress" aria-live="off"></output>
+                <div v-show="progress > 0"><output id="calculator-progress" aria-live="off"></output><b v-if="previewTime"> · {{ previewTime }}</b></div>
                 <span v-if="progress === 0">0 / {{ validRoute ? formatMeters(totalMeters) : '—' }} m</span>
               </div>
             </div>
@@ -488,7 +499,7 @@
           <details id="map-settings">
             <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.6 2.2.9 2.3-1.3 2.7 3-1.4 2.1.8 2.3 1.3.4-.5 4-2.3.2-1.6 2 .5 2-3.5 1.7-1.7-1.9h-2.8l-1.7 1.9-3.5-1.7.5-2-1.6-2L2 16l-.5-4 1.3-.4.8-2.3-1.4-2.1 2.7-3 2.3 1.3 2.2-.9Z"/></svg>Opciones del mapa</summary>
             <div class="settings-body">
-              <p>Arrastra al corredor para cambiar la salida. La animación es una simulación acelerada.</p>
+              <p>Arrastra la salida verde para mover todo el recorrido. Los tiempos se cuentan desde la salida de cada repetición. La animación es una simulación acelerada.</p>
               <div class="settings-row">
                 <label><input id="show-ticks" type="checkbox" v-model="prefs.showTicks" @change="save">Marcas cada 50 m</label>
                 <button id="usual-start" @click="moveStart(corners[DEFAULT_CORNER])">Inicio habitual</button>

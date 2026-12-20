@@ -1,10 +1,15 @@
 import { formatMeters, formatTime, formatTrackDistance, positionInLap, kilometerStops, mod } from './core.js';
 import { MAP_WIDTH, MAP_HEIGHT, MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, pointAtDistance, describeTrackPoint, routePath } from './map.js';
-import { sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, markerNumber, walkInstruction, checkpointLabel, runStopLabel, runDistanceText, finishLocation, trackMark, completedLaps } from './map-presentation.js';
+import { sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, labelLeader, markerNumber, walkInstruction, checkpointLabel, startTimeLabel, kilometerLabel, runStopLabel, runDistanceText, finishCue, trackMark, completedLaps } from './map-presentation.js';
 import { calculatorPosition } from './playback.js';
 
 const $ = id => document.getElementById(id);
 const attributes = (element, values) => Object.entries(values).forEach(([name, value]) => element.setAttribute(name, value));
+const measure = document.createElement('canvas').getContext('2d');
+function textWidth(text, title = false) {
+  measure.font = (title ? '750 13px' : '650 12px') + ' Inter, system-ui, sans-serif';
+  return Math.ceil(measure.measureText(text).width);
+}
 
 // The wall follows the infield except for a tapered recess on the northwest bend.
 // Only the wall turns inward. The running lines and their distance scale stay circular.
@@ -66,7 +71,7 @@ export function renderPreviewPosition({ plan, session, calibration, distance, ca
       $('map-title').textContent = walkInstruction(progress.row) + ' a pie hasta el inicio de la repetición ' + current + '.';
       return;
     }
-    $('calculator-progress').textContent = formatMeters(progress.runDistance) + ' / ' + formatMeters(session.workDistance) + ' m' + lap;
+    $('calculator-progress').textContent = formatMeters(progress.lapDistance) + ' m' + lap;
     $('map-title').textContent = 'Carrera simulada de ' + formatMeters(progress.runDistance) + ' de ' + formatMeters(session.workDistance) + ' metros. Repetición ' + current + ' de ' + session.rows.length + '.';
     return;
   }
@@ -83,15 +88,16 @@ export function renderPreviewPosition({ plan, session, calibration, distance, ca
   $('map-title').textContent = 'Recorrido simulado: ' + formatMeters(distance) + ' metros. Posición ' + formatMeters(remainder) + ' metros dentro de la vuelta desde tu salida.';
 }
 
-function renderStart({ initial, before, after, caption, scale, local, natural, bounds, protectedAreas }) {
+function renderStart({ initial, before, after, time, scale, local, natural, bounds, protectedAreas }) {
   const origin = local(initial);
   const dx = after.x - before.x;
   const dy = after.y - before.y;
   const norm = Math.hypot(dx, dy);
   const normal = { x: -dy / norm, y: dx / norm };
-  $('start-caption').textContent = caption;
-  const width = Math.ceil($('start-caption').getComputedTextLength()) + 46;
-  const tag = layoutStart(origin, normal, bounds.width, bounds.height, width, protectedAreas);
+  $('start-time').textContent = time;
+  const height = time ? 48 : 36;
+  const width = Math.ceil(Math.max($('start-caption').getComputedTextLength() + 46, $('start-time').getComputedTextLength() + 20));
+  const tag = layoutStart(origin, normal, bounds.width, bounds.height, width, protectedAreas, height);
   const box = natural(tag);
   const icon = natural(tag.icon);
   const iconX = tag.iconLeft ? 18 : width - 18;
@@ -102,10 +108,10 @@ function renderStart({ initial, before, after, caption, scale, local, natural, b
   attributes($('start-grip'), { cx: initial.x, cy: initial.y, r: 3.6 / scale });
   attributes($('start-target'), { cx: initial.x, cy: initial.y, r: 12 / scale });
   $('start-tag').setAttribute('transform', `translate(${box.x} ${box.y}) scale(${1 / scale})`);
-  $('start-tag-bg').setAttribute('width', width);
-  $('start-hit').setAttribute('width', width);
-  $('start-person').setAttribute('x', iconX - 10.5);
-  $('start-caption').setAttribute('x', tag.iconLeft ? 33 : 13);
+  attributes($('start-tag-bg'), { width, height, rx: time ? 9 : 18 });
+  attributes($('start-hit'), { width, height: height + 8 });
+  attributes($('start-person'), { x: iconX - 10.5, y: time ? 3 : 7 });
+  attributes($('start-caption'), { x: tag.iconLeft ? 33 : 10, y: time ? 18 : 22 });
   const blocked = [{ x: tag.x - 4, y: tag.y - 5, width: width + 8, height: tag.height + 10 }];
   for (const t of [0, .25, .5, .75]) {
     blocked.push({ x: origin.x + t * (tag.icon.x - origin.x) - 9, y: origin.y + t * (tag.icon.y - origin.y) - 9, width: 18, height: 18 });
@@ -124,7 +130,7 @@ function stopLines(stop, unit = 'serie') {
   return lines;
 }
 
-export function renderTrackMap({ plan, session, selected, calibration, view, filter, activePoint, previewDistance, previewMax, showTicks, previewActive = false, overview = false, validTime = true }) {
+export function renderTrackMap({ plan, session, selected, calibration, view, filter, activePoint, previewDistance, previewMax, nextKilometer, showTicks, previewActive = false, overview = false, validTime = true }) {
   const row = session.rows[selected];
   const oneRun = view === 'distance' && session.rows.length === 1;
   const singleLap = view === 'distance' && session.rows.length > 1 && !overview;
@@ -155,8 +161,8 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const matrix = svg.getScreenCTM();
   const scale = Math.max(.1, matrix ? Math.abs(matrix.a) : Math.min(bounds.width / MAP_WIDTH, bounds.height / MAP_HEIGHT));
   svg.style.setProperty('--lane-width', TRACK_METERS.laneWidth * MAP_SCALE * scale + 'px');
-  const local = item => ({ x: item.x * scale + (matrix?.e || bounds.left) - bounds.left, y: item.y * scale + (matrix?.f || bounds.top) - bounds.top });
-  const natural = item => ({ x: (item.x - (matrix?.e || bounds.left) + bounds.left) / scale, y: (item.y - (matrix?.f || bounds.top) + bounds.top) / scale });
+  const local = item => ({ x: item.x * scale + (matrix?.e ?? bounds.left) - bounds.left, y: item.y * scale + (matrix?.f ?? bounds.top) - bounds.top });
+  const natural = item => ({ x: (item.x - (matrix?.e ?? bounds.left) + bounds.left) / scale, y: (item.y - (matrix?.f ?? bounds.top) + bounds.top) / scale });
   renderVenue(plan.lane);
   const shownRows = overview ? session.rows : [row];
   // Equal running distances starting at the same station trace the same path.
@@ -186,10 +192,8 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   }).join('');
   $('walk-legend').hidden = !hasWalk;
   const detailed = oneRun || singleLap;
-  const startsAtOrigin = detailed && !relative(row.start);
-  const caption = 'Salida';
-  const showHandle = !detailed || startsAtOrigin;
-  $('initial-start-handle').toggleAttribute('hidden', !showHandle);
+  const start = detailed ? row.start : plan.start;
+  const time = startTimeLabel(row, session.length, view === 'km', validTime);
   $('origin-legend').textContent = 'Salida';
   $('finish-legend').textContent = view === 'km' ? 'Kilómetro' : 'Meta';
   $('marker-unit').hidden = !overview;
@@ -200,10 +204,10 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   $('zero-mark').replaceChildren();
   $('runner-marker').dataset.iconScale = 1 / scale;
 
-  const initial = point(plan.start);
+  const initial = point(start);
   attributes($('initial-start-handle'), {
-    'aria-valuemax': session.length - .1, 'aria-valuenow': plan.start,
-    'aria-valuetext': describeTrackPoint(plan.lane, plan.start, session.length, anchors) + '. A ' + formatMeters(plan.start) + ' metros del punto cero del carril.',
+    'aria-valuemax': session.length - .1, 'aria-valuenow': +start.toFixed(1) % session.length,
+    'aria-valuetext': describeTrackPoint(plan.lane, start, session.length, anchors) + '. A ' + formatMeters(start) + ' metros del punto cero del carril.' + (time ? ' ' + time : ''),
   });
 
   // Duplicate destinations share one visual dot, rather than overprinting labels.
@@ -216,6 +220,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const colorFor = stop => stop.kilometers ? seriesColorToken(stop.kilometers[0])
     : stop.kind === 'start' ? 'var(--start)' : 'var(--finish)';
   const focused = stops.find(stop => stop.key === activePoint)
+    || (view === 'km' && stops.find(stop => stop.kilometers.includes(nextKilometer)))
     || (!overview && stops.find(runStart))
     || (filter === 'starts' ? stops.find(stop => stop.starts.includes(selected + 1)) : stops.find(stop => stop.finishes.includes(selected + 1)))
     || stops.find(stop => stop.finishes.includes(selected + 1))
@@ -223,7 +228,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const rank = stop => Number(stop.key === focused?.key) * 4 + Number(stop.finishes.includes(selected + 1) || stop.starts.includes(selected + 1));
   // On a single run the draggable runner already marks the start.
   const rowStops = singleLap ? sessionMarkerStops([row], 'both', selected) : stops;
-  const displayed = startsAtOrigin ? rowStops.filter(stop => stop.kind !== 'start') : rowStops;
+  const displayed = detailed ? rowStops.filter(stop => stop.kind !== 'start') : rowStops;
   const priority = [...displayed].sort((a, b) => rank(b) - rank(a));
   const visible = priority.slice(0, view === 'distance' ? 100 : 16);
   // Keep callouts clear of both curbs and the landmarks runners use to orient themselves.
@@ -233,43 +238,49 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     return { x: mark.x - trackMargin, y: mark.y - trackMargin, width: 2 * trackMargin, height: 2 * trackMargin };
   });
   const landmarks = [];
+  const controls = [];
   for (const landmark of svg.parentElement.querySelectorAll('.map-top-label span, #expand-map, .north, #south-roof, #shelters use, #training-frames use')) {
     const rect = landmark.getBoundingClientRect();
-    landmarks.push({ x: rect.left - bounds.left - 3, y: rect.top - bounds.top - 3, width: rect.width + 6, height: rect.height + 6 });
+    const box = { x: rect.left - bounds.left - 3, y: rect.top - bounds.top - 3, width: rect.width + 6, height: rect.height + 6 };
+    landmarks.push(box);
+    if (landmark.matches('.map-top-label span, #expand-map, .north')) {
+      box.control = true;
+      controls.push(box);
+    }
   }
   protectedAreas.push(...landmarks);
   if (bounds.width >= 520) {
     const court = $('court-reference').getBoundingClientRect();
     protectedAreas.push({ x: court.left - bounds.left, y: court.top - bounds.top, width: court.width, height: court.height });
   }
-  const references = showHandle ? renderStart({
-    initial, before: point(plan.start - .5), after: point(plan.start + .5),
-    scale, bounds, local, natural, caption, protectedAreas,
-  }) : [];
+  const references = renderStart({
+    initial, before: point(start - .5), after: point(start + .5),
+    scale, bounds, local, natural, time, protectedAreas,
+  });
   const items = visible.map(stop => ({ ...stop, ...local(point(stop.station)), width: 18, height: 18 }));
   const markers = detailed ? items.map(item => ({ ...item, x: item.x - 9, y: item.y - 9 }))
-    : layoutLabels(items, bounds.width, bounds.height, references, [], true);
-  const blockers = [...references, ...markers,
+    : layoutLabels(items, bounds.width, bounds.height, [...references, ...controls], [], true);
+  const blockers = [...references, ...controls, ...markers,
     ...visible.map(stop => { const mark = local(point(stop.station)); return { x: mark.x - 4, y: mark.y - 4, width: 8, height: 8 }; })];
   const callouts = detailed ? visible : focused ? [focused] : [];
   const compact = bounds.width < 470;
   const labelItems = callouts.map(stop => {
     if (view === 'distance') {
       const content = checkpointLabel(stop, row, overview, validTime, compact);
-      const width = Math.max(compact ? 86 : 96, content.title.length * 7 + 40, (content.lines[0]?.length || 0) * 8 + 24);
+      const width = Math.max(86, textWidth(content.title, true) + 43, textWidth(content.lines[0] || '') + 21);
       return { ...stop, ...content, ...local(point(stop.station)), width,
-        height: content.lines.length ? (compact ? 46 : 52) : 36, description: stopSummary(stop) };
+        height: content.lines.length ? (compact ? 48 : 52) : 36, description: stopSummary(stop) };
     }
-    const content = {
-      title: stop.distance !== undefined ? 'Final · ' + formatMeters(stop.distance) + ' m'
-        : stop.kilometers ? 'Km ' + stop.kilometers.join(', ') : formatMeters(relative(stop.station)) + ' m',
+    const content = stop.kilometers ? kilometerLabel(nextKilometer, session.length, row.pace, validTime) : {
+      title: stop.distance !== undefined ? 'Final · ' + formatMeters(stop.distance) + ' m' : formatMeters(relative(stop.station)) + ' m',
       lines: describeStop(stop),
     };
     return { ...stop, ...content, ...local(point(stop.station)),
       width: content.lines.length > 1 ? 146 : bounds.width < 450 ? 128 : 134,
       height: 46 + Math.max(0, content.lines.length - 1) * 15 };
   });
-  const labels = layoutLabels(labelItems, bounds.width, bounds.height, blockers, protectedAreas, false, detailed ? 8 : 53);
+  const labels = layoutLabels(labelItems, bounds.width, bounds.height, blockers, protectedAreas,
+    false, detailed ? 8 : 53, [references[0], ...controls]);
   const leaders = [];
   $('stop-markers').innerHTML = markers.map(marker => {
     const mark = point(marker.station);
@@ -297,11 +308,12 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     const icon = label.kind === 'start' ? 'runner-person' : 'finish-flag';
     const symbol = isRun ? '<use href="#' + icon + '" x="' + (box.x + 9 / scale) + '" y="' + (box.y + (lines.length ? 5 : 9) / scale)
       + '" width="' + 18 / scale + '" height="' + 18 / scale + '"/>' : '';
-    const edge = natural({
+    const edge = {
       x: Math.max(label.x, Math.min(label.x + label.width, local(mark).x)),
       y: Math.max(label.y, Math.min(label.y + label.height, local(mark).y)),
-    });
-    return '<path class="stop-leader" style="--series-color:' + colorFor(label) + '" d="M' + mark.x + ',' + mark.y + 'L' + edge.x + ',' + edge.y + '"/>'
+    };
+    const leader = labelLeader(local(mark), edge, references[0]).map(natural).map(p => 'L' + p.x + ',' + p.y).join('');
+    return '<path class="stop-leader" style="--series-color:' + colorFor(label) + '" d="M' + mark.x + ',' + mark.y + leader + '"/>'
       + '<g class="stop-label active' + (label.kind === 'start' ? ' is-start' : '') + '" style="--series-color:' + colorFor(label) + '" data-point="' + label.key
       + '" role="button" tabindex="0" aria-label="' + text + '" aria-description="' + (label.description || '') + '">'
       + '<rect x="' + box.x + '" y="' + box.y + '" width="' + label.width / scale + '" height="' + label.height / scale + '" rx="' + 7 / scale + '"/>'
@@ -319,7 +331,8 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   }).join('');
   $('reference-ticks').innerHTML = showTicks ? Array.from({ length: Math.floor((session.length - 1) / 50) }, (_, index) => {
     const offset = (index + 1) * 50;
-    const station = mod(plan.start + plan.direction * offset, session.length);
+    if (detailed && offset >= row.distance) return '';
+    const station = mod(start + plan.direction * offset, session.length);
     const a = point(station);
     const before = point(station - 1);
     const after = point(station + 1);
@@ -329,11 +342,17 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     if (nx * (a.x - TRACK_SHAPE.centerX) + ny * (a.y - TRACK_SHAPE.centerY) < 0) { nx = -nx; ny = -ny; }
     const tag = { x: a.x + nx * 29 / scale, y: a.y + ny * 29 / scale };
     const tagLocal = local(tag);
-    const clear = tagLocal.y >= 53 && tagLocal.y <= bounds.height - 47 && tagLocal.x >= 20 && tagLocal.x <= bounds.width - 20
-      && ![...labels, ...markers, ...references, ...landmarks].some(label => tagLocal.x > label.x - 20 && tagLocal.x < label.x + label.width + 20 && tagLocal.y > label.y - 12 && tagLocal.y < label.y + label.height + 12)
+    // For a short run each tick is crossed once. A multi-lap run has
+    // several times at the same location, shown in the strip below.
+    const pass = detailed && validTime && row.distance <= session.length ? formatTime(row.seconds * offset / row.distance) : '';
+    const marginX = pass ? Math.max(21, pass.length * 3.6) : 20;
+    const clear = tagLocal.y >= 20 && tagLocal.y <= bounds.height - (pass ? 24 : 10)
+      && tagLocal.x >= marginX && tagLocal.x <= bounds.width - marginX
+      && ![...labels, ...markers, ...references, ...landmarks].some(label => tagLocal.x > label.x - marginX && tagLocal.x < label.x + label.width + marginX && tagLocal.y > label.y - (pass ? 20 : 10) && tagLocal.y < label.y + label.height + 14)
       && !visible.some(stop => Math.hypot(local(point(stop.station)).x - tagLocal.x, local(point(stop.station)).y - tagLocal.y) < 38);
     return '<path class="reference-tick" d="M' + (a.x - nx * 6 / scale) + ',' + (a.y - ny * 6 / scale) + 'L' + (a.x + nx * 6 / scale) + ',' + (a.y + ny * 6 / scale) + '"/>'
-      + (clear ? '<text class="reference-number" x="' + tag.x + '" y="' + tag.y + '" font-size="' + 11 / scale + '" text-anchor="middle">' + offset + ' m</text>' : '');
+      + (clear ? '<text class="reference-number" x="' + tag.x + '" y="' + tag.y + '" font-size="' + 11 / scale + '" text-anchor="middle">' + offset + ' m'
+        + (pass ? '<tspan x="' + tag.x + '" dy="' + 14 / scale + '" fill="var(--start)" font-weight="700">' + pass + '</tspan>' : '') + '</text>' : '');
   }).join('') : '';
   $('physical-marks').innerHTML = anchors.filter(anchor => anchor.measured).map(anchor => {
     const mark = point(anchor.distance);
@@ -367,7 +386,10 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
       : active.distance !== undefined ? 'Aquí completas ' + formatMeters(active.distance) + ' m'
       : active.kilometers ? 'Aquí terminas el kilómetro ' + active.kilometers.join(', ') : formatMeters(relative(active.station)) + ' m dentro de la vuelta desde tu salida';
     const descriptions = [describeTrackPoint(plan.lane, active.station, session.length, anchors) + '.'];
-    if (view === 'distance' && active.kind === 'finish') descriptions.push(finishLocation(relative(active.station), session.length) + '.');
+    if (view === 'distance' && active.kind === 'finish') {
+      descriptions.push(finishCue(row.distance, session.length));
+      if (validTime) descriptions.push('Tu cronómetro debe marcar ' + formatTime(row.seconds) + '.');
+    }
     if (active.distance !== undefined) descriptions.push('Terminas en la vuelta ' + markerNumber(active, selected + 1, session.length) + '. Desde tu salida: ' + active.route + '.');
     if (active.kilometers?.length === 1 && validTime) descriptions.push('Tu cronómetro debe marcar ' + formatTime(active.travel * row.pace / 1000) + '.');
     if (active.kilometers?.length > 1) descriptions.push(...active.kilometers.map(kilometer => kilometer + ' km: ' + formatTrackDistance(kilometer * 1000, session.length) + (validTime ? ' en ' + formatTime(kilometer * row.pace) : '') + '.'));
@@ -387,7 +409,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   if (showPreview) renderPreviewPosition({ plan, session, calibration, distance: previewDistance, calculator: view === 'distance' });
   else $('map-title').textContent = view === 'distance'
     ? session.rows.length + (session.rows.length === 1 ? ' repetición de ' : ' repeticiones de ') + formatMeters(row.distance) + ' metros. Carrera de ' + formatMeters(session.workDistance) + ' metros. '
-      + (overview ? 'Todas las repeticiones.' : 'Repetición ' + (selected + 1) + '. ' + (hasWalk ? walkInstruction(row) + ' a pie. ' : '') + trackMark(relative(row.start)) + '. Meta tras ' + runDistanceText(row.distance) + '. ' + finishLocation(relative(row.finish), session.length) + '.')
+      + (overview ? 'Todas las repeticiones.' : 'Repetición ' + (selected + 1) + '. ' + (hasWalk ? walkInstruction(row) + ' a pie. ' : '') + trackMark(relative(row.start)) + '. Meta tras ' + runDistanceText(row.distance) + '. ' + finishCue(row.distance, session.length))
     : 'Series sobre la pista. Los metros se cuentan dentro de una vuelta desde tu salida. Serie seleccionada ' + (selected + 1) + '. Inicio ' + formatMeters(relative(row.start)) + ' metros. Final ' + formatMeters(relative(row.finish)) + ' metros.';
   return stops;
 }

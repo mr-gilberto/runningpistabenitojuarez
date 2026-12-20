@@ -1,4 +1,4 @@
-import { formatMeters, formatTime, formatTrackDistance, mod } from './core.js';
+import { formatMeters, formatSeconds, formatTime, formatTrackDistance, mod } from './core.js';
 
 export function runDistanceText(meters) {
   return formatMeters(meters) + (meters === 1 ? ' m corrido' : ' m corridos');
@@ -46,8 +46,22 @@ export function checkpointLabel(stop, row, overview, validTime, compact = false)
   const group = numbers.length > 1 ? numbers.length + ' reps.' : 'Rep. ' + number;
   const suffix = overview ? ' · ' + group : '';
   const distance = formatMeters(row.distance) + ' m';
-  const target = validTime ? (compact ? '' : distance + ' · ') + formatTime(row.seconds) : distance;
-  return { title: title + suffix, lines: start ? [] : [target] };
+  if (start) return { title: title + suffix, lines: validTime ? ['0:00'] : [] };
+  const showDistance = validTime && !compact && !overview;
+  const target = validTime ? formatTime(row.seconds) + ' · ' + formatSeconds(row.seconds) + ' s' : distance;
+  return { title: title + suffix + (showDistance ? ' · ' + distance : ''), lines: [target] };
+}
+
+export function startTimeLabel(row, length, continuous, validTime) {
+  if (!validTime) return '';
+  if (!continuous && row.distance <= length) return '0:00';
+  return formatTime(row.seconds * length / row.distance) + ' / vuelta';
+}
+
+export function kilometerLabel(kilometer, length, pace, validTime) {
+  const lines = [formatTrackDistance(kilometer * 1000, length)];
+  if (validTime) lines.push('Tiempo ' + formatTime(kilometer * pace));
+  return { title: 'Km ' + kilometer, lines };
 }
 
 export function finishCue(distance, length) {
@@ -129,9 +143,8 @@ function overlap(a, b) {
 }
 
 // The runner can move away from the lane. Its anchor always stays on the measured point.
-export function layoutStart(anchor, normal, width, height, labelWidth, protectedAreas = []) {
-  const labelHeight = 36;
-  const inset = labelHeight / 2;
+export function layoutStart(anchor, normal, width, height, labelWidth, protectedAreas = [], labelHeight = 36) {
+  const inset = 18;
   let best;
   let bestCost = Infinity;
   // Prefer the outside of the track. On a phone, the infield often has more room.
@@ -144,11 +157,11 @@ export function layoutStart(anchor, normal, width, height, labelWidth, protected
         // At either end of a bend, text can extend to either side of the runner.
         for (const iconLeft of Math.abs(dy) > .7 ? [true, false] : [dx >= 0]) {
           const box = {
-            x: icon.x - (iconLeft ? inset : labelWidth - inset), y: icon.y - inset,
+            x: icon.x - (iconLeft ? inset : labelWidth - inset), y: icon.y - labelHeight / 2,
             width: labelWidth, height: labelHeight,
           };
           if (box.x < 6 || box.x + labelWidth > width - 6 || box.y < 6 || box.y + labelHeight > height - 6) continue;
-          const cover = protectedAreas.reduce((sum, area) => sum + overlap(box, area), 0);
+          const cover = protectedAreas.reduce((sum, area) => sum + overlap(box, area) * (area.control ? 100 : 1), 0);
           const cost = cover * 10 + (side === 1 ? 0 : 32) + Math.abs(turn) * 50 + distance + (iconLeft === (dx >= 0) ? 0 : 6);
           if (cost < bestCost) {
             bestCost = cost;
@@ -164,10 +177,52 @@ export function layoutStart(anchor, normal, width, height, labelWidth, protected
   const x = Math.max(6, Math.min(width - labelWidth - 6, anchor.x - labelWidth / 2));
   const y = anchor.y > height / 2 ? anchor.y - 64 : anchor.y + 28;
   return { x, y, width: labelWidth, height: labelHeight, iconLeft,
-    icon: { x: x + (iconLeft ? inset : labelWidth - inset), y: y + inset } };
+    icon: { x: x + (iconLeft ? inset : labelWidth - inset), y: y + labelHeight / 2 } };
 }
 
-export function layoutLabels(items, width, height, blockers = [], trackAreas = [], centered = false, top = 53) {
+// A clear rectangle is not enough if the line pointing to it disappears
+// behind another label. Clip the segment against both axes of the box.
+function crosses(box, start, x, y) {
+  let low = 0;
+  let high = 1;
+  for (const [from, to, edge, size] of [[start.x, x, box.x, box.width], [start.y, y, box.y, box.height]]) {
+    if (to === from) {
+      if (from < edge || from > edge + size) return false;
+      continue;
+    }
+    const a = (edge - from) / (to - from);
+    const b = (edge + size - from) / (to - from);
+    low = Math.max(low, Math.min(a, b));
+    high = Math.min(high, Math.max(a, b));
+    if (low > high) return false;
+  }
+  return true;
+}
+
+// On very small maps the only free space can be on the far side of
+// the start tag. Bend the leader around the shortest clear corner(s).
+export function labelLeader(from, to, box) {
+  if (!crosses(box, from, to.x, to.y)) return [to];
+  const corners = [box.x - 1, box.x + box.width + 1].flatMap(x =>
+    [box.y - 1, box.y + box.height + 1].map(y => ({ x, y })));
+  let best = [to];
+  let length = Infinity;
+  for (const a of corners) {
+    if (crosses(box, from, a.x, a.y)) continue;
+    for (const b of corners) {
+      if (crosses(box, a, b.x, b.y) || crosses(box, b, to.x, to.y)) continue;
+      const distance = Math.hypot(a.x - from.x, a.y - from.y)
+        + Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(b.x - to.x, b.y - to.y);
+      if (distance < length) {
+        best = a === b ? [a, to] : [a, b, to];
+        length = distance;
+      }
+    }
+  }
+  return best;
+}
+
+export function layoutLabels(items, width, height, blockers = [], trackAreas = [], centered = false, top = 53, avoidLines = []) {
   const margin = 8;
   const bottom = height - 47;
   const placed = [];
@@ -202,7 +257,8 @@ export function layoutLabels(items, width, height, blockers = [], trackAreas = [
       const collision = obstacles.reduce((total, box) => total + overlap(candidate, box), 0);
       if (collision > .001) continue;
       const trackCover = trackAreas.reduce((total, box) => total + overlap(candidate, box), 0);
-      const cost = distanceCost + trackCover * 24;
+      const hiddenLine = avoidLines.some(box => crosses(box, item, edgeX, edgeY));
+      const cost = distanceCost + trackCover * 24 + (hiddenLine ? width ** 2 + height ** 2 : 0);
       if (cost < bestCost) { best = candidate; bestCost = cost; }
       if (bestCost === 0) break;
     }
