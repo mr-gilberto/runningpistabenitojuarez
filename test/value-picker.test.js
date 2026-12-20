@@ -64,3 +64,17 @@ test('manual adjustments use the existing field units, shortcuts and limits', ()
   assert.equal(stepPicker('rhythm', '99:59', 1), null);
   assert.equal(stepPicker('time', '', 60), null);
 });
+
+test('race distance wheels and manual steps preserve six decimals and support ultra distances', () => {
+  const kind = 'raceDistance';
+  const columns = pickerColumns(kind, pickerValue(kind, '159,123456'));
+  assert.deepEqual(columns.map(col => col.part), [159, 123.456]);
+  assert.equal(columns[0].max, 160);
+  columns[0].part++;
+  assert.equal(wheelText(kind, columns), '160.123456');
+  assert.equal(stepPicker(kind, '159.123456', 1), '160.123456');
+  assert.equal(stepPicker(kind, '21.0975', -0.1), '20.9975');
+  assert.equal(stepPicker(kind, '0.1', -0.1), null);
+  assert.equal(stepPicker(kind, '', 1), null);
+  assert.ok(Number.isNaN(pickerValue(kind, '0.1234567')));
+});

@@ -4,7 +4,7 @@ import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFra
 import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=time-units';
 import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=time-units';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
-import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints, stepPicker } from './value-picker.js?v=mouse';
+import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints, stepPicker } from './value-picker.js?v=shared-picker';
 import { usePlanner } from './planner.js?v=km-table';
 import { favoritesKey } from './persistence.js?v=times';
 import { useAnalytics } from './site-usage.js?v=times';
@@ -145,6 +145,7 @@ function useValuePicker(planner) {
   const columns = ref([]);
   const value = computed(() => picker.value ? pickerValue(picker.value.kind, text.value) : NaN);
   const preview = computed(() => value.value > 0 ? pickerText(picker.value.kind, value.value) : '');
+  const pickerError = computed(() => preview.value && picker.value.validate?.(preview.value));
   const pickerUnit = computed(() => picker.value.kind === 'time'
     ? (preview.value.split(':').length === 3 ? 'h:mm:ss' : 'min:seg') : picker.value.unit);
   const canScroll = computed(() => pickerColumns(picker.value.kind, value.value)
@@ -163,6 +164,7 @@ function useValuePicker(planner) {
     if (next !== null) text.value = next;
   }
   const pickerHint = computed(() => {
+    if (pickerError.value) return pickerError.value;
     if (!preview.value) return 'Revisa el valor. ' + pickerHints[picker.value.kind];
     if (manual.value && !canScroll.value) return 'Para este valor, usa la entrada manual.';
     if (manual.value) return pickerHints[picker.value.kind];
@@ -189,11 +191,11 @@ function useValuePicker(planner) {
       $('picker-number').select();
     }
   }
-  async function openPicker(kind, field) {
+  async function openPicker(kind, field, { apply, validate, list } = {}) {
     if (field.result) return;
     const adjustments = field.adjustments ?? [-1, 1].map(sign => kind === 'meters'
       ? { change: sign * 50, label: '50 m' } : { change: sign, label: '1' });
-    picker.value = { kind, label: field.label, unit: field.unit, original: String(field.value), adjustments };
+    picker.value = { kind, label: field.label, unit: field.unit, original: String(field.value), adjustments, apply, validate, list };
     text.value = picker.value.original;
     prepareWheels();
     manual.value = preferManual || !canScroll.value || !(value.value > 0);
@@ -205,11 +207,12 @@ function useValuePicker(planner) {
     }
   }
   function acceptPicker() {
-    const { kind, original } = picker.value;
-    if (!preview.value) return;
+    const { kind, original, apply } = picker.value;
+    if (!preview.value || pickerError.value) return;
     if (canScroll.value) preferManual = manual.value;
     if (pickerValue(kind, original) !== value.value) {
-      if (kind === 'count') planner.setCount(value.value);
+      if (apply) apply(preview.value);
+      else if (kind === 'count') planner.setCount(value.value);
       else if (kind === 'meters') planner.setDistance(value.value, 'preset');
       else if (['clock', 'seconds', 'rhythm'].includes(kind)) {
         planner.editTarget(kind === 'rhythm' ? 'pace' : kind, preview.value);
@@ -218,7 +221,7 @@ function useValuePicker(planner) {
     }
     $('value-dialog').close();
   }
-  return { picker, manual, pickerText: text, columns, preview, canScroll, pickerHint, pickerUnit,
+  return { picker, manual, pickerText: text, columns, preview, canScroll, pickerHint, pickerUnit, pickerError,
     pick, setManual, manualField, adjustManual, openPicker, acceptPicker };
 }
 
@@ -694,13 +697,16 @@ function setup() {
 }
 
 const raceTool = defineAsyncComponent({
-  loader: () => import('./race-planner.js?v=km-table'),
+  loader: () => import('./race-planner.js?v=picker-guide'),
   loadingComponent: { template: '<p class="panel pace-tool" role="status">Cargando fórmulas…</p>' },
   errorComponent: { template: '<p class="panel pace-tool" role="alert">No se pudieron cargar las fórmulas. Recarga la página.</p>' },
 });
 
 createApp({ setup }).component('race-tool', raceTool).component('number-wheel', {
   template: '#number-wheel', props: ['column'], emits: ['pick'], setup: useNumberWheel,
+}).component('pace-stepper', {
+  template: '#pace-stepper', props: ['field', 'inputId', 'hintId', 'invalid', 'maxLength', 'adjust'],
+  emits: ['edit', 'finish', 'open'],
 }).component('step-buttons', {
   template: '#step-buttons', props: ['field', 'adjust'], setup: useStepButtons,
 }).mount('#app');

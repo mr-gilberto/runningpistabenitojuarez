@@ -1,4 +1,5 @@
 import { lookupTarget, parsePace, stepTarget } from './core.js';
+import { raceDistance } from './race-calculator.js?v=km-table';
 import { paceClock, readField, stepPaceField } from './pace-calculator.js?v=picker';
 
 // Wheel values use meters, seconds or whole repetitions. Manual entry keeps
@@ -19,12 +20,17 @@ export function pickerValue(kind, raw) {
       return NaN;
     }
   }
+  if (kind === 'raceDistance') {
+    const km = raceDistance(text);
+    return km > 0 ? +(km * 1000).toFixed(3) : NaN;
+  }
   const value = readField(kind, text);
   if (!(value > 0)) return NaN;
   return kind === 'distance' ? +(value * 1000).toFixed(1) : value;
 }
 
 export function pickerText(kind, value) {
+  if (kind === 'raceDistance') return String(+(value / 1000).toFixed(6));
   if (kind === 'distance') return String(+(value / 1000).toFixed(4));
   if (['count', 'meters', 'seconds'].includes(kind)) return String(value);
   return paceClock(value, kind === 'time');
@@ -35,6 +41,10 @@ export function stepPicker(kind, raw, change) {
   if (['distance', 'time', 'pace'].includes(kind)) return stepPaceField(kind, raw, change);
   const value = pickerValue(kind, raw);
   if (!Number.isFinite(value)) return null;
+  if (kind === 'raceDistance') {
+    const next = value + change * 1000;
+    return next > 0 ? pickerText(kind, next) : null;
+  }
   if (kind === 'count' || kind === 'meters') {
     const max = kind === 'count' ? 50 : 10000;
     const next = Math.max(1, Math.min(max, +(value + change).toFixed(1)));
@@ -50,10 +60,11 @@ export function pickerColumns(kind, value) {
   const column = (label, max, scale, part, digits = 2, min = 0) =>
     ({ label, max, scale, part, digits, min });
   if (kind === 'count') return [column('Repeticiones', 50, 1, n || 1, 1, 1)];
-  if (kind === 'meters' || kind === 'distance') {
+  if (['meters', 'distance', 'raceDistance'].includes(kind)) {
+    const maxKm = { meters: 10, distance: 99, raceDistance: 160 };
     return [
-      column('Kilómetros', kind === 'meters' ? 10 : 99, 1000, Math.floor(n / 1000), 1),
-      column('Metros', 999, 1, +(n % 1000).toFixed(1), 3),
+      column('Kilómetros', maxKm[kind], 1000, Math.floor(n / 1000), 1),
+      column('Metros', 999, 1, +(n % 1000).toFixed(kind === 'raceDistance' ? 3 : 1), 3),
     ];
   }
   const pace = kind === 'pace' || kind === 'rhythm';
@@ -72,6 +83,7 @@ export function wheelText(kind, columns) {
 export const pickerHints = {
   count: 'Escribe de 1 a 50 repeticiones.',
   meters: 'De 1 a 10,000 m. Puedes usar décimas, como 357.5.',
+  raceDistance: 'Escribe los kilómetros. Para 400 m, usa 0.4.',
   distance: 'Escribe la distancia en km. Para 400 m, usa 0.4.',
   pace: 'Escribe 530 para 5:30 min/km.',
   rhythm: 'Escribe 530 para 5:30 min/km. Máximo 99:59.',

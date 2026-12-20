@@ -13,8 +13,8 @@
     if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
   </script>
   <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=km-table">
-  <script type="module" src="./app.js?v=km-table"></script>
+  <link rel="stylesheet" href="./styles.css?v=picker-guide">
+  <script type="module" src="./app.js?v=picker-guide"></script>
 </head>
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
@@ -41,6 +41,28 @@
       <span aria-hidden="true">{{ step.change < 0 ? '−' : '+' }}</span>{{ step.label }}
     </button>
   </template>
+  <template id="pace-stepper">
+    <div :class="{ 'pace-stepper': !field.result }">
+      <span class="unit-input">
+        <input :id="inputId" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" :maxlength="maxLength"
+          :aria-haspopup="field.result ? null : 'dialog'" @mousedown="!field.result && $event.preventDefault()"
+          @click="!field.result && $emit('open')" @keydown.space.prevent="$event.currentTarget.click()"
+          :placeholder="field.result ? '—' : field.example" :readonly="field.result"
+          :value="field.value" :aria-invalid="!!invalid" :class="{ long: String(field.value).length > 7 }"
+          :aria-describedby="hintId" @focus="$event.target.select()"
+          @input="$emit('edit', $event.target.value)" @blur="$emit('finish')" @keydown.enter="$event.target.blur()"
+          @keydown.up.prevent="!field.result && adjust(field.id, field.steps[$event.shiftKey ? 1 : 0].amount)"
+          @keydown.down.prevent="!field.result && adjust(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
+        <span>{{ field.unit }}</span>
+      </span>
+      <step-buttons v-if="!field.result" :field="field" :adjust="adjust"></step-buttons>
+    </div>
+  </template>
+  <template id="race-info">
+    <button type="button" class="text-button race-info" aria-haspopup="dialog" :aria-label="'Información sobre ' + label">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+    </button>
+  </template>
   <template id="race-tool">
     <section class="race-tool" aria-labelledby="times-title">
       <div class="panel race-inputs">
@@ -48,7 +70,11 @@
           <h2 id="times-title"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#times-icon"/></svg>Tu marca</h2>
           <slot></slot>
         </div>
-        <p class="race-intro">¿Cuánto tardarías en otra distancia? Escribe tu marca o toca un botón para usar un promedio.</p>
+        <p class="race-intro">Escribe la distancia y el tiempo de tu última carrera o prueba un promedio. Elige una meta para estimar tu llegada.</p>
+        <button class="text-button guide-open" aria-haspopup="dialog" aria-label="Toca la “i” de cada fila para saber cuándo y cómo usar ese dato. Abrir guía de Tiempos" @click="openGuide()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+          Toca la “i” de cada fila para saber cuándo y cómo usar ese dato.
+        </button>
         <div class="race-distances" role="group" aria-label="Cargar un tiempo de referencia">
           <button v-for="item in racePresets" :key="item.km" :aria-pressed="!!usingAverage && reference === item"
             @click="selectPreset(item)">
@@ -62,45 +88,32 @@
         </p>
         <p class="race-source" v-else>Al escribir otra distancia se conserva {{ form.input === 'time' ? 'el tiempo' : 'el ritmo' }}.</p>
         <div class="pair">
-          <label v-for="key in ['distance', 'target']" :key="key">
-            {{ key === 'distance' ? 'Distancia (km)' : 'Meta (km)' }}
+          <div v-for="key in ['distance', 'target']" :key="key" class="race-distance">
+            <div class="info-label">
+              <label :for="'race-' + key">{{ key === 'distance' ? 'Distancia (km)' : 'Meta (km)' }}</label>
+              <race-info :label="key === 'distance' ? 'distancia' : 'meta'" @click="explainField(key)"></race-info>
+            </div>
             <input type="text" :id="'race-' + key" inputmode="decimal" autocomplete="off" maxlength="10"
-              :value="form[key]" list="race-options" @input="edit({ [key]: $event.target.value })"
-              @focus="wheel = ''; $event.target.select()" @blur="finish()" @keydown.enter="$event.target.blur()"
+              aria-haspopup="dialog" @mousedown.prevent @click="openDistance(key)" @keydown.space.prevent="$event.currentTarget.click()"
+              :value="form[key]" @input="edit({ [key]: $event.target.value })"
+              @focus="$event.target.select()" @blur="finish()" @keydown.enter="$event.target.blur()"
               :aria-describedby="'race-hint-' + key" :aria-invalid="key === 'distance' ? !!values.distanceError : !!values.targetError">
             <span :id="'race-hint-' + key" class="race-hint">{{ key === 'distance' ? 'Lo que ya corriste.' : 'Lo que quieres correr.' }}</span>
-          </label>
+          </div>
           <datalist id="race-options"><option v-for="item in racePresets" :key="item.km" :value="item.km">{{ item.name || item.label }}</option></datalist>
         </div>
         <div class="race-field" v-for="field in fields" :key="field.id">
-          <div class="heading">
-            <div>
-              <label :for="'race-' + field.id">{{ field.label }}</label>
-              <span :id="'race-hint-' + field.id" class="race-hint">{{ field.id === 'time' ? 'Lo que tardaste en total.' : 'Lo que tardaste por kilómetro.' }}</span>
-            </div>
-            <button class="text-button" :aria-expanded="wheel === field.id" :aria-label="'Ruedas de ' + field.label"
-              @click="toggleWheel(field)">{{ wheel === field.id ? 'Cerrar ruedas' : 'Ruedas' }}</button>
+          <div class="info-label">
+            <label :for="'race-' + field.id">{{ field.label }}</label>
+            <race-info :label="field.label" @click="explainField(field.id)"></race-info>
           </div>
-          <p v-if="wheel === field.id" class="race-hint">Desliza una columna o toca un número. El resultado cambia al instante.</p>
-          <div v-if="wheel === field.id" class="picker-wheels">
-            <number-wheel v-for="column in columns" :key="column.label" :column="column" @pick="pick(column, $event)"></number-wheel>
-          </div>
-          <div v-else class="pace-stepper">
-            <span class="unit-input">
-              <input :id="'race-' + field.id" type="text" inputmode="decimal" maxlength="16" autocomplete="off"
-                :aria-invalid="form.input === field.id && !!values.inputError" :aria-describedby="'race-hint-' + field.id + ' race-help'"
-                :placeholder="field.example" :value="field.value" :class="{ long: field.value.length > 7 }"
-                @focus="wheel = ''; $event.target.select()" @input="edit({ input: field.id, value: $event.target.value })"
-                @blur="finish()" @keydown.enter="$event.target.blur()"
-                @keydown.up.prevent="adjust(field.id, field.steps[$event.shiftKey ? 1 : 0].amount)"
-                @keydown.down.prevent="adjust(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
-              <span>{{ field.unit }}</span>
-            </span>
-            <step-buttons :field="field" :adjust="adjust"></step-buttons>
-          </div>
+          <span :id="'race-hint-' + field.id" class="race-hint">{{ field.id === 'time' ? 'Lo que tardaste en total.' : 'Lo que tardaste por kilómetro.' }}</span>
+          <pace-stepper :field="field" :input-id="'race-' + field.id" :max-length="16" :adjust="adjust"
+            :invalid="form.input === field.id && !!values.inputError" :hint-id="'race-hint-' + field.id + ' race-help'"
+            @open="openMark(field)" @edit="edit({ input: field.id, value: $event })" @finish="finish()"></pace-stepper>
         </div>
         <p id="race-help" role="status" :class="{ error: values.error || values.targetError }">
-          {{ values.error || values.targetError || 'Edita el tiempo o el ritmo. El otro se calcula solo.' }}
+          {{ values.error || values.targetError || 'Toca el tiempo o el ritmo para ajustarlo. El otro se calcula solo.' }}
         </p>
         <div class="race-goal" role="status" aria-atomic="true">
           <span>{{ values.targetError ? 'Tiempo estimado' : 'Estimación para ' + values.target + ' km' }}<strong>{{ raceTime(goal?.time) }}</strong></span>
@@ -111,7 +124,9 @@
           <button v-for="(name, key) in methods" :key="key" :aria-pressed="form.method === key"
             @click="edit({ method: key }, 'switch')">{{ name }}</button>
         </div>
-        <p id="race-method">{{ methodHelp[form.method] }}</p>
+        <div class="info-label"><p id="race-method">{{ methodHelp[form.method] }}</p>
+          <race-info :label="methods[form.method]" @click="openGuide('methods')"></race-info>
+        </div>
         <details>
           <summary>Opciones de cálculo</summary>
           <div class="settings-body">
@@ -137,12 +152,12 @@
       </div>
       <section class="panel race-results" aria-labelledby="equivalents-title">
         <div class="heading">
-          <h2 id="equivalents-title">Tiempos equivalentes</h2>
+          <h2 id="equivalents-title">Tiempos equivalentes<race-info label="Tiempos equivalentes" @click="openGuide('table')"></race-info></h2>
           <span>{{ methods[form.method] }}</span>
         </div>
         <p v-if="!result" class="race-note">Completa tu marca para ver las estimaciones.</p>
         <template v-else>
-          <p class="race-note">Cada fila estima cuánto tardarías en una carrera distinta según tu marca. El ritmo indica cuánto tardarías por {{ options.imperial ? 'milla' : 'kilómetro' }}.</p>
+          <p class="race-note">Compara cuánto tardarías en distintas carreras. Toca una distancia para usarla como meta. Cada fila empieza desde cero.</p>
           <div class="solve-picker" role="group" aria-label="Distancias de la tabla">
             <button v-for="view in tableViews" :key="view.step" :aria-pressed="options.step === view.step"
               @click="options.step = view.step">{{ view.label }}</button>
@@ -154,15 +169,16 @@
               <thead><tr><th>Distancia</th><th>Tiempo</th><th>{{ paceUnit }}</th><th><span class="visually-hidden">Fijar</span></th></tr></thead>
               <tbody>
                 <tr v-for="row in rows" :key="row.distance" :class="{ 'race-current': row.distance === values.distance }">
-                  <th scope="row">
-                    <button class="text-button" :aria-pressed="row.distance === values.target" @click="selectTarget(row.distance)">
+                  <th scope="row"><div class="info-label">
+                    <button class="text-button race-target" :aria-pressed="row.distance === values.target" @click="selectTarget(row.distance)">
                       {{ row.distance }} km
                       <span v-if="row.distance === values.distance">Tu marca</span>
                       <span v-else-if="row.distance === values.target">Meta</span>
                       <small v-else-if="eventNames[row.distance]">{{ eventNames[row.distance] }}</small>
                       <span class="visually-hidden">Usar como meta</span>
                     </button>
-                  </th>
+                    <race-info :label="row.distance + ' km'" @click="explainRace(row)"></race-info>
+                  </div></th>
                   <td>{{ raceTime(row.time) }}</td><td>{{ showPace(row.pace) }}</td>
                   <td><button v-if="!popular.includes(row.distance)" class="text-button race-pin"
                     :aria-pressed="options.pins.includes(row.distance)" :aria-label="'Fijar ' + row.distance + ' km'" @click="pin(row.distance)">
@@ -172,40 +188,48 @@
               </tbody>
             </table>
           </div>
-          <p class="race-note">Toca una distancia para elegirla como meta. Usa la estrella para guardarla en el resumen.</p>
+          <p class="race-note">Usa la estrella para tener a la mano las distancias que consultas seguido.</p>
         </template>
       </section>
       <section v-if="form.method === 'daniels'" class="panel race-training">
-        <div class="heading"><h2>Ritmos de Daniels</h2><span>VDOT {{ result?.score.toFixed(1) ?? '—' }}</span></div>
-        <p class="race-note">El VDOT resume tu rendimiento en una cifra. Daniels la usa para estimar a qué ritmo correr cada sesión.</p>
+        <div class="heading"><h2>Ritmos de Daniels<race-info label="Ritmos de Daniels" @click="openGuide('daniels')"></race-info></h2><span>VDOT {{ result?.score.toFixed(1) ?? '—' }}</span></div>
+        <p class="race-note">Si tu plan indica un tipo de sesión, busca su nombre abajo para ver el ritmo que corresponde a tu nivel actual (VDOT).</p>
         <label class="race-score">VDOT para entrenar
           <input v-model="options.score" maxlength="6" inputmode="decimal" :placeholder="result?.score.toFixed(1) ?? 'VDOT'">
         </label>
         <p class="race-note">Deja el campo vacío para usar el VDOT de tu marca. Si escribes otro, solo cambian los ritmos de esta tabla.</p>
         <p class="race-note error" v-if="options.score && !training.easy_runs">Usa un VDOT mayor que 0 y hasta 100.</p>
         <table v-else><thead><tr><th>Sesión</th><th>{{ paceUnit }}</th></tr></thead>
-          <tbody><tr v-for="(bounds, key) in training" :key="key"><th scope="row">{{ labels[key] }}<span class="race-hint">{{ definitions[key] }}</span></th><td>{{ range(bounds) }}</td></tr></tbody>
+          <tbody><tr v-for="(bounds, key) in training" :key="key"><th scope="row"><div class="info-label">{{ labels[key] }}
+                <race-info :label="labels[key]" @click="explainTraining(key, bounds)"></race-info>
+              </div></th><td>{{ range(bounds) }}</td></tr></tbody>
         </table>
       </section>
       <template v-if="form.method === 'mcmillan' && result">
         <section class="panel race-training">
-          <div class="heading"><h2>Ritmos de entrenamiento</h2><span>{{ paceUnit }}</span></div>
-          <p v-if="result.markers.CV" class="race-note">Son ritmos orientativos para distintos esfuerzos. En cada rango, el primer número es el paso más rápido y el segundo, el más lento.</p>
+          <div class="heading"><h2>Ritmos de entrenamiento<race-info label="Ritmos de entrenamiento" @click="openGuide('training')"></race-info></h2><span>{{ paceUnit }}</span></div>
+          <p v-if="result.markers.CV" class="race-note">¿Hoy quieres correr tranquilo? Busca <strong>Rodaje suave</strong>. Si sigues un plan, consulta solo la fila de tu sesión. El primer ritmo es el más rápido y el segundo, el más lento.</p>
           <p v-if="!result.markers.CV" class="race-note">La marca queda fuera del rango de ritmos de entrenamiento.</p>
           <p v-else-if="Object.keys(training).length < 34" class="race-note">El guion indica un rango que el modelo no puede estimar.</p>
           <table v-if="result.markers.CV" aria-label="Ritmos de entrenamiento">
-            <tbody><tr v-for="(pace, key) in result.markers" :key="key">
-              <th scope="row">{{ labels[key] }} <small>{{ key }}</small><span class="race-hint">{{ definitions[key] }}</span></th><td>{{ showPace(pace) }}</td>
-            </tr></tbody>
             <tbody v-for="[name, group, keys] in groups" :key="group">
               <tr><th colspan="2" class="race-group" scope="rowgroup">{{ name }}</th></tr>
-              <tr v-for="key in keys" :key="key"><th scope="row">{{ labels[key] }}<span class="race-hint">{{ definitions[key] }}</span></th><td>{{ range(training[group + '/' + key + '/1000']) }}</td></tr>
+              <tr v-for="key in keys" :key="key"><th scope="row"><div class="info-label">{{ labels[key] }}
+                <race-info :label="labels[key]" @click="explainTraining(key, training[group + '/' + key + '/1000'])"></race-info>
+              </div></th><td>{{ range(training[group + '/' + key + '/1000']) }}</td></tr>
             </tbody>
+            <tbody>
+              <tr><th colspan="2" class="race-group" scope="rowgroup">Referencias avanzadas</th></tr>
+              <tr v-for="(pace, key) in result.markers" :key="key">
+              <th scope="row"><div class="info-label"><span>{{ labels[key] }} <small>{{ key }}</small></span>
+                <race-info :label="labels[key]" @click="explainTraining(key, [pace])"></race-info>
+              </div></th><td>{{ showPace(pace) }}</td>
+            </tr></tbody>
           </table>
         </section>
         <section class="panel race-training" v-if="result.markers.CV">
-          <div class="heading"><h2>Intervalos</h2></div>
-          <p class="race-note">Un intervalo es un tramo rápido seguido de una pausa. El tiempo corresponde a un solo tramo. El ritmo indica cuánto tardarías en recorrer {{ options.imperial ? 'una milla' : 'un kilómetro' }} a ese paso.</p>
+          <div class="heading"><h2>Intervalos<race-info label="Intervalos" @click="openGuide('intervals')"></race-info></h2></div>
+          <p class="race-note">Si tu plan dice <strong>4 × 400 m</strong>, busca 0.4 km. Compara el cronómetro con la columna Tiempo al terminar cada tramo. Cuenta el descanso aparte.</p>
           <div class="training-mode" role="group" aria-label="Perfil para velocidad y sprint">
             <button :aria-pressed="options.profile === 'endurance_monster'" @click="options.profile = 'endurance_monster'">Fondista</button>
             <button :aria-pressed="options.profile === 'speedster'" @click="options.profile = 'speedster'">Velocista</button>
@@ -213,10 +237,12 @@
           <p class="race-note">Elige <strong>Fondista</strong> si se te da mejor mantener el paso en carreras largas o <strong>Velocista</strong> si destacas en tramos cortos. Cambian las tablas de velocidad y sprint.</p>
           <details v-for="[name, type, lengths] in intervals" :key="type" :open="type === 'speed'">
             <summary>{{ name }} · {{ lengths[0] }} a {{ lengths.at(-1) }} km</summary>
-            <p class="race-note">{{ definitions[type === 'stamina' ? 'cruise' : type] }}</p>
+            <p class="race-note">{{ trainingTerms[type === 'stamina' ? 'cruise' : type] }}</p>
             <table><thead><tr><th>km</th><th>Tiempo</th><th>{{ paceUnit }}</th></tr></thead>
               <tbody><tr v-for="km in lengths" :key="km">
-                <th scope="row">{{ km }}</th><td>{{ range(interval(type, km), km) }}</td><td>{{ range(interval(type, km)) }}</td>
+                <th scope="row"><div class="info-label">{{ km }}
+                  <race-info :label="name + ' de ' + km + ' km'" @click="explainInterval(name, type, km)"></race-info>
+                </div></th><td>{{ range(interval(type, km), km) }}</td><td>{{ range(interval(type, km)) }}</td>
               </tr></tbody>
             </table>
           </details>
@@ -225,7 +251,9 @@
       <details class="panel race-extra">
         <summary>Frecuencia cardiaca</summary>
         <div class="settings-body">
-          <p>Calcula rangos de pulso en latidos por minuto (lpm). Escribe tu edad en años y tu pulso en reposo, cuando estás en calma.</p>
+          <div class="info-label"><p>¿Usas un reloj con pulsómetro? Para comparar tus latidos por minuto (lpm) con los de cada sesión, escribe tu edad y tu pulso en reposo.</p>
+            <race-info label="frecuencia cardiaca" @click="openGuide('heart')"></race-info>
+          </div>
           <div class="race-hr">
             <label>Edad<input v-model="options.age" inputmode="numeric" maxlength="3" placeholder="Años"></label>
             <label>En reposo<input v-model="options.rest" inputmode="numeric" maxlength="3" placeholder="lpm"></label>
@@ -239,12 +267,16 @@
           <p class="race-note">La columna <strong>Máxima</strong> usa un porcentaje de tu pulso máximo. <strong>Reserva</strong> también toma en cuenta tu pulso en reposo. Ambas muestran intervalos en lpm.</p>
           <table><thead><tr><th>Sesión</th><th>Máxima</th><th>Reserva</th></tr></thead>
             <tbody><tr v-for="(zone, key) in heart.zones" :key="key">
-              <th scope="row">{{ labels[key] }}</th><td>{{ zone.max.join('–') }}</td><td>{{ zone.reserve.join('–') }}</td>
+              <th scope="row"><div class="info-label">{{ labels[key] }}
+                <race-info :label="'pulso de ' + labels[key]" @click="explainZone(key, zone)"></race-info>
+              </div></th><td>{{ zone.max.join('–') }}</td><td>{{ zone.reserve.join('–') }}</td>
             </tr></tbody>
           </table>
           <details><summary>Máxima por fórmula · lpm</summary>
             <p class="race-note">Cada fórmula estima el pulso máximo según tu edad. La calculadora promedia las ocho estimaciones.</p>
-            <table><tbody><tr v-for="(bpm, key) in heart.estimates" :key="key"><th scope="row">{{ key }}</th><td>{{ Math.round(bpm) }}</td></tr></tbody></table>
+            <table><tbody><tr v-for="(bpm, key) in heart.estimates" :key="key"><th scope="row"><div class="info-label">{{ key }}
+              <race-info :label="'fórmula de ' + key" @click="explainFormula(key, bpm)"></race-info>
+            </div></th><td>{{ Math.round(bpm) }}</td></tr></tbody></table>
           </details>
         </template>
       </details>
@@ -258,13 +290,59 @@
               <option v-for="(name, unit) in units" :key="unit" :value="unit">{{ name }}</option>
             </select></label>
           </div>
-          <p>Elige la unidad y escribe un ritmo o una velocidad. Por ejemplo, 5:00 min/km equivale a 12 km/h. Deja el valor vacío para usar el ritmo de tu marca.</p>
+          <p>¿Tu caminadora usa km/h? Elige min/km, escribe el ritmo de tu plan y lee la fila km/h. Borra el valor para volver al ritmo de tu marca.</p>
         </div>
         <table v-if="conversions"><tbody><tr v-for="(name, key) in units" :key="key">
-          <th scope="row">{{ name }}<span class="race-hint">{{ unitNames[key] }}</span></th><td>{{ converted(key, conversions[key]) }}</td>
+          <th scope="row"><div class="info-label">{{ name }}
+            <race-info :label="unitNames[key]" @click="explainUnit(key)"></race-info>
+          </div><span class="race-hint">{{ unitNames[key] }}</span></th><td>{{ converted(key, conversions[key]) }}</td>
         </tr></tbody></table>
         <p v-else class="race-note error">Escribe un ritmo como 5:30 o una velocidad mayor que cero.</p>
       </details>
+      <dialog class="race-guide" ref="guide" aria-labelledby="guide-title" @click.self="guide.close()">
+        <div class="guide-bar">
+          <button v-if="topic" class="text-button" @click="openGuide()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+            {{ query ? 'Resultados' : 'Todos los temas' }}
+          </button>
+          <span v-else>Guía de Tiempos</span>
+          <button class="square" aria-label="Cerrar guía" @click="guide.close()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </div>
+        <div class="guide-body">
+          <h2 id="guide-title" ref="guideTitle" tabindex="-1" autofocus>{{ topic?.title ?? '¿Qué quieres hacer?' }}</h2>
+          <template v-if="topic">
+            <p class="guide-use">{{ topic.use }}</p>
+            <button v-if="topic.target" class="guide-target" @click="selectTarget(topic.target); guide.close()">Usar {{ topic.target }} km como meta</button>
+            <dl>
+              <template v-for="[term, explanation] in topic.entries" :key="term">
+                <dt>{{ term }}</dt>
+                <dd>{{ explanation }}</dd>
+              </template>
+            </dl>
+            <button v-if="topic.related" class="guide-item" @click="openGuide(topic.related)">
+              {{ guideTopics[topic.related].title }}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <a v-if="topic.source" :href="topic.source[1]" target="_blank" rel="noopener noreferrer">{{ topic.source[0] }}</a>
+          </template>
+          <template v-else>
+            <input v-model="query" type="search" aria-label="Buscar en la guía" placeholder="Busca ritmo, VDOT, pulso…" maxlength="80">
+            <div v-if="!query && result" class="guide-example">
+              <strong>{{ usingAverage ? 'Con el promedio elegido' : 'Con tu marca' }}</strong>
+              <p>{{ raceTime(values.time) }} en {{ values.distance }} km equivale a un ritmo medio de <b>{{ racePace(values.pace) }} min/km</b>.</p>
+              <p v-if="goal?.time">{{ methods[form.method] }} estima <b>{{ raceTime(goal.time) }}</b> para {{ goal.distance }} km a {{ showPace(goal.pace) }} {{ paceUnit }}.</p>
+              <p v-if="usingAverage">Escribe tu tiempo en Tu marca para personalizar la estimación.</p>
+            </div>
+            <p v-if="query" role="status">{{ matches.length ? (matches.length === 1 ? '1 tema' : matches.length + ' temas') : 'Sin resultados. Prueba con tiempo, ritmo o pulso.' }}</p>
+            <button v-for="[key, item] in matches" :key="key" class="guide-item" @click="openGuide(key)">
+              <span>{{ item.title }}<span class="race-hint">{{ item.hint }}</span></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </template>
+        </div>
+      </dialog>
     </section>
   </template>
   <div id="app" v-cloak>
@@ -324,7 +402,7 @@
       <h1 class="visually-hidden">Calculadora de ritmo y parciales de la pista Benito Juárez</h1>
       <div role="status" id="message" class="notice" v-show="message">{{ message }}</div>
       <label class="share-fallback" v-if="shareUrl">Copia el enlace para compartir {{ paces ? 'la tabla de ritmos' : calculator || times ? 'tu cálculo' : 'tu recorrido' }}<input id="share-url" :value="shareUrl" readonly></label>
-      <race-tool v-if="times" :form="raceForm" :edit="editRace" :finish="finishRace" :adjustments="adjustments">
+      <race-tool v-if="times" :form="raceForm" :edit="editRace" :finish="finishRace" :adjustments="adjustments" :open-picker="openPicker">
         <button class="text-button favorite-toggle" :aria-pressed="favorited" :disabled="!currentFavorite"
           :title="favorited ? 'Quitar de Favoritos' : 'Guardar en Favoritos'" @click="changeFavorite()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>{{ favorited ? 'Guardado' : 'Guardar' }}
@@ -346,21 +424,9 @@
           <section v-for="field in calculatorFields" :key="field.id" class="pace-card" :class="{ result: field.result }"
             :aria-labelledby="'calc-label-' + field.id">
             <label :id="'calc-label-' + field.id" :for="'calc-' + field.id">{{ field.label }}</label>
-            <div :class="{ 'pace-stepper': !field.result }">
-              <span class="unit-input">
-                <input :id="'calc-' + field.id" type="text" inputmode="decimal" autocomplete="off" maxlength="16"
-                  :aria-haspopup="field.result ? null : 'dialog'" @mousedown="!field.result && $event.preventDefault()"
-                  @click="openPicker(field.id, field)" @keydown.space.prevent="$event.currentTarget.click()"
-                  :placeholder="field.result ? '—' : field.example" :readonly="field.result"
-                  :value="field.value" :aria-invalid="!!field.error" :class="{ long: field.value.length > 7 }"
-                  :aria-describedby="field.result ? null : 'calc-help-' + field.id" @focus="$event.target.select()"
-                  @input="editCalculation(field.id, $event.target.value)" @blur="finishCalculation" @keydown.enter="$event.target.blur()"
-                  @keydown.up.prevent="adjustCalculation(field.id, field.steps[$event.shiftKey ? 1 : 0].amount)"
-                  @keydown.down.prevent="adjustCalculation(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
-                <span>{{ field.unit }}</span>
-              </span>
-              <step-buttons v-if="!field.result" :field="field" :adjust="adjustCalculation"></step-buttons>
-            </div>
+            <pace-stepper :field="field" :input-id="'calc-' + field.id" :max-length="16" :adjust="adjustCalculation"
+              :invalid="field.error" :hint-id="field.result ? null : 'calc-help-' + field.id"
+              @open="openPicker(field.id, field)" @edit="editCalculation(field.id, $event)" @finish="finishCalculation"></pace-stepper>
             <div v-if="!field.result && field.id === 'distance'" class="race-distances" role="group" aria-label="Distancias frecuentes en km">
               <button v-for="n in [1, 5, 10, 21.0975, 42.195]" :key="n" :aria-pressed="Number(field.value) === n"
                 @click="setCalculationField('distance', n)">{{ n === 21.0975 ? '21K' : n === 42.195 ? '42K' : n + 'K' }}</button>
@@ -537,21 +603,10 @@
                   <button :aria-pressed="timeFormat === 'seconds'" @click="setTimeFormat('seconds')">Segundos</button>
                 </div>
               </div>
-              <div class="pace-stepper">
-                <span class="unit-input">
-                  <input :id="'lookup-' + field.id" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
-                    aria-haspopup="dialog" @mousedown.prevent @click="openPicker(field.id === 'pace' ? 'rhythm' : timeFormat, field)"
-                    @keydown.space.prevent="$event.currentTarget.click()"
-                    :value="field.value" :placeholder="field.example" :class="{ long: String(field.value).length > 7 }"
-                    :aria-invalid="!!targetError && draft.editing === field.id" :aria-describedby="targetError && draft.editing === field.id ? 'lookup-error' : 'lookup-hint'"
-                    @focus="$event.target.select()" @input="editTarget(field.id === 'pace' ? 'pace' : timeFormat, $event.target.value)"
-                    @blur="finishTarget" @keydown.enter="$event.target.blur()"
-                    @keydown.up.prevent="adjustTarget(field.id, field.steps[$event.shiftKey ? 1 : 0].amount)"
-                    @keydown.down.prevent="adjustTarget(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
-                  <span>{{ field.unit }}</span>
-                </span>
-                <step-buttons :field="field" :adjust="adjustTarget"></step-buttons>
-              </div>
+              <pace-stepper :field="field" :input-id="'lookup-' + field.id" :adjust="adjustTarget"
+                :invalid="targetError && draft.editing === field.id" :hint-id="targetError && draft.editing === field.id ? 'lookup-error' : 'lookup-hint'"
+                @open="openPicker(field.id === 'pace' ? 'rhythm' : timeFormat, field)"
+                @edit="editTarget(field.id === 'pace' ? 'pace' : timeFormat, $event)" @finish="finishTarget"></pace-stepper>
             </div>
             <p id="lookup-hint" v-show="!targetError">Toca el número para usar las ruedas o escribir. Mantén pulsado + o −.</p>
             <p class="error" role="alert" id="lookup-error" v-show="targetError">{{ targetError }}</p>
@@ -965,8 +1020,8 @@
           <div v-if="manual" class="picker-manual">
             <div class="pace-stepper" :class="{ single: manualField.adjustments.length === 2 }">
               <span class="unit-input">
-                <input id="picker-number" type="text" :inputmode="picker.kind === 'count' ? 'numeric' : 'decimal'"
-                  maxlength="24" autocomplete="off" enterkeyhint="done" aria-describedby="picker-hint" :aria-invalid="!preview"
+                <input id="picker-number" type="text" :list="picker.list" :inputmode="picker.kind === 'count' ? 'numeric' : 'decimal'"
+                  maxlength="24" autocomplete="off" enterkeyhint="done" aria-describedby="picker-hint" :aria-invalid="!preview || !!pickerError"
                   :aria-label="picker.label + ' (' + pickerUnit + ')'" :class="{ long: pickerText.length > 7 }"
                   :value="pickerText" @input="pickerText = $event.target.value">
                 <span>{{ pickerUnit }}</span>
@@ -977,10 +1032,10 @@
           <div v-else class="picker-wheels">
             <number-wheel v-for="column in columns" :key="column.label" :column="column" @pick="pick(column, $event)"></number-wheel>
           </div>
-          <p id="picker-hint" :class="{ error: !preview }" role="status">{{ pickerHint }}</p>
+          <p id="picker-hint" :class="{ error: !preview || pickerError }" role="status">{{ pickerHint }}</p>
           <div class="picker-actions">
             <button type="button" @click="$refs.valueDialog.close()">Cancelar</button>
-            <button type="submit" :disabled="!preview">Aceptar</button>
+            <button type="submit" :disabled="!preview || !!pickerError">Aceptar</button>
           </div>
         </form>
       </dialog>

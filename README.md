@@ -14,7 +14,7 @@ Para correr intervalos, toca **Series en metros**. El resumen indica los metros 
 
 ### Ingresar valores en el celular
 
-En **Entrenamiento** y **Pace**, toca un número editable para abrir el selector. En **Ruedas** puedes deslizar cada columna o tocar un número. Con el mouse puedes girar la rueda sobre una columna o arrastrar los números. En **Manual** escribe con el teclado o ajusta el valor con **−** y **+**. Mantén pulsado el botón para repetir el ajuste. Por ejemplo, para un ritmo de 5:30 min/km escribe `530`.
+En **Entrenamiento**, **Pace** y **Tu marca** de **Tiempos**, toca un número editable para abrir el selector. En **Ruedas** puedes deslizar cada columna o tocar un número. Con el mouse puedes girar la rueda sobre una columna o arrastrar los números. En **Manual** escribe con el teclado o ajusta el valor con **−** y **+**. Mantén pulsado el botón para repetir el ajuste. Por ejemplo, para un ritmo de 5:30 min/km escribe `530`.
 
 Puedes cambiar de modo antes de confirmar y ver el valor que se aplicará. **Aceptar** actualiza el cálculo y recuerda el modo elegido hasta que recargues la página. **Cancelar** descarta los cambios. En la calculadora, usa **Manual** para distancias desde 100 km, tiempos desde 100 horas o ritmos desde 100 min/km.
 
@@ -56,7 +56,9 @@ La calculadora muestra los resultados de tiempo y ritmo al segundo más cercano.
 
 ### Proyectar tiempos de carrera
 
-En **Tiempos**, escribe la distancia de una carrera y tu tiempo o ritmo. La otra cifra, tu meta y la tabla cambian mientras escribes, ajustas los botones o mueves las ruedas. No hace falta confirmar. Por ejemplo, 5 km en 25:00 equivalen a 5:00 min/km. Para 10 km, McMillan estima 51:55, Daniels 51:53 y Riegel 52:07.
+Toca la **ⓘ** de un campo o fila para ver qué significa, cómo se calcula y cómo leer el resultado con los datos en pantalla. La ayuda se abre sin cambiar la marca, la meta ni las distancias fijadas. Toca el aviso de arriba o **Todos los temas** para buscar un término en la guía. Cierra con la cruz o con Escape para volver a la misma fila.
+
+En **Tiempos**, toca **Distancia**, **Meta**, **Tiempo** o **Ritmo** para abrir el selector. Elige **Ruedas** o **Manual** y pulsa **Aceptar** para actualizar la proyección y la tabla. Los botones **−** y **+** de la pantalla principal aplican el cambio al instante. Por ejemplo, 5 km en 25:00 equivalen a 5:00 min/km. Para 10 km, McMillan estima 51:55, Daniels 51:53 y Riegel 52:07.
 
 En **Tu marca**, **Distancia** es lo que ya corriste y **Meta** es lo que te gustaría correr. **Tiempo** es la duración total y **Ritmo** es lo que tardas en promedio por kilómetro. Al escribir otra distancia se conserva el último dato editado, tiempo o ritmo.
 
@@ -244,7 +246,7 @@ Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kil
 La app usa una separación básica de modelo, vista y modelo de vista.
 
 - `route-optimizer.js` compara patrones de caminata sin depender de Vue ni del navegador. `core.js` construye la sesión y calcula los parciales. `map.js` y `playback.js` calculan posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo. `value-picker.js` convierte los valores entre las ruedas y la entrada manual.
-- `race-calculator.js` valida la marca y formatea los resultados. `race-table.js` genera el resumen y las tablas por kilómetro. `race-planner.js` conecta la biblioteca de fórmulas con los controles de Tiempos.
+- `race-calculator.js` valida la marca y formatea los resultados. `race-guide.js` reúne las explicaciones y el buscador de la guía. `race-table.js` genera el resumen y las tablas por kilómetro. `race-planner.js` conecta la biblioteca de fórmulas con los controles de Tiempos.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
 - `site-usage.js` conecta las vistas y acciones de la interfaz con Google Analytics 4 (GA4).
 - `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.

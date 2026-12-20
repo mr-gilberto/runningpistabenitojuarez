@@ -1058,13 +1058,10 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .race-hint { display: block; font-size: .775rem; font-weight: 450; color: var(--muted); line-height: 1.4; }
 .race-tool th .race-hint { margin-top: 3px; text-wrap: pretty; }
 .race-field .race-hint { margin-top: 2px; }
-.race-field .heading { margin-bottom: 6px; }
 .race-inputs .pair { align-items: start; }
-.race-inputs .picker-wheels { text-align: center; }
 .race-field { margin: 14px 0; }
 .race-field label { color: var(--ink); font-size: .95rem; font-weight: 650; }
 .race-field .pace-stepper { margin-top: 4px; }
-.race-field .heading button { color: var(--emphasis); }
 .race-inputs > p { font-size: .8rem; }
 .race-goal {
   display: flex;
@@ -1089,7 +1086,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .race-scroll { overflow: auto; max-height: min(60dvh, 504px); }
 .race-scroll:focus-visible { outline-offset: -3px; }
 .race-results :is(tbody th, td) { padding-block: 3px; }
-.race-results tbody th button {
+.race-results .race-target {
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
@@ -1104,8 +1101,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .race-pin[aria-pressed="true"] svg { fill: currentColor; color: var(--emphasis); }
 .race-results .solve-picker { margin: 0 var(--pad) 10px; }
 .race-results .race-note:last-child { padding-top: 14px; border-top: 1px solid var(--line); }
-.race-results tbody th button small { margin: 0; font-size: .7rem; }
-.race-results tbody th button span { font-size: .7rem; font-weight: 650; color: var(--emphasis); }
+.race-results .race-target small { margin: 0; font-size: .7rem; }
+.race-results .race-target span { font-size: .7rem; font-weight: 650; color: var(--emphasis); }
 .race-results tbody th [aria-pressed="true"] { color: var(--emphasis); }
 .race-note { padding: 0 var(--pad) 16px; font-size: .8rem; }
 .race-training .training-mode { grid-template-columns: repeat(2, 1fr); margin: 0 var(--pad) 14px; }
@@ -1131,3 +1128,86 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .race-tool tbody th, .race-tool table, .race-tool thead th { font-size: .72rem; }
   .race-tool :is(td, th):not(:first-child, :last-child) { padding-inline: 3px; }
 }
+
+/* Contextual explanations share the app's native dialog and theme. */
+.race-tool .guide-open {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  line-height: 1.4;
+  color: var(--emphasis);
+  background: var(--tint);
+}
+.info-label { display: flex; align-items: center; gap: 3px; }
+.race-distance { display: grid; gap: 8px; min-width: 0; }
+.race-tool .race-info {
+  width: 34px;
+  min-height: 34px;
+  flex: none;
+  margin-block: -6px;
+  color: var(--emphasis);
+  border-radius: 50%;
+}
+.race-tool .race-info:hover { background: var(--tint); }
+.race-tool :is(.race-info, .guide-open) svg { width: 19px; height: 19px; color: inherit; }
+.race-tool h2 { gap: 3px; }
+.race-tool h2 > svg { margin-right: 6px; }
+.race-results .info-label { gap: 0; }
+.race-results .race-target { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.race-results tbody .race-info { margin-right: -5px; }
+.race-guide { width: min(540px, 94%); overscroll-behavior: contain; }
+.guide-bar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px var(--pad);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--emphasis);
+  font-size: .88rem;
+  font-weight: 650;
+}
+.guide-bar button { color: inherit; border: 0; }
+.guide-bar .square { margin-right: -10px; color: var(--ink); }
+.guide-body { padding: 18px var(--pad) var(--pad); }
+.race-guide h2 { font-size: 1.28rem; margin-bottom: 16px; outline: none; text-wrap: balance; }
+.race-guide input[type="search"] { font-size: 1rem; margin-bottom: 14px; }
+.race-guide dl { margin: 0 0 12px; }
+.race-guide dt { margin-top: 18px; font-weight: 650; font-size: .95rem; }
+.race-guide dd { margin: 5px 0 0; font-size: .93rem; color: var(--label); line-height: 1.55; }
+.guide-item {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  padding: 14px 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  line-height: 1.4;
+  font-size: .91rem;
+}
+.guide-item .race-hint { margin-top: 3px; }
+.guide-item svg, .race-guide a { color: var(--emphasis); }
+.race-guide a { font-size: .85rem; text-underline-offset: 3px; }
+.guide-example { background: var(--tint); padding: 14px; border-radius: 12px; margin-bottom: 16px; font-size: .85rem; }
+.guide-example strong { color: var(--emphasis); }
+.guide-example p { margin-top: 4px; color: var(--label); }
+.guide-body > p { margin-bottom: 12px; }
+@media (max-width: 374px) {
+  .race-tool .race-info { width: 30px; }
+  .race-distance label { font-size: .75rem; }
+  .race-results .race-target { min-width: 36px; }
+}
+.race-guide .guide-use {
+  background: var(--tint);
+  color: var(--ink);
+  font-size: .94rem;
+  border-radius: 12px;
+  padding: 14px;
+  text-wrap: pretty;
+}
+.guide-target { width: 100%; color: var(--emphasis); }
