@@ -1,7 +1,30 @@
 import { paceClock, readField } from './pace-calculator.js?v=pace-tabs';
 
 export const methods = { mcmillan: 'McMillan', daniels: 'Daniels', riegel: 'Riegel' };
-export const exampleRace = { view: 'times', method: 'mcmillan', distance: '5', input: 'time', value: '25:00', target: '10' };
+// International means from Runbundle (September 2026). The 1K shortcut
+// uses Garmin's global training pace instead of a race finish time.
+const runbundle = 'https://runbundle.com/stats/average-race-times/';
+export const racePresets = [
+  { km: 1, label: '1K', time: '5:39', source: 'https://www.runnersworld.com/uk/training/a69859111/average-1km-run-time/' },
+  { km: 5, label: '5K', time: '33:28', source: runbundle + '5k/' },
+  { km: 10, label: '10K', time: '1:06:26', source: runbundle + '10k' },
+  { km: 21.0975, label: '21K', name: 'medio maratón', time: '2:13:52', source: runbundle + 'half-marathon' },
+  { km: 42.195, label: '42K', name: 'maratón', time: '4:43:37', source: runbundle + 'marathon' },
+];
+
+export function presetMark(preset, form) {
+  const { km, time } = preset;
+  const patch = { distance: String(km), input: 'time', value: time };
+  if (form && km === raceDistance(form.target)) {
+    const previous = raceDistance(form.distance);
+    if (previous !== km && previous >= 0.4 && previous <= 160.9344) patch.target = String(previous);
+  }
+  return patch;
+}
+
+export const exampleRace = {
+  view: 'times', method: 'mcmillan', ...presetMark(racePresets.find(item => item.km === 5)), target: '10',
+};
 
 export function raceDistance(raw) {
   const text = String(raw).trim().replace(',', '.');

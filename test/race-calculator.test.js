@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convert, danielsTraining, distances, heartRate, predict, vdot } from '../vendor/running-formulas/index.js';
-import { exampleRace, racePace, raceTime, raceValues, readRace } from '../race-calculator.js';
+import { exampleRace, presetMark, racePresets, racePace, raceTime, raceValues, readRace } from '../race-calculator.js';
 import { usePlanner } from '../planner.js';
 
 function browser(hash = '') {
@@ -107,9 +107,47 @@ test('race input keeps exact values and rejects invalid methods, times and dista
   }
 });
 
+test('all five shortcuts load the reference time, recompute pace and preserve the chosen method', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.changeView('times');
+  assert.equal(app.raceForm.value.value, '33:28');
+  app.editRace({ method: 'riegel', target: '15' }, 'switch');
+  assert.deepEqual(racePresets.map(p => [p.km, p.time]), [
+    [1, '5:39'], [5, '33:28'], [10, '1:06:26'], [21.0975, '2:13:52'], [42.195, '4:43:37'],
+  ]);
+  for (const preset of racePresets) {
+    for (const input of ['time', 'pace']) {
+      app.editRace({ input, value: '5:30' });
+      app.editRace(presetMark(preset, app.raceForm.value), 'preset');
+      const restored = usePlanner(runtime, assert.fail).raceForm.value;
+      assert.equal(restored.method, 'riegel');
+      assert.equal(restored.input, 'time');
+      assert.equal(restored.value, preset.time);
+      assert.equal(restored.target, '15');
+      const values = raceValues(restored);
+      assert.equal(values.distance, preset.km);
+      assert.equal(values.pace, values.time / preset.km);
+      assert.equal(values.error, '');
+    }
+  }
+});
+
+test('selecting the target as the source swaps distances and a new target leaves the mark alone', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.changeView('times');
+  const ten = racePresets.find(item => item.km === 10);
+  app.editRace(presetMark(ten, app.raceForm.value), 'preset');
+  assert.equal(app.raceForm.value.target, '5');
+  app.editRace({ target: '21.0975' }, 'preset');
+  assert.equal(app.raceForm.value.distance, '10');
+  assert.equal(app.raceForm.value.value, '1:06:26');
+});
+
 test('editing instantly saves a valid mark and the method, even before blur, while drafts stay isolated', () => {
   const runtime = browser();
   const app = usePlanner(runtime, assert.fail);
+  app.changeView('all');
   const plan = app.currentFavorite.value;
   app.changeView('times');
   assert.equal(app.onTrack.value, false);

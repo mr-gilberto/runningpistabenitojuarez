@@ -24,7 +24,7 @@ En **Series en metros**, elige el carril, la distancia por repetición y el ritm
 
 El ritmo se expresa en **min/km** y los tiempos del cronómetro en **min:seg**. Por ejemplo, a 2:39 min/km, los 2,000 m se completan en **5 min 18 s**. El cronómetro marca **5:18**. En el carril exterior, cada vuelta de 364 m toma **57.9 s** a ese ritmo.
 
-En un navegador nuevo se abre el ejemplo de **2 × 1,000 m a 3:30 min/km** en el carril interior. Son 7 minutos de carrera en total. **Restablecer** recupera el ejemplo y conserva las referencias físicas de la pista.
+La pestaña **Entrenamiento** incluye el ejemplo de **2 × 1,000 m a 3:30 min/km** en el carril interior. Son 7 minutos de carrera en total. **Restablecer** recupera el ejemplo y conserva las referencias físicas de la pista.
 
 Para correr 1,000 m necesitas dos vueltas completas y un tramo final que cambia con el carril. Ese tramo mide 300 m en el interior, 286 m en el medio y 272 m en el exterior. Los botones de los tres carriles muestran la comparación antes de elegir.
 
@@ -39,6 +39,8 @@ En el interior, estos son los pasos de cada repetición.
 **Parcial** indica cuánto debe durar ese tramo. **Cronómetro** es lo que debes ver en el cronómetro al pasar por esa distancia. Reinicia el cronómetro al comenzar cada repetición. Los tiempos se calculan con la precisión original y se redondean a décimas al mostrarlos. Si el intervalo mide menos de una vuelta, la tabla señala cada 100 m y el tramo final. Hasta 100 m muestra solo el tiempo de meta.
 
 ### Calcular el pace
+
+En tu primera visita se abre **Pace** con el tema **ACTITÚ**. La calculadora muestra el ritmo de una repetición del ejemplo, 1 km en 3:30. Al volver se recuperan tu última vista guardada y el tema elegido.
 
 En **Pace**, elige qué quieres calcular con las pestañas **Distancia**, **Pace** y **Tiempo**. Edita los otros dos datos y verás el resultado en la tarjeta de color. Las tres pestañas comparten el mismo cálculo.
 
@@ -56,7 +58,23 @@ La calculadora muestra los resultados de tiempo y ritmo al segundo más cercano.
 
 En **Tiempos**, escribe la distancia de una carrera y tu tiempo o ritmo. La otra cifra, tu meta y la tabla cambian mientras escribes, ajustas los botones o mueves las ruedas. No hace falta confirmar. Por ejemplo, 5 km en 25:00 equivalen a 5:00 min/km. Para 10 km, McMillan estima 51:55, Daniels 51:53 y Riegel 52:07.
 
-Al cambiar la distancia se conserva el último dato editado, tiempo o ritmo. Los atajos cambian la distancia de tu marca. Para elegir la meta, escribe los kilómetros o toca una distancia de la tabla. Abre **Ver las 38 distancias** para fijar otras pruebas con la estrella. Todas las distancias se expresan en km. Los atajos 21K y 42K usan 21.0975 y 42.195 km.
+En **Tu marca**, **Distancia** es lo que ya corriste y **Meta** es lo que te gustaría correr. **Tiempo** es la duración total y **Ritmo** es lo que tardas en promedio por kilómetro. Al escribir otra distancia se conserva el último dato editado, tiempo o ritmo.
+
+Si aún no tienes una marca, toca un atajo. Cada botón carga su distancia y su tiempo de referencia. Puedes editarlos y volver a tocar el botón para recuperar el promedio. Al entrar por primera vez se usa 5K. Si ya guardaste una marca, se conserva.
+
+| Atajo | Tiempo de referencia | Fuente |
+| --- | --- | --- |
+| 1K | 5:39 | [Ritmo global de entrenamiento de usuarios de Garmin, publicado por Runner’s World](https://www.runnersworld.com/uk/training/a69859111/average-1km-run-time/) |
+| 5K | 33:28 | [Runbundle, 5 km](https://runbundle.com/stats/average-race-times/5k/) |
+| 10K | 1:06:26 | [Runbundle, 10 km](https://runbundle.com/stats/average-race-times/10k) |
+| 21K | 2:13:52 | [Runbundle, medio maratón](https://runbundle.com/stats/average-race-times/half-marathon) |
+| 42K | 4:43:37 | [Runbundle, maratón](https://runbundle.com/stats/average-race-times/marathon) |
+
+Runbundle calcula estos promedios con marcas registradas por corredores de distintos países. Se usaron las cifras de septiembre de 2026. La referencia de 1K corresponde al ritmo de entrenamiento por kilómetro. Todas las cifras vienen incluidas en la app.
+
+Para elegir la meta, escribe los kilómetros o toca una distancia de la tabla. Los **Tiempos equivalentes** son estimaciones calculadas a partir de tu marca. Pueden diferir de los promedios de los botones. Cada fila representa una carrera distinta. Los atajos 21K y 42K usan 21.0975 y 42.195 km.
+
+**Resumen** reúne las carreras habituales, tu marca, la meta y las distancias que fijaste con la estrella. Elige **Cada 1 km** o **Cada 5 km** para consultar la tabla hasta 160 km. La selección se recuerda en este navegador. Para otras distancias, escribe los kilómetros en **Meta** y abre **Resumen**.
 
 - **McMillan** es el método inicial. Muestra velocidad crítica, umbral de lactato, ritmo de VO₂ máx., rodajes, fondo, tempo y doble umbral. En **Intervalos**, compara los tiempos y ritmos de crucero, velocidad y sprint. Cambia entre **Fondista** y **Velocista** para ver los dos perfiles de velocidad y sprint.
 - **Daniels** calcula el VDOT y busca el tiempo equivalente para cada distancia. En **Opciones de cálculo** también aparece la proyección original a velocidad constante del 100 % del VDOT. Puedes introducir otro VDOT para consultar sus ritmos de entrenamiento. Deja el campo vacío para seguir tu marca.
@@ -226,7 +244,7 @@ Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kil
 La app usa una separación básica de modelo, vista y modelo de vista.
 
 - `route-optimizer.js` compara patrones de caminata sin depender de Vue ni del navegador. `core.js` construye la sesión y calcula los parciales. `map.js` y `playback.js` calculan posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo. `value-picker.js` convierte los valores entre las ruedas y la entrada manual.
-- `race-calculator.js` valida la marca y formatea los resultados. `race-planner.js` conecta la biblioteca de fórmulas con los controles de Tiempos.
+- `race-calculator.js` valida la marca y formatea los resultados. `race-table.js` genera el resumen y las tablas por kilómetro. `race-planner.js` conecta la biblioteca de fórmulas con los controles de Tiempos.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
 - `site-usage.js` conecta las vistas y acciones de la interfaz con Google Analytics 4 (GA4).
 - `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.

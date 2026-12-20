@@ -17,9 +17,15 @@ function browser(saved = null, hash = '') {
   };
 }
 
+function openTraining(runtime = browser()) {
+  const app = usePlanner(runtime, assert.fail);
+  app.changeView('all');
+  return app;
+}
+
 test('favorites preserve a full workout after edits, history cleanup and reload', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.chooseLane(2);
   app.setStart(278.3);
   app.setDistance(425.5);
@@ -50,7 +56,7 @@ test('favorites preserve a full workout after edits, history cleanup and reload'
 
 test('pace tables and continuous runs can be recalled independently from favorites', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setDistance(400);
   app.editTarget('seconds', '90');
   app.finishTarget();
@@ -81,7 +87,7 @@ test('pace tables and continuous runs can be recalled independently from favorit
 
 test('favorites from recent calculations stay private and cannot be injected by shared links', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setDistance(400, 'preset');
   app.setDistance(800, 'preset');
   const entry = app.recent.value[0].entry;
@@ -99,7 +105,7 @@ test('favorites from recent calculations stay private and cannot be injected by 
 
 test('favorites ignore damaged entries and keep their state if a save fails', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   const entry = app.currentFavorite.value;
   runtime.localStorage.setItem(favoritesKey, JSON.stringify([null, entry, { view: 'paces', key: 'x' }, entry]));
   app.refreshFavorites();
@@ -113,8 +119,22 @@ test('favorites ignore damaged entries and keep their state if a save fails', ()
   assert.deepEqual(app.favorites.value.map(item => item.entry), [entry]);
 });
 
-test('a new browser opens the worked example and an existing plan keeps its inputs', () => {
-  const fresh = usePlanner(browser(), assert.fail);
+test('a new browser opens Pace with pace as the result and leaves storage untouched', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  assert.equal(app.calculator.value, true);
+  assert.equal(app.paceForm.value.mode, 'pace');
+  assert.equal(app.paceForm.value.distance, '1');
+  assert.equal(app.paceForm.value.time, '3:30');
+  assert.equal(app.paceForm.value.pace, '3:30');
+  assert.equal(runtime.localStorage.getItem(storageKey), null);
+  assert.equal(app.recent.value.length, 0);
+  app.setCalculationField('mode', 'time');
+  assert.equal(usePlanner(runtime, assert.fail).paceForm.value.mode, 'time');
+});
+
+test('training keeps its worked example and an existing plan keeps its inputs', () => {
+  const fresh = openTraining();
   assert.equal(fresh.length.value, 350);
   assert.equal(fresh.lapSeconds.value, 73.5);
   assert.equal(fresh.draft.count, 2);
@@ -130,7 +150,7 @@ test('a new browser opens the worked example and an existing plan keeps its inpu
 });
 
 test('the summary separates repetition, lap and workout times from cumulative checkpoints', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setCount(2);
   app.setDistance(400);
   app.editTarget('pace', '326');
@@ -148,7 +168,7 @@ test('the summary separates repetition, lap and workout times from cumulative ch
 });
 
 test('continuous km and repetitions share the pace and have independent distances and clocks', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setCount(3);
   app.prefs.value.optimize = true;
   assert.equal(app.totalSeconds.value, 630);
@@ -168,7 +188,7 @@ test('continuous km and repetitions share the pace and have independent distance
 });
 
 test('lane, time, distance and position stay consistent in a shared link', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.chooseLane(2);
   app.setStart(13.5);
   app.editTarget('seconds', '180');
@@ -187,7 +207,7 @@ test('lane, time, distance and position stay consistent in a shared link', () =>
 
 test('an unfinished input hides the old times without corrupting the saved target', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.editTarget('pace', '5:30');
   app.editTarget('pace', '');
   assert.equal(app.validTime.value, false);
@@ -206,7 +226,7 @@ test('an unfinished input hides the old times without corrupting the saved targe
 
 test('training clocks normalize on blur, switch units and keep the last adjusted target fixed', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.editTarget('clock', '5:');
   assert.equal(app.repetitionTime.value, '5:');
   assert.equal(app.validTime.value, true);
@@ -228,7 +248,7 @@ test('training clocks normalize on blur, switch units and keep the last adjusted
 });
 
 test('a clock error waits until blur and the seconds selector can recover the same digits', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.editTarget('clock', '180');
   assert.equal(app.targetError.value, '');
   app.finishTarget();
@@ -241,7 +261,7 @@ test('a clock error waits until blur and the seconds selector can recover the sa
 });
 
 test('training adjustments use whole seconds and stop at target limits', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setDistance(350);
   assert.equal(app.repetitionTime.value, '1:14');
   assert.equal(app.row.value.seconds, 73.5);
@@ -276,7 +296,7 @@ test('pace rounds the result for display and keeps exact time when switching fie
 
 test('the slider stops at 30 without truncating manual or saved repetitions', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   assert.equal(app.countSliderMax, 30);
   for (const count of [1, 29, 30, 31, 50]) {
     app.setCount(count);
@@ -290,7 +310,7 @@ test('the slider stops at 30 without truncating manual or saved repetitions', ()
 
 test('new and reset sessions default to two repeats, saved and shared counts take precedence', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setCount(1);
   assert.equal(usePlanner(runtime, assert.fail).draft.count, 1);
   const copy = usePlanner(browser(null, '#' + app.shareParams()), () => {});
@@ -302,7 +322,7 @@ test('new and reset sessions default to two repeats, saved and shared counts tak
 
 test('shortcut groups change only the distance buttons and include the selected lane', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setDistance(513.4);
   app.setCount(4);
   app.editTarget('seconds', '150');
@@ -320,7 +340,7 @@ test('shortcut groups change only the distance buttons and include the selected 
 });
 
 test('distance buttons preserve tenths and clamp to the input bounds', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setDistance(100.1);
   app.adjustMeters(50);
   assert.equal(app.draft.distance, 150.1);
@@ -335,7 +355,7 @@ test('distance buttons preserve tenths and clamp to the input bounds', () => {
 });
 
 test('short repeats show the goal, intermediate 100 m passes and the last partial stretch', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setDistance(200);
   app.editTarget('seconds', '40');
   app.finishTarget();
@@ -356,7 +376,7 @@ test('short repeats show the goal, intermediate 100 m passes and the last partia
 
 test('the map opens on the first actual walk and explains an unchanged route', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   assert.equal(app.defaultRun.value, 1);
   app.toggleOptimization();
   assert.equal(app.defaultRun.value, 2);
@@ -381,7 +401,7 @@ test('the map opens on the first actual walk and explains an unchanged route', (
 
 test('automatic walks and the optional cap survive favorites, recents, reload and sharing', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.chooseLane(1);
   app.setCount(6);
   app.setDistance(600, 'preset');
@@ -417,7 +437,7 @@ test('automatic walks and the optional cap survive favorites, recents, reload an
 });
 
 test('the manual default does not impose a limit on automatic routes', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.prefs.value.optimize = true;
   app.setWalkMode('nearest');
   assert.equal(app.walkLimit.value, 65);
@@ -431,7 +451,7 @@ test('the manual default does not impose a limit on automatic routes', () => {
 });
 
 test('the walking prompt offers the smallest whole-meter cap and saves the strategy', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setDistance(400);
   app.chooseLane(1);
   app.setWalkMode('forward');
@@ -479,7 +499,7 @@ test('table links share only the 10K reference and preserve the recipient’s wo
 
 test('a coach can alternate two runners, reload, and recover the original target and map settings', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   assert.equal(app.recent.value.length, 0);
   app.setCount(8);
   app.setDistance(400, 'preset');
@@ -519,7 +539,7 @@ test('a coach can alternate two runners, reload, and recover the original target
 });
 
 test('typing and incomplete values do not create intermediate workouts', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setDistance(400, 'preset');
   app.editTarget('seconds', '88');
   app.finishTarget();
@@ -541,7 +561,7 @@ test('typing and incomplete values do not create intermediate workouts', () => {
 
 test('a continuous run can be recalled after a reload with pace derived from seconds', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setDistance(400, 'preset');
   app.editTarget('seconds', '90');
   app.finishTarget();
@@ -564,7 +584,7 @@ test('a continuous run can be recalled after a reload with pace derived from sec
 
 test('history is local, shared links cannot inject it and clearing keeps the active calculation', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setDistance(627, 'preset');
   app.setDistance(400, 'preset');
   const params = app.shareParams();
@@ -584,7 +604,7 @@ test('history is local, shared links cannot inject it and clearing keeps the act
 
 test('a reload before blur preserves the previous calculation without adding digits to the list', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setDistance(400, 'preset');
   app.editTarget('seconds', '88');
   app.finishTarget();
@@ -596,7 +616,7 @@ test('a reload before blur preserves the previous calculation without adding dig
 
 test('quick pace uses one repetition and adjustments leave the workout unchanged', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.chooseLane(2);
   app.setDistance(400);
   app.setCount(8);
@@ -631,7 +651,7 @@ test('quick pace uses one repetition and adjustments leave the workout unchanged
 
 test('pace calculator supports private favorites, history, reload and standalone links', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setDistance(425.1);
   app.changeView('pace', true);
   assert.equal(app.paceForm.value.distance, '0.4251');
@@ -686,7 +706,7 @@ test('pace adjustments update editable fields, respect drafts and persist the re
 });
 
 test('continuous laps keep the corner and lap count across lanes, independent of series', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setCount(6);
   app.setDistance(600);
   app.toggleOptimization();
@@ -716,7 +736,7 @@ test('continuous laps keep the corner and lap count across lanes, independent of
 
 test('lap plans survive a reload, favorites and links with a single continuous distance', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.chooseLane(1);
   app.setLapMode(true);
   app.setLaps(5);
@@ -749,7 +769,7 @@ test('lap plans survive a reload, favorites and links with a single continuous d
 });
 
 test('continuous laps ignore invalid hidden drafts and respect the distance limit', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setDistance('');
   app.setCount('');
   app.setLapMode(true);
@@ -763,7 +783,7 @@ test('continuous laps ignore invalid hidden drafts and respect the distance limi
 });
 
 test('series preview locates the first finish and shows laps per repetition', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   assert.equal(app.planDistance.value, '2 vueltas + 300 m por repetición');
   assert.equal(app.planFinish.value, 'Primera meta en la curva superior · lado izquierdo.');
   app.setStart(app.corners.value[3]);
@@ -773,7 +793,7 @@ test('series preview locates the first finish and shows laps per repetition', ()
 });
 
 test('a dragged start stays on the same part of the bend when switching lanes', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   app.setLapMode(true);
   app.setLaps(5);
   app.setStart(320);
@@ -788,7 +808,7 @@ test('a dragged start stays on the same part of the bend when switching lanes', 
 });
 
 test('a dragged start uses the new lane calibration without changing any reference', () => {
-  const app = usePlanner(browser(), assert.fail);
+  const app = openTraining();
   const anchors = app.state.calibration[2];
   anchors[0].fraction = (anchors[0].fraction + 0.5) % 1;
   anchors[0].measured = true;
@@ -861,7 +881,7 @@ test('switching tabs with an incomplete input clears the stale result and allows
 
 test('the kilometer mode can switch directly to laps or series without losing either plan', () => {
   const runtime = browser();
-  const app = usePlanner(runtime, assert.fail);
+  const app = openTraining(runtime);
   app.setCount(6);
   app.setDistance(400);
   app.setLapMode(true);

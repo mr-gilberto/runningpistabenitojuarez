@@ -1,6 +1,7 @@
 import { computed, reactive, ref, watch } from './vendor/vue.esm-browser.prod.js';
-import { convert, danielsTraining, distances, heartRate, predict } from './vendor/running-formulas/index.js';
-import { methods, racePace, raceTime, raceValues } from './race-calculator.js';
+import { convert, danielsTraining, heartRate, predict } from './vendor/running-formulas/index.js';
+import { methods, presetMark, racePresets, racePace, raceTime, raceValues } from './race-calculator.js?v=km-table';
+import { popular, raceRows, tableOptions, tableViews } from './race-table.js';
 import { paceFields, readField, stepPaceField } from './pace-calculator.js?v=pace-tabs';
 import { loadRaceOptions, persistRaceOptions } from './persistence.js?v=times';
 import { pickerColumns, pickerValue, wheelText } from './value-picker.js?v=mouse';
@@ -13,6 +14,31 @@ const labels = {
   interval: 'Intervalos', repetition: 'Repeticiones', CV: 'Velocidad crítica',
   vLT: 'Umbral de lactato', vVO2: 'VO₂ máx.',
 };
+const methodHelp = {
+  mcmillan: 'McMillan estima tus tiempos en otras distancias y te da ritmos para entrenar.',
+  daniels: 'Daniels usa tu resultado para calcular un índice de rendimiento llamado VDOT y estimar tus ritmos.',
+  riegel: 'Riegel estima cuánto cambia tu tiempo al correr otra distancia. Solo muestra tiempos de carrera.',
+};
+const definitions = {
+  CV: 'Ritmo que separa un esfuerzo fuerte y sostenible de otro que te fatiga más rápido.',
+  vLT: 'Ritmo a partir del cual el lactato empieza a acumularse más rápido en la sangre.',
+  vVO2: 'Ritmo al que tu cuerpo alcanza su consumo máximo de oxígeno.',
+  recovery_jogs: 'Trote muy suave después de un esfuerzo.',
+  easy_runs: 'Carrera cómoda que te permite conversar.',
+  long_runs: 'Carrera larga para practicar cómo sostener el esfuerzo.',
+  'steady-state_runs': 'Paso constante, algo más rápido que un trote cómodo.',
+  double: 'Dos sesiones de umbral en un día. Es una práctica avanzada.',
+  tempo_runs: 'Tramo continuo a un paso exigente pero controlado.',
+  tempo_intervals: 'Tramos de tempo con descansos cortos.',
+  cruise: 'Tramos a un ritmo cercano al umbral, con pausas breves.',
+  marathon: 'Paso estimado para completar los 42.195 km.',
+  threshold: 'Esfuerzo exigente y estable que puedes sostener durante un tramo prolongado.',
+  interval: 'Tramos intensos con pausas para recuperar el aliento.',
+  repetition: 'Tramos cortos y rápidos con recuperación amplia.',
+  speed: 'Tramos rápidos con una pausa entre cada uno.',
+  sprint: 'Esfuerzos muy cortos a gran velocidad.',
+};
+const unitNames = { pace: 'Minutos por kilómetro', kmh: 'Kilómetros por hora', mile: 'Minutos por milla', mph: 'Millas por hora' };
 const groups = [
   ['Resistencia', 'endurance', ['recovery_jogs', 'easy_runs', 'long_runs']],
   ['Ritmos sostenidos', 'stamina', ['steady-state_runs', 'double', 'tempo_runs', 'tempo_intervals', 'cruise']],
@@ -22,9 +48,7 @@ const intervals = [
   ['Velocidad', 'speed', [0.4, 0.6, 0.8, 1, 1.2, 1.6]],
   ['Sprint', 'sprint', [0.1, 0.2, 0.3, 0.4, 0.6]],
 ];
-const markDistances = distances.filter(km => km >= 0.4);
-const popular = [1, 1.609344, 5, 10, 21.0975, 42.195];
-const initialPins = [0.4, 3, 15];
+const eventNames = Object.fromEntries(racePresets.filter(item => item.name).map(item => [item.km, item.name]));
 const units = { pace: 'min/km', kmh: 'km/h', mile: 'min/mi', mph: 'mph' };
 
 function decimal(text) {
@@ -34,7 +58,7 @@ function decimal(text) {
 function localOptions() {
   const saved = loadRaceOptions(window);
   const options = reactive({
-    pins: Array.isArray(saved?.pins) ? distances.filter(d => saved.pins.includes(d) && !popular.includes(d)) : [...initialPins],
+    ...tableOptions(saved),
     profile: saved?.profile === 'speedster' ? 'speedster' : 'endurance_monster',
     age: '', rest: '', max: '', unit: 'pace', amount: '', score: '', imperial: saved?.imperial === true,
   });
@@ -58,9 +82,7 @@ export default {
       return error ? null : predict(props.form.method, distance, time, targetError ? distance : target, props.form.detailed);
     });
     const goal = computed(() => values.value.targetError ? null : result.value?.goal);
-    const all = ref(false);
-    const rows = computed(() => (result.value?.races ?? []).filter(({ distance }) =>
-      all.value || popular.includes(distance) || options.pins.includes(distance) || distance === values.value.distance));
+    const rows = computed(() => raceRows(result.value, values.value, props.form.method, props.form.detailed, options));
     function pin(km) {
       if (options.pins.includes(km)) options.pins = options.pins.filter(n => n !== km);
       else options.pins.push(km);
@@ -71,7 +93,7 @@ export default {
       const value = props.form.input === id ? props.form.value : text === '—' ? '' : text;
       return {
         ...field, value, label: id === 'time' ? 'Tiempo' : 'Ritmo',
-        unit: id === 'time' && value.split(':').length < 3 ? 'min:seg' : field.unit,
+        unit: id === 'time' ? (value.split(':').length < 3 ? 'min:seg' : 'h:min:seg') : field.unit,
         adjustments: props.adjustments(field.steps, delta => stepPaceField(id, value, delta) !== null),
       };
     }));
@@ -90,13 +112,15 @@ export default {
       const value = stepPaceField(id, current.value, delta);
       if (value !== null) props.edit({ input: id, value }, 'step');
     }
-    function distanceChange(key, distance) {
+    const reference = computed(() => racePresets.find(item => item.km === values.value.distance));
+    const usingAverage = computed(() => reference.value && values.value.time === readField('time', reference.value.time));
+    function selectPreset(preset) {
       wheel.value = '';
-      const patch = { [key]: String(distance) };
-      if (key === 'distance' && distance === values.value.target && !values.value.error) {
-        patch.target = props.form.distance;
-      }
-      props.edit(patch, 'preset');
+      props.edit(presetMark(preset, props.form), 'preset');
+    }
+    function selectTarget(km) {
+      wheel.value = '';
+      props.edit({ target: String(km) }, 'preset');
     }
     watch(() => props.form.distance, () => { wheel.value = ''; });
     watch(() => props.form.value, () => {
@@ -134,8 +158,8 @@ export default {
         options.amount = value;
       },
     });
-    return { methods, labels, distances, markDistances, popular, options, values, result, goal, all, rows, pin, fields, adjust,
-      wheel, columns, toggleWheel, pick, distanceChange, training, groups, intervals, interval,
+    return { methods, methodHelp, labels, definitions, unitNames, eventNames, popular, tableViews, options, values, result, goal, rows, pin, fields, adjust,
+      wheel, columns, toggleWheel, pick, racePresets, reference, usingAverage, selectPreset, selectTarget, training, groups, intervals, interval,
       heart, conversions, converted, conversionInput, units, raceTime, showPace, paceUnit, range };
   },
 };

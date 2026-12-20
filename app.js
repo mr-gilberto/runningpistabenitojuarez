@@ -5,7 +5,7 @@ import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=time-unit
 import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=time-units';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
 import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints, stepPicker } from './value-picker.js?v=mouse';
-import { usePlanner } from './planner.js?v=times';
+import { usePlanner } from './planner.js?v=km-table';
 import { favoritesKey } from './persistence.js?v=times';
 import { useAnalytics } from './site-usage.js?v=times';
 
@@ -694,7 +694,7 @@ function setup() {
 }
 
 const raceTool = defineAsyncComponent({
-  loader: () => import('./race-planner.js'),
+  loader: () => import('./race-planner.js?v=km-table'),
   loadingComponent: { template: '<p class="panel pace-tool" role="status">Cargando fórmulas…</p>' },
   errorComponent: { template: '<p class="panel pace-tool" role="alert">No se pudieron cargar las fórmulas. Recarga la página.</p>' },
 });

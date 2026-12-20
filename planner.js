@@ -2,7 +2,7 @@ import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
 import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, formatMeters, formatSeconds, formatTime, formatTrackDistance, lapSplits, lookupTarget, mod, stepTarget } from './core.js';
 import { adjacentStation, cornerStations, defaultCalibration, describeTrackPoint, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
-import { exampleRace, methods, readRace } from './race-calculator.js';
+import { exampleRace, methods, readRace } from './race-calculator.js?v=km-table';
 import { calculatePace, paceClock, paceFields, paceFieldError, paceResult, stepPaceField } from './pace-calculator.js?v=pace-tabs';
 import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs } from './preferences.js?v=times';
 import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js?v=times';
@@ -202,6 +202,13 @@ export function usePlanner(browser, notify) {
     meterOffset.value = 0;
   }
 
+  function paceFromRun() {
+    const { distance, seconds } = run.value;
+    return calculatePace({
+      mode: 'pace', distance: (distance / 1000).toFixed(4), time: paceClock(seconds, true),
+    }).entry;
+  }
+
   function loadLocal() {
     try {
       const saved = browser.localStorage.getItem(storageKey);
@@ -214,6 +221,7 @@ export function usePlanner(browser, notify) {
       notify('No se pudo recuperar la sesión guardada.');
     }
     restore(example());
+    Object.assign(prefs.value, { view: 'pace', calculation: paceFromRun() });
     return recentWorkouts([], null);
   }
 
@@ -544,10 +552,7 @@ export function usePlanner(browser, notify) {
     raceDraft.value = null;
     if (view === 'times') prefs.value.race ??= { ...exampleRace };
     if (view === 'pace' && (fromTraining || !prefs.value.calculation)) {
-      const { distance, seconds } = run.value;
-      prefs.value.calculation = calculatePace({
-        mode: 'pace', distance: (distance / 1000).toFixed(4), time: paceClock(seconds, true),
-      }).entry;
+      prefs.value.calculation = paceFromRun();
     }
     // A seconds draft belongs to the repetition field, which is hidden in km mode.
     if (draft.editing === 'seconds') Object.assign(draft, { editing: '', error: '' });
