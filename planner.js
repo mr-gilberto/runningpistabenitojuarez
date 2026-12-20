@@ -2,9 +2,10 @@ import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
 import { DEFAULT_PLAN, LAP_LENGTHS, buildDistanceSession, formatTime, lapSplits, lookupTarget, mod } from './core.js';
 import { cornerStations, defaultCalibration, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
+import { calculatePace, paceClock, paceFields, paceFieldError } from './pace-calculator.js';
 import { readPreferences, DISTANCE_GROUPS } from './preferences.js';
 import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js';
-import { describeWorkout, recentWorkouts, sameWorkout, workout } from './recent-workouts.js';
+import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js';
 
 function example() {
   return {
@@ -22,6 +23,32 @@ export function usePlanner(browser, notify) {
   let slideOrigin;
   const prefs = computed(() => state.preferences);
   const paces = computed(() => prefs.value.view === 'paces');
+  const calculator = computed(() => prefs.value.view === 'pace');
+  const onTrack = computed(() => !calculator.value && !paces.value);
+  const paceDraft = ref(null);
+  const paceForm = computed(() => paceDraft.value ?? prefs.value.calculation);
+  const calculation = computed(() => calculatePace(paceForm.value));
+  const calculatorFields = computed(() => {
+    const form = paceForm.value;
+    if (!form) return [];
+    return paceFields.map(field => {
+      const result = field.id === form.mode;
+      const value = result ? calculation.value?.entry[field.id] ?? '' : form[field.id];
+      const unit = field.id === 'time' && !/^\d+:\d\d:/.test(value) ? 'min:seg' : field.unit;
+      return { ...field, result, value, unit, error: result ? '' : paceFieldError(field.id, value) };
+    }).sort((a, b) => Number(a.result) - Number(b.result));
+  });
+  const calculationHint = computed(() => {
+    if (!calculation.value) return 'Completa los otros dos campos.';
+    const { mode, distance, time, pace } = calculation.value.entry;
+    if (mode === 'pace') return distance + ' km en ' + time;
+    if (mode === 'time') return distance + ' km a ' + pace + ' min/km';
+    return time + ' a ' + pace + ' min/km';
+  });
+  const trainingPace = computed(() => {
+    const seconds = Math.round(calculation.value?.pace);
+    return seconds > 0 && seconds < 6000 ? formatTime(seconds) : '';
+  });
   const table = computed(() => PACE_TABLES[prefs.value.paceTable ?? 0]);
   const km = computed(() => prefs.value.view === 'km');
   const length = computed(() => LAP_LENGTHS[state.plan.lane]);
@@ -78,9 +105,12 @@ export function usePlanner(browser, notify) {
     const { target } = session.value.plan;
     return target.mode === 'seconds' ? target.seconds : distanceValid.value ? +row.value.seconds.toFixed(3) : '';
   });
+  const repetitionTime = computed(() => draft.editing !== 'seconds' && secondsValue.value >= 60
+    ? paceClock(secondsValue.value) : secondsValue.value);
 
   function restore(data) {
     Object.assign(state, data);
+    paceDraft.value = null;
     const { distance, distanceCount } = prefs.value;
     Object.assign(draft, { distance, count: distanceCount, editing: '', error: '' });
     meterOffset.value = 0;
@@ -115,11 +145,12 @@ export function usePlanner(browser, notify) {
   }));
   const currentFavorite = computed(() => {
     if (paces.value) return { view: 'paces', key: table.value.key };
+    if (calculator.value) return calculation.value?.entry;
     return validTime.value ? workout(state) : null;
   });
-  const favoriteKeys = computed(() => new Set(savedFavorites.value.map(item => JSON.stringify(item))));
+  const favoriteKeys = computed(() => new Set(savedFavorites.value.map(workoutKey)));
   function isFavorite(entry) {
-    return favoriteKeys.value.has(JSON.stringify(entry));
+    return favoriteKeys.value.has(workoutKey(entry));
   }
   function refreshFavorites() {
     savedFavorites.value = loadFavorites(browser);
@@ -137,6 +168,17 @@ export function usePlanner(browser, notify) {
 
   function loadLink() {
     const params = new URLSearchParams(browser.location.hash.slice(1));
+    if (params.has('pace')) {
+      const result = calculatePace({ ...Object.fromEntries(params), mode: params.get('solve') });
+      if (!result) {
+        notify('El enlace de pace no es válido.');
+        return false;
+      }
+      paceDraft.value = null;
+      Object.assign(prefs.value, { view: 'pace', calculation: result.entry });
+      past.value = history.update(result.entry, 'switch');
+      return true;
+    }
     const index = PACE_TABLES.findIndex(item => item.key === params.get('ritmos'));
     if (index >= 0) {
       Object.assign(prefs.value, { view: 'paces', paceTable: index });
@@ -164,13 +206,18 @@ export function usePlanner(browser, notify) {
   function shareParams() {
     if (paces.value) return new URLSearchParams({ ritmos: table.value.key });
     history.settle();
+    if (calculator.value) {
+      const { mode, distance, time, pace } = calculation.value.entry;
+      return new URLSearchParams({ solve: mode, distance, time, pace });
+    }
     const data = snapshot();
     delete data.preferences.customDistances;
+    delete data.preferences.calculation;
     return new URLSearchParams({ session: JSON.stringify(data) });
   }
 
   function save(action) {
-    if (action !== 'clear' && !paces.value && validTime.value) {
+    if (action !== 'clear' && !paces.value && currentFavorite.value) {
       past.value = history.update(workout(state), action);
     }
     const data = { ...snapshot(), recents: past.value };
@@ -180,6 +227,11 @@ export function usePlanner(browser, notify) {
   }
 
   function recall(entry) {
+    if (entry.view === 'pace') {
+      paceDraft.value = null;
+      Object.assign(prefs.value, { view: 'pace', calculation: entry });
+      return save('switch');
+    }
     if (entry.view === 'paces') {
       history.settle();
       prefs.value.view = 'paces';
@@ -265,7 +317,7 @@ export function usePlanner(browser, notify) {
       draft.error = '';
       save('draft');
     } catch {
-      draft.error = mode === 'pace' ? 'Escribe el ritmo como 5:30 o 530.' : 'Escribe entre 0.1 y 36,000 segundos por repetición.';
+      draft.error = mode === 'pace' ? 'Escribe el ritmo como 5:30 o 530.' : 'Escribe el tiempo en minutos y segundos o solo en segundos. Por ejemplo, 1:30 o 90.';
     }
   }
 
@@ -286,8 +338,38 @@ export function usePlanner(browser, notify) {
     save();
   }
 
-  function changeView(view) {
+  function editCalculation(id, value) {
+    paceDraft.value = { ...paceForm.value, [id]: value };
+  }
+
+  function finishCalculation() {
+    if (!paceDraft.value || !calculation.value) return;
+    prefs.value.calculation = calculation.value.entry;
+    paceDraft.value = null;
+    save();
+  }
+
+  function setCalculationField(id, value) {
+    editCalculation(id, value);
+    finishCalculation();
+  }
+
+  function applyPace() {
+    if (!trainingPace.value) return;
+    const lookup = lookupTarget('pace', trainingPace.value);
+    restore({ preferences: { ...prefs.value, view: 'all', lookup } });
+    save('switch');
+  }
+
+  function changeView(view, fromTraining = false) {
     if (view === prefs.value.view) return;
+    paceDraft.value = null;
+    if (view === 'pace' && (fromTraining || !prefs.value.calculation)) {
+      const { distance, seconds } = run.value;
+      prefs.value.calculation = calculatePace({
+        mode: 'pace', distance: (distance / 1000).toFixed(4), time: paceClock(seconds, true),
+      }).entry;
+    }
     // A seconds draft belongs to the repetition field, which is hidden in km mode.
     if (draft.editing === 'seconds') Object.assign(draft, { editing: '', error: '' });
     history.settle();
@@ -309,6 +391,8 @@ export function usePlanner(browser, notify) {
     state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS,
     shortcuts, distanceGroups: DISTANCE_GROUPS, presets, custom, recent, meterOffset,
     paces, table, tables: PACE_TABLES, selectTable,
+    calculator, onTrack, paceFields, paceForm, calculatorFields, calculation, calculationHint, trainingPace, repetitionTime,
+    editCalculation, finishCalculation, setCalculationField, applyPace,
     walkMode, walkMax, walkLimit, blockedWalk, requiredLimit, setWalkMode, allowWalk,
     session, row, countValid, distanceValid, validRoute, validTime, shortRun, splitLength,
     runMeters, totalMeters, totalSeconds, lapSeconds, splits, paceValue, secondsValue,

@@ -439,8 +439,8 @@ test('a finish identifies the target time and uses repetition numbers only on th
   const start = { kind: 'start', starts: [1] };
   const finish = { kind: 'finish', finishes: [1] };
   assert.deepEqual(checkpointLabel(start, rows[0], false, true), { title: 'Salida', lines: ['0:00'] });
-  assert.deepEqual(checkpointLabel(finish, rows[0], false, true), { title: 'Meta · 1,000 m', lines: ['3:30 · 210 s'] });
-  assert.deepEqual(checkpointLabel(finish, rows[0], false, true, true), { title: 'Meta', lines: ['3:30 · 210 s'] });
+  assert.deepEqual(checkpointLabel(finish, rows[0], false, true), { title: 'Meta · 1,000 m', lines: ['3:30'] });
+  assert.deepEqual(checkpointLabel(finish, rows[0], false, true, true), { title: 'Meta', lines: ['3:30 · 1,000 m'] });
   assert.deepEqual(checkpointLabel(finish, rows[0], false, false, true), { title: 'Meta', lines: ['1,000 m'] });
   assert.equal(checkpointLabel(finish, rows[0], true, true).title, 'Meta · Rep. 1');
   assert.equal(checkpointLabel({ ...finish, finishes: [1, 2] }, rows[1], true, true).title, 'Meta · 2 reps.');

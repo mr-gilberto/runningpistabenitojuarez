@@ -1,4 +1,4 @@
-import { formatMeters, formatSeconds, formatTime, formatTrackDistance, mod } from './core.js';
+import { formatMeters, formatDuration, formatTime, formatTrackDistance, mod } from './core.js';
 
 export function runDistanceText(meters) {
   return formatMeters(meters) + (meters === 1 ? ' m corrido' : ' m corridos');
@@ -48,7 +48,7 @@ export function checkpointLabel(stop, row, overview, validTime, compact = false)
   const distance = formatMeters(row.distance) + ' m';
   if (start) return { title: title + suffix, lines: validTime ? ['0:00'] : [] };
   const showDistance = validTime && !compact && !overview;
-  const target = validTime ? formatTime(row.seconds) + ' · ' + formatSeconds(row.seconds) + ' s' : distance;
+  const target = validTime ? formatDuration(row.seconds) + (compact && !overview ? ' · ' + distance : '') : distance;
   return { title: title + suffix + (showDistance ? ' · ' + distance : ''), lines: [target] };
 }
 

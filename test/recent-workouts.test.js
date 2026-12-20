@@ -52,8 +52,8 @@ test('the history highlights the field used by the coach and includes its equiva
   const pace = describeWorkout(entry);
   assert.equal(pace.title, '4 × 400 m');
   assert.equal(pace.target, '4:00/km');
-  assert.equal(pace.equivalent, '96 s por rep.');
+  assert.equal(pace.equivalent, '1:36 por rep.');
   const fixed = describeWorkout({ ...entry, lookup: { mode: 'seconds', seconds: 90 } });
-  assert.equal(fixed.target, '90 s');
+  assert.equal(fixed.target, '1:30');
   assert.equal(fixed.equivalent, '3:45/km');
 });

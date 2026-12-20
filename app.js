@@ -1,5 +1,5 @@
 import { createApp, computed, nextTick, onMounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
-import { formatMeters, formatSeconds, formatTime, formatTrackDistance } from './core.js';
+import { formatMeters, formatDuration, formatTime, formatTrackDistance } from './core.js';
 import { TRACES, DEFAULT_CORNER, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint, initialFromRunStart } from './map.js';
 import { renderTrackMap, renderPreviewPosition } from './map-view.js';
 import { finishCue, walkInstruction } from './map-presentation.js';
@@ -39,7 +39,7 @@ function setup() {
   }
 
   const planner = usePlanner(window, notify);
-  const { state, prefs, session, km, paces, length, anchors, validRoute, setStart, save } = planner;
+  const { state, prefs, session, km, paces, calculator, onTrack, length, anchors, validRoute, setStart, save } = planner;
   const shareUrl = ref('');
   async function share() {
     const url = new URL(location.href);
@@ -47,7 +47,8 @@ function setup() {
     try {
       await navigator.clipboard.writeText(url.href);
       shareUrl.value = '';
-      notify(paces.value ? 'Enlace a la tabla de ritmos copiado.' : 'Enlace copiado. Incluye el recorrido y el ritmo.');
+      notify(paces.value ? 'Enlace a la tabla de ritmos copiado.' : calculator.value
+        ? 'Enlace al cálculo de pace copiado.' : 'Enlace copiado. Incluye el recorrido y el ritmo.');
     } catch {
       shareUrl.value = url.href;
       await nextTick();
@@ -96,7 +97,7 @@ function setup() {
   let drag = null;
 
   function drawMap() {
-    if (paces.value || !$('track-map')?.clientWidth) return;
+    if (!onTrack.value || !$('track-map')?.clientWidth) return;
     if (!km.value && !validRoute.value) {
       $('point-detail').hidden = true;
       return;
@@ -151,13 +152,13 @@ function setup() {
     const saved = planner.recall(item.entry);
     chooseRun(!km.value && prefs.value.distanceCount > 1 ? 1 : 0);
     if (saved) notify(item.title + ' · ' + item.target + ' · ' + item.details, 1800);
-    if (paces.value) window.scrollTo(0, 0);
+    if (!onTrack.value) window.scrollTo(0, 0);
   }
 
   function removeRecent() {
     $('recent-dialog').close();
     const saved = planner.clearRecents();
-    $('training-title').focus({ preventScroll: true });
+    $(onTrack.value ? 'training-title' : 'history').focus({ preventScroll: true });
     if (saved) notify('Historial borrado. Conservas el cálculo actual.');
   }
 
@@ -257,20 +258,26 @@ function setup() {
   }
 
   watch(progress, distance => {
-    if (paces.value || (distance === 0 && !km.value)) return;
+    if (!onTrack.value || (distance === 0 && !km.value)) return;
     renderPreviewPosition({ plan: state.plan, session: session.value, calibration: state.calibration, distance, calculator: !km.value });
   }, { flush: 'post' });
-  watch([paces, km, length, validRoute, () => prefs.value.distance, () => prefs.value.distanceCount,
+  watch([onTrack, km, length, validRoute, () => prefs.value.distance, () => prefs.value.distanceCount,
     () => prefs.value.optimize, planner.walkMode, () => prefs.value.walkLimit, () => prefs.value.kilometers, anchors], () => {
     resetPlayback();
     activePoint.value = '';
     selection.value = !km.value && prefs.value.distanceCount > 1 ? 1 : 0;
     mapAction.value = null;
   }, { immediate: true });
-  watch([session, anchors, selection, activePoint, playing, km, nextKilometer, paces, planner.validTime, validRoute, () => prefs.value.showTicks,
+  watch([session, anchors, selection, activePoint, playing, km, nextKilometer, onTrack, planner.validTime, validRoute, () => prefs.value.showTicks,
     () => prefs.value.kilometers], drawMap, { flush: 'post' });
-  watch(paces, () => { if (expanded.value) toggleExpanded(); });
-  watch(state, () => { shareUrl.value = ''; });
+  watch(onTrack, () => {
+    if (expanded.value) {
+      expanded.value = false;
+      $('track-map').setAttribute('viewBox', '0 0 1148 1393');
+    }
+  });
+  watch(calculator, () => window.scrollTo(0, 0));
+  watch([state, planner.paceForm], () => { shareUrl.value = ''; });
 
   function startCalibration() {
     const distance = anchorDistance.value;
@@ -384,6 +391,9 @@ function setup() {
 
   onMounted(() => {
     const handle = $('initial-start-handle');
+    const track = $('track-map');
+    // Programmatic focus on a draggable SVG element can match :focus-visible even on tap.
+    track.addEventListener('pointerdown', () => track.classList.add('pointer-focus'), true);
     // Some mobile browsers ignore touch-action on SVG groups and start scrolling mid-drag.
     handle.addEventListener('touchstart', event => {
       if (!mapAction.value && event.touches.length === 1 && event.cancelable) event.preventDefault();
@@ -410,6 +420,7 @@ function setup() {
       }
     });
     document.addEventListener('keydown', event => {
+      track.classList.remove('pointer-focus');
       if ($('recent-dialog').open) return;
       if (event.key === 'Escape') {
         finishDrag(null, true);
@@ -433,7 +444,7 @@ function setup() {
   });
 
   return {
-    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatSeconds, formatTime,
+    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatDuration, formatTime,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
     laneBreakdown, backToTraining, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, previewTime, nextPass, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,

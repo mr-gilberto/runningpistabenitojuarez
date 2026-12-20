@@ -50,7 +50,12 @@ export function validateTarget(raw) {
 }
 
 export function lookupTarget(mode, value) {
-  if (mode === 'seconds') return validateTarget({ mode, seconds: Number(value) });
+  if (mode === 'seconds') {
+    const text = String(value).trim().replace(',', '.');
+    const clock = /^(\d{1,3}):([0-5]\d(?:\.\d+)?)$/.exec(text);
+    const seconds = clock ? Number(clock[1]) * 60 + Number(clock[2]) : Number(text);
+    return validateTarget({ mode, seconds });
+  }
   // Numeric phone keyboards often lack a colon. Accept 530 as well as 5:30.
   let pace = String(value).trim().replace(/[.,]/, ':');
   if (/^\d{3,4}$/.test(pace)) pace = pace.slice(0, -2) + ':' + pace.slice(-2);
@@ -184,6 +189,7 @@ export function lapSplits({ distance, seconds }, length) {
 const formatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
 export const formatMeters = value => formatter.format(Math.abs(value) < 1e-8 ? 0 : value);
 export const formatSeconds = seconds => formatter.format(Math.round(seconds * 10) / 10);
+export const formatDuration = seconds => Math.round(seconds * 10) >= 600 ? formatTime(seconds) : formatSeconds(seconds) + ' s';
 export function formatTrackDistance(distance, length) {
   const laps = Math.floor(distance / length);
   const remainder = mod(distance, length);

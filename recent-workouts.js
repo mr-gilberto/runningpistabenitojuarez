@@ -1,5 +1,6 @@
-import { LAP_LENGTHS, formatMeters, formatSeconds, formatTime, parsePace, validateTarget } from './core.js';
+import { LAP_LENGTHS, formatMeters, formatDuration, formatTime, parsePace, validateTarget } from './core.js';
 import { readPreferences } from './preferences.js';
+import { calculatePace } from './pace-calculator.js';
 
 const LIMIT = 8;
 const EDIT_PAUSE = 2500;
@@ -8,6 +9,7 @@ const EDIT_PAUSE = 2500;
 // restoring a workout must never roll back a calibration or change the theme.
 export function workout({ plan, preferences }) {
   const { distance, distanceCount, view, kilometers, lookup, optimize, walkMode, walkLimit } = preferences;
+  if (view === 'pace') return preferences.calculation;
   const target = lookup ?? plan.target;
   const entry = {
     lane: plan.lane, start: plan.start,
@@ -26,6 +28,7 @@ export function workout({ plan, preferences }) {
 export function readWorkout(value) {
   try {
     const { lane, start, view, distance, distanceCount, kilometers } = value;
+    if (view === 'pace') return calculatePace(value)?.entry;
     if (!Number.isInteger(lane) || !Number.isFinite(start) || start < 0 || !(start < LAP_LENGTHS[lane])) return;
     const preferences = readPreferences({ ...value, lookup: validateTarget(value.lookup) });
     if (view === 'km') {
@@ -48,16 +51,23 @@ export function readRecents(raw) {
   return items;
 }
 
-export const sameWorkout = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Switching which field is calculated doesn't create a different result.
+export const workoutKey = entry => JSON.stringify(entry?.view === 'pace'
+  ? [entry.view, entry.distance, entry.time, entry.pace] : entry);
+export const sameWorkout = (a, b) => workoutKey(a) === workoutKey(b);
 
 export function describeWorkout(entry) {
+  if (entry.view === 'pace') return {
+    entry, title: entry.distance + ' km', details: 'Calculadora de pace',
+    target: entry.pace + '/km', equivalent: entry.time + ' en total',
+  };
   const { lookup, distance, distanceCount, kilometers, view, lane, start, optimize, walkMode, walkLimit } = entry;
   const pace = lookup.mode === 'pace' ? parsePace(lookup.pace) : lookup.seconds * 1000 / distance;
   const seconds = view === 'km' ? kilometers * pace / 1000
     : lookup.mode === 'seconds' ? lookup.seconds : distance * pace / 1000;
   const title = view === 'km' ? kilometers / 1000 + ' km' : distanceCount + ' × ' + formatMeters(distance) + ' m';
   const paceText = formatTime(Math.round(pace)) + '/km';
-  const time = view === 'km' ? formatTime(seconds) : formatSeconds(seconds) + ' s';
+  const time = view === 'km' ? formatTime(seconds) : formatDuration(seconds);
   const bySeconds = view !== 'km' && lookup.mode === 'seconds';
   const target = bySeconds ? time : paceText;
   const equivalent = bySeconds ? paceText : time + (view === 'km' ? ' en total' : ' por rep.');

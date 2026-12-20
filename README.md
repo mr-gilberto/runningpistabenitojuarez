@@ -4,7 +4,7 @@
 
 ## Leer los parciales
 
-En **Calculadora**, elige el carril, la distancia por repetición y el ritmo. Una **repetición** es el intervalo completo de entrenamiento. Una **vuelta** es un circuito del carril elegido. El resumen muestra la distancia y el tiempo de carrera de todas las repeticiones, además del tiempo objetivo por vuelta. Si la repetición es más corta que una vuelta, muestra el tiempo para llegar a la meta.
+En **Entrenamiento**, elige el carril, la distancia por repetición y el ritmo. Una **repetición** es el intervalo completo de entrenamiento. Una **vuelta** es un circuito del carril elegido. El resumen muestra la distancia y el tiempo de carrera de todas las repeticiones, además del tiempo objetivo por vuelta. Si la repetición es más corta que una vuelta, muestra el tiempo para llegar a la meta.
 
 En un navegador nuevo se abre el ejemplo de **2 × 1,000 m a 3:30 min/km** en el carril interior. Son 7 minutos de carrera en total. **Restablecer** recupera el ejemplo y conserva las referencias físicas de la pista.
 
@@ -14,11 +14,19 @@ En el interior, estos son los pasos de cada repetición.
 
 | Distancia | Tramo | Parcial | Cronómetro |
 | --- | --- | --- | --- |
-| 350 m | 350 m | 1:13.5 (73.5 s) | 1:13.5 |
-| 700 m | 350 m | 1:13.5 (73.5 s) | 2:27 |
-| 1,000 m | 300 m | 1:03 (63 s) | 3:30 |
+| 350 m | 350 m | 1:13.5 | 1:13.5 |
+| 700 m | 350 m | 1:13.5 | 2:27 |
+| 1,000 m | 300 m | 1:03 | 3:30 |
 
 **Parcial** indica cuánto debe durar ese tramo. **Cronómetro** es lo que debes ver en el cronómetro al pasar por esa distancia. Reinicia el cronómetro al comenzar cada repetición. Los tiempos se calculan con la precisión original y se redondean a décimas al mostrarlos. Si el intervalo mide menos de una vuelta, la tabla señala cada 100 m y el tramo final. Hasta 100 m muestra solo el tiempo de meta.
+
+### Calcular el pace
+
+En **Pace**, elige el dato que buscas y completa los otros dos. La distancia se expresa en kilómetros. Por ejemplo, 0.4 km en 1:30 equivalen a 3:45 min/km. Para el tiempo puedes escribir `25:00`, `2500` o `1:30:00`. Los atajos de 21K y 42K corresponden a 21.0975 y 42.195 km.
+
+**Calcular pace** en Entrenamiento carga la distancia y el tiempo de una repetición. En la vista por kilómetro carga el recorrido completo. **Usar en Entrenamiento** aplica solo el ritmo redondeado al segundo por kilómetro. Al abrir la pestaña **Pace** recuperas tu último cálculo. Al compartirlo, el enlace incluye únicamente los datos de la calculadora.
+
+### Otras vistas
 
 **Por kilómetro** usa el mismo ritmo para una carrera continua. La tabla se calcula desde la salida hasta el final de la distancia elegida.
 
@@ -28,14 +36,14 @@ En celular, **Parciales** junto al objetivo lleva a la tabla. El resumen permane
 
 ### Volver a un cálculo
 
-Toca **Guardar** junto al título del entrenamiento, del recorrido por kilómetro o de la tabla de ritmos. Abre **Favoritos** en la barra superior y toca una fila para recuperarla. La estrella añade o quita un favorito, también desde **Recientes**.
+Abre **Historial** en la barra superior para ver los últimos ocho cálculos en **Recientes**. Toca **Guardar** junto al título de cualquier vista para conservar la selección en **Favoritos**. Abre **Favoritos** en la barra superior y toca una fila para recuperarla. La estrella añade o quita un favorito, también desde **Recientes**.
 
 Los favoritos se guardan solo en este navegador. Se conservan al borrar el historial de la app y quedan fuera de los enlaces compartidos. Si borras los datos del sitio en tu navegador, también se borran los favoritos.
 
 Cuando ya hay un cálculo anterior, el resumen ofrece dos accesos.
 
 - **Anterior** intercambia el cálculo actual y el anterior con un toque. Sirve para alternar entre dos ritmos mientras estás en la pista.
-- **Recientes** muestra hasta ocho cálculos anteriores. Cada fila destaca el ritmo o los segundos que escribiste y muestra su equivalencia. Al tocarla recuperas la distancia, las repeticiones, el objetivo, el carril, la salida y la opción de caminata. También puedes recuperar una carrera continua.
+- **Recientes** muestra hasta ocho cálculos anteriores. Cada fila destaca el ritmo o el tiempo que escribiste y muestra su equivalencia. Al tocarla recuperas la distancia, las repeticiones, el objetivo, el carril, la salida y la opción de caminata. También puedes recuperar una carrera continua.
 
 La app agrupa los ajustes rápidos y conserva la calibración actual. El historial se guarda en este navegador y queda fuera de los enlaces compartidos. **Borrar historial** conserva el cálculo abierto.
 
@@ -58,11 +66,11 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Ajusta **Repeticiones** entre 1 y 50 con los botones o el teclado. En pantallas grandes también hay deslizadores. Al cambiar la distancia o el carril se conserva el número de repeticiones.
 - En **Metros por repetición**, usa − y + para ajustar de 50 en 50 m o escribe de 1 a 10,000 m con hasta un decimal. Las flechas ajustan 1 m y con Shift ajustan 10 m. El deslizador suma o resta hasta 100 m y vuelve al centro al soltarlo.
 - **Atajos** permite cambiar las distancias disponibles entre Base, 10K, 21K y 42K. La elección solo cambia los botones. Cada grupo incluye una vuelta del carril seleccionado. Las longitudes medidas son 350 m en el interior, 357 m en el medio y 364 m en el exterior.
-- En **Ritmo objetivo**, escribe `5:30` o `530` para indicar cinco minutos y medio. También puedes escribir los segundos en **Tiempo por repetición** para obtener el ritmo. El último dato editado se mantiene al cambiar los metros.
+- En **Ritmo objetivo**, escribe `5:30` o `530` para indicar cinco minutos y medio. En **Tiempo por repetición** puedes escribir `1:30` o `90`. Los tiempos de un minuto o más se muestran en minutos y segundos. El último dato editado se mantiene al cambiar los metros.
 - **Animar recorrido** o **Animar todo** mueve al corredor por las repeticiones. Puedes pausar, continuar o volver a animar. Cambiar metros, cantidad, carril o salida reinicia la simulación. La carrera siempre va en sentido antihorario.
 - **Compartir** copia el enlace del entrenamiento, con el ritmo, el carril, la salida y las referencias. Las sesiones antiguas conservan sus datos originales.
 
-Por ejemplo, 200 m en 40 s equivalen a 3:20 min/km. Cuatro repeticiones suman 2:40 de carrera. A 5:30 min/km, los mismos 200 m toman 66 s.
+Por ejemplo, 200 m en 40 s equivalen a 3:20 min/km. Cuatro repeticiones suman 2:40 de carrera. A 5:30 min/km, los mismos 200 m toman 1:06.
 
 ### Optimizar la ruta
 
@@ -96,7 +104,7 @@ El plano toma como referencia la [vista satelital del Deportivo Benito Juárez](
 
 El rectángulo de juego mide aproximadamente 90.4 × 59.7 m dentro de la superficie azul de 94 × 63 m. La cancha queda unos 1.1 m al sur del centro de la pista. Las cuatro cubiertas del lado derecho, la cubierta curva al sur, las bancas y las porterías ayudan a ubicar la salida y la meta. Se omiten los árboles para mantener los bordes visibles.
 
-La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. La etiqueta verde indica cuánto tarda cada vuelta. Si la repetición mide una vuelta o menos, indica 0:00 y las marcas visibles muestran el tiempo de paso. La bandera naranja indica el tiempo de meta en minutos y segundos y su equivalente en segundos. **Inicio habitual** recupera la esquina superior izquierda.
+La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. La etiqueta verde indica cuánto tarda cada vuelta. Si la repetición mide una vuelta o menos, indica 0:00 y las marcas visibles muestran el tiempo de paso. La bandera naranja indica el tiempo de meta. Al tocar el mapa no aparece un contorno. El uso con teclado mantiene visible el foco de cada control. **Inicio habitual** recupera la esquina superior izquierda.
 
 La franja bajo la pista muestra lo que debe marcar el cronómetro en cada vuelta y en la meta. En distancias cortas muestra los pasos cada 100 m. Deslízala para consultar más tiempos. Durante la simulación se resalta el siguiente paso y el reloj se reinicia en cada repetición. Las caminatas quedan fuera del reloj.
 
@@ -118,7 +126,7 @@ Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kil
 
 La app usa una separación básica de modelo, vista y modelo de vista.
 
-- `core.js`, `map.js` y `playback.js` calculan sesiones, parciales, posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo.
+- `core.js`, `map.js` y `playback.js` calculan sesiones, parciales, posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
 - `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.
 - `index.html` y `styles.css` definen la vista y los temas. `map-presentation.js` y `map-view.js` distribuyen y dibujan las referencias del SVG.

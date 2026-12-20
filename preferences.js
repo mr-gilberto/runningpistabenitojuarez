@@ -1,4 +1,5 @@
 import { DEFAULT_WALK_LIMIT, MAX_WALK_LIMIT, WALK_MODES, validateTarget } from './core.js';
+import { calculatePace } from './pace-calculator.js';
 
 // The shortcuts change only the buttons, never the session.
 export const DISTANCE_GROUPS = [
@@ -15,6 +16,7 @@ export function readPreferences(raw, fallbackDistance = 100) {
   const data = raw && typeof raw === 'object' ? raw : {};
   const distance = validDistance(data.distance) ? data.distance : validDistance(fallbackDistance) ? fallbackDistance : 100;
   const recent = Array.isArray(data.customDistances) ? data.customDistances.slice(0, 20) : [];
+  const calculation = calculatePace(data.calculation)?.entry;
   let lookup;
   if (data.lookup) {
     try { lookup = validateTarget(data.lookup); } catch { /* Older plans use their own target. */ }
@@ -27,7 +29,8 @@ export function readPreferences(raw, fallbackDistance = 100) {
     ...(WALK_MODES.includes(data.walkMode) && { walkMode: data.walkMode }),
     ...(lookup && { lookup }),
     distanceCount: Number.isInteger(data.distanceCount) && data.distanceCount >= 1 && data.distanceCount <= 50 ? data.distanceCount : 1,
-    view: data.view === 'one' ? 'all' : ['distance', 'all', 'km', 'paces'].includes(data.view) ? data.view : 'all',
+    view: data.view === 'pace' && calculation ? 'pace' : ['distance', 'all', 'km', 'paces'].includes(data.view) ? data.view : 'all',
+    ...(calculation && { calculation }),
     ...(data.paceTable === 1 && { paceTable: 1 }),
     customDistances: [...new Set([distance, ...recent].filter(value => validDistance(value) && !QUICK_DISTANCES.has(value)))].slice(0, 3),
     showTicks: typeof data.showTicks === 'boolean' ? data.showTicks : true,
