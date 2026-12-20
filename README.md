@@ -76,19 +76,29 @@ Por ejemplo, 200 m en 40 s equivalen a 3:20 min/km. Cuatro repeticiones suman 2:
 
 ### Optimizar la ruta
 
-La caminata depende de cuánto mide una vuelta en tu carril y de dónde terminas respecto a las salidas de referencia. La distancia de la repetición sirve para ubicar la meta. Si agregas una vuelta completa desde el mismo punto, terminas en el mismo lugar y la caminata es idéntica.
+Al principio sales de la meta anterior. Con dos o más repeticiones puedes activar **Optimizar ruta**. En una sesión nueva, **Automática** compara la serie completa. Busca reutilizar puntos de salida y meta con poca caminata.
 
-Por ejemplo, en el carril medio de 357 m, tanto **100 m** como **457 m** desde la salida inicial te dejan en la marca de 100 m. En ambos casos faltan 78.5 m para llegar al punto opuesto. Con un máximo de 65 m, la siguiente repetición empieza donde terminaste.
+En el carril medio de 357 m, **6 × 600 m** usa tres salidas. Las tres primeras repeticiones suman 1,800 m, cinco vueltas más 15 m. Basta una caminata de 15 m entre la tercera y la cuarta para repetir las mismas salidas. En **3 × 100 m**, la app conserva las tres salidas y evita caminar.
 
-#### Cómo elegir la siguiente salida
+Activa **Limitar caminata por descanso** si quieres fijar un tope. El control empieza en la caminata más larga de la ruta sugerida, redondeada hacia arriba al metro entero. Con 0 m siempre sales desde la última meta. Al quitar el límite, la app vuelve a comparar las opciones. El mapa muestra las indicaciones. Los parciales y el cronómetro solo cuentan la carrera.
 
-Al iniciar, cada repetición empieza en la meta anterior. Con dos o más repeticiones puedes activar **Optimizar ruta**. Elige cómo caminar entre repeticiones.
+#### Cómo compara las rutas automáticas
+
+1. La primera opción es continuar sin caminar. Para cada tamaño de grupo `k` que permita repetir una salida, calcula qué distancia separa la meta de la primera salida. Si el carril mide `L` y corres `D` por repetición, el ajuste es `redondear(k × D / L) × L − k × D`. La app cuenta solo descansos entre repeticiones.
+2. Intenta cerrar cada grupo con una caminata. Si excede el tope, prueba repartirla entre los últimos descansos del grupo o en partes iguales. Si el grupo completo supera el límite combinado, descarta esa opción. El cálculo usa décimas de metro. Una vuelta exacta permite volver a la misma salida sin caminar.
+3. Cada propuesta suma los metros a pie y asigna un costo a los puntos que hay que recordar. Si `S` cuenta las salidas distintas y `M` todas las marcas distintas de salida y meta, la puntuación es `metros a pie + min(L/8, D/4) × (S + M/2)`. Gana la puntuación más baja. En un empate se prefiere caminar menos en total y luego tener un descanso más corto a pie.
+
+Esta regla estima la comodidad de un patrón repetible. Para metas distribuidas uniformemente, la distancia media a la más cercana de dos salidas opuestas es `L/8`. El factor `D/4` reduce el peso de las referencias en repeticiones cortas. Son criterios de diseño ajustables. El cálculo compara patrones regulares y no garantiza el mínimo entre todas las secuencias posibles.
+
+#### Estrategias manuales
+
+Las sesiones que ya tenían la optimización activa conservan su estrategia. Puedes cambiarla en **Ruta entre repeticiones**. En las tres estrategias manuales, añadir una vuelta completa a la distancia deja la meta en el mismo punto.
 
 - **Ir a la salida más cercana** compara tu salida inicial con el punto opuesto de la pista. Elige la caminata más corta, hacia adelante o hacia atrás. En caso de empate prefiere la salida inicial.
 - **Volver a la salida inicial** busca el camino más corto para repetir el mismo recorrido.
 - **Caminar solo hacia adelante** usa la primera de las dos referencias que encuentres en el sentido de carrera.
 
-**Máximo por descanso** es el tope que aceptas caminar. Empieza en **65 m**. Si necesitas menos, caminas solo lo necesario. Si lo superas, caminas **0 m** y sales desde la meta anterior. La app sugiere el menor límite en metros enteros que permite la primera caminata bloqueada. Si lo aceptas, recalcula el recorrido. Nunca hay caminata antes de la primera repetición ni después de la última.
+**Máximo por descanso** es el tope que aceptas caminar. En los modos manuales empieza en **65 m** si aún no has fijado un límite. Si necesitas menos, caminas solo lo necesario. Si lo superas, caminas **0 m** y sales desde la meta anterior. La app sugiere el menor límite en metros enteros que permite la primera caminata bloqueada. Si lo aceptas, recalcula el recorrido. Nunca hay caminata antes de la primera repetición ni después de la última.
 
 #### Ejemplo de 2 × 1,000 m
 
@@ -96,13 +106,13 @@ Con **Ir a la salida más cercana**, completas dos vueltas y un tramo final. Las
 
 | Carril | Marca de meta | Caminata mínima a una referencia | Con el tope de 65 m |
 | --- | ---: | --- | --- |
-| Interior · 350 m | 300 m | Avanza 50 m a la salida inicial | Caminas 50 m |
-| Medio · 357 m | 286 m | Avanza 71 m a la salida inicial | Sales desde la meta |
-| Exterior · 364 m | 272 m | Retrocede 90 m al punto opuesto, en 182 m | Sales desde la meta |
+| Interior · 350 m | 300 m | 50 m a la salida inicial | Caminas 50 m |
+| Medio · 357 m | 286 m | 71 m a la salida inicial | Sales desde la meta |
+| Exterior · 364 m | 272 m | 90 m al punto opuesto, en 182 m | Sales desde la meta |
 
 En el exterior, volver a la salida inicial requiere avanzar 92 m. El punto opuesto queda 2 m más cerca. Si eliges **Volver a la salida inicial**, la app calcula los 92 m y vuelve a comprobar tu límite.
 
-#### Cómo se calcula
+#### Cómo se calcula la caminata manual
 
 1. Toma la salida inicial como marca 0. Si la vuelta mide `L`, la repetición empieza en la marca `S` y corres `D` metros, la meta queda en `F = (S + D) mod L`. El resto de la división ubica el punto dentro de la vuelta.
 2. Para cada referencia permitida `R`, calcula los metros al avanzar `(R − F) mod L` y al retroceder `(F − R) mod L`. Los restos siempre quedan entre 0 y `L`, sin incluir `L`. Elige el menor recorrido que permita el modo seleccionado.
@@ -125,10 +135,10 @@ Con la salida más cercana y un límite de 65 m, la distancia total incluye lo q
 | Carrera | Caminata entre repeticiones | Distancia total |
 | --- | --- | --- |
 | 1 × 100 m | Ninguna | 100 m |
-| 2 × 150 m | Avanza 28.5 m hasta la marca de 178.5 m | 328.5 m |
-| 2 × 200 m | Retrocede 21.5 m hasta la marca de 178.5 m | 421.5 m |
-| 2 × 300 m | Avanza 57 m hasta tu salida | 657 m |
-| 4 × 100 m | Retrocede 21.5 m solo antes de la tercera repetición | 421.5 m |
+| 2 × 150 m | 28.5 m | 328.5 m |
+| 2 × 200 m | 21.5 m | 421.5 m |
+| 2 × 300 m | 57 m | 657 m |
+| 4 × 100 m | 21.5 m antes de la tercera repetición | 421.5 m |
 
 En **4 × 100 m**, la primera meta queda en la marca de 100 m. Como 78.5 m superan el tope, la segunda salida queda ahí mismo. La segunda meta queda en 200 m y ahora basta con retroceder 21.5 m hasta la marca de 178.5 m. Por eso dos descansos consecutivos pueden tener caminatas distintas.
 
@@ -166,7 +176,7 @@ Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kil
 
 La app usa una separación básica de modelo, vista y modelo de vista.
 
-- `core.js`, `map.js` y `playback.js` calculan sesiones, parciales, posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo.
+- `route-optimizer.js` compara patrones de caminata sin depender de Vue ni del navegador. `core.js` construye la sesión y calcula los parciales. `map.js` y `playback.js` calculan posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
 - `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.
 - `index.html` y `styles.css` definen la vista y los temas. `map-presentation.js` y `map-view.js` distribuyen y dibujan las referencias del SVG.
@@ -224,4 +234,4 @@ La revisión de interfaz en Chrome usó contextos aislados para conservar los da
 
 La matriz de cálculo contrasta 3,240 sesiones con una fórmula acumulada independiente: tres carriles, ambos sentidos, tres recuperaciones, salidas desplazadas, doce distancias y cinco objetivos por ritmo o segundos. El tiempo total suma solo el esfuerzo de las series; no incluye descansos ni el regreso a la salida. Las pruebas de persistencia comprueban que un fallo de almacenamiento conserva el enlace compartido y que los ajustes inactivos no se pierden al guardar.
 
-Las pruebas de repeticiones comprueban N × distancia, las posiciones de cada inicio y llegada en los tres carriles y la conservación de N al cambiar metros. Las pruebas de optimización verifican las tres estrategias, el límite de cada caminata, ambas referencias, los empates y las salidas desplazadas. Un cálculo independiente en decímetros revisa 535,500 repeticiones al combinar todas las posiciones posibles de cada carril con 50 repeticiones. Las pruebas de animación comprueban las transiciones entre caminata y carrera, las pausas y la parada exacta en la meta.
+Las pruebas de repeticiones comprueban N × distancia, las posiciones de cada inicio y llegada en los tres carriles y la conservación de N al cambiar metros. Las pruebas de optimización verifican el modo automático, las tres estrategias manuales, el límite de cada caminata, ambas referencias, los empates y las salidas desplazadas. Un cálculo independiente en decímetros revisa 535,500 repeticiones al combinar todas las posiciones posibles de cada carril con 50 repeticiones. Las pruebas de animación comprueban las transiciones entre caminata y carrera, las pausas y la parada exacta en la meta.

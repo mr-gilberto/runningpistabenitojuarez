@@ -22,7 +22,7 @@ export function workout({ plan, preferences }) {
     return { ...entry, view: 'km', kilometers };
   }
   return { ...entry, view: 'all', distance, distanceCount, optimize,
-    ...(optimize && { walkMode: walkMode ?? 'nearest', walkLimit }) };
+    ...(optimize && { walkMode, walkLimit }) };
 }
 
 export function readWorkout(value) {
@@ -74,8 +74,8 @@ export function describeWorkout(entry) {
   const details = [['Interior', 'Medio', 'Exterior'][lane]];
   if (start) details.push('Salida a ' + formatMeters(start) + ' m');
   if (optimize) {
-    const strategy = { nearest: 'Más cercana', origin: 'Al inicio', forward: 'Adelante' }[walkMode];
-    details.push(strategy + ' · hasta ' + walkLimit + ' m');
+    const strategy = { auto: 'Automática', nearest: 'Más cercana', origin: 'Al inicio', forward: 'Adelante' }[walkMode];
+    details.push(strategy + (walkLimit === null ? '' : ' · hasta ' + walkLimit + ' m'));
   }
   return { entry, title, target, equivalent, details: details.join(' · ') };
 }

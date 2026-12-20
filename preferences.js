@@ -15,6 +15,10 @@ const validDistance = value => typeof value === 'number' && Number.isFinite(valu
 export function readPreferences(raw, fallbackDistance = 100) {
   const data = raw && typeof raw === 'object' ? raw : {};
   const distance = validDistance(data.distance) ? data.distance : validDistance(fallbackDistance) ? fallbackDistance : 100;
+  // Older links with optimization already on used the nearest reference.
+  const walkMode = WALK_MODES.includes(data.walkMode) ? data.walkMode : data.optimize === true ? 'nearest' : 'auto';
+  const legacyDefault = !data.walkMode && walkMode === 'auto' && data.walkLimit === DEFAULT_WALK_LIMIT;
+  const hasLimit = !legacyDefault && Number.isInteger(data.walkLimit) && data.walkLimit >= 0 && data.walkLimit <= MAX_WALK_LIMIT;
   const recent = Array.isArray(data.customDistances) ? data.customDistances.slice(0, 20) : [];
   const calculation = calculatePace(data.calculation)?.entry;
   let lookup;
@@ -25,8 +29,8 @@ export function readPreferences(raw, fallbackDistance = 100) {
     distance,
     ...(DISTANCE_GROUPS.some(group => group.name === data.shortcuts) && { shortcuts: data.shortcuts }),
     optimize: data.optimize === true,
-    walkLimit: Number.isInteger(data.walkLimit) && data.walkLimit >= 0 && data.walkLimit <= MAX_WALK_LIMIT ? data.walkLimit : DEFAULT_WALK_LIMIT,
-    ...(WALK_MODES.includes(data.walkMode) && { walkMode: data.walkMode }),
+    walkMode,
+    walkLimit: hasLimit ? data.walkLimit : null,
     ...(lookup && { lookup }),
     distanceCount: Number.isInteger(data.distanceCount) && data.distanceCount >= 1 && data.distanceCount <= 50 ? data.distanceCount : 1,
     view: data.view === 'pace' && calculation ? 'pace' : ['distance', 'all', 'km', 'paces'].includes(data.view) ? data.view : 'all',

@@ -1,6 +1,8 @@
+import { optimizeRoute } from './route-optimizer.js';
+
 export const LAP_LENGTHS = [350, 357, 364];
 export const DEFAULT_WALK_LIMIT = 65;
-export const WALK_MODES = ['nearest', 'origin', 'forward'];
+export const WALK_MODES = ['auto', 'nearest', 'origin', 'forward'];
 export const MAX_WALK_LIMIT = Math.max(...LAP_LENGTHS);
 export const DEFAULT_PLAN = {
   lane: 1,
@@ -90,7 +92,7 @@ export function buildSession(raw) {
   return calculateSession(validatePlan(raw));
 }
 
-function calculateSession(plan, { oppositeOffset, walkLimit = 0, walkMode } = {}) {
+function calculateSession(plan, { walkAt, walkLimit = 0 } = {}) {
   const length = LAP_LENGTHS[plan.lane];
   const pace = plan.target.mode === 'pace' ? parsePace(plan.target.pace) : null;
   const rows = [];
@@ -101,8 +103,7 @@ function calculateSession(plan, { oppositeOffset, walkLimit = 0, walkMode } = {}
   plan.blocks.forEach((block, blockIndex) => {
     for (let repetition = 0; repetition < block.count; repetition++) {
       // The athlete is already at the first start. Only connect consecutive runs.
-      const requestedWalk = rows.length && walkMode
-        ? walkingOffset(origin - plan.start, length, walkMode, oppositeOffset) : 0;
+      const requestedWalk = rows.length && walkAt ? walkAt(rows.length, origin - plan.start) : 0;
       const approach = Math.abs(requestedWalk) <= walkLimit + 1e-8 ? requestedWalk : 0;
       const walkDistance = Math.abs(approach);
       const start = approach ? mod(origin + approach, length) : origin;
@@ -161,15 +162,25 @@ function walkingOffset(distance, length, mode, oppositeOffset = length / 2) {
 }
 
 export function buildDistanceSession(plan, distance, count, optimize = false, {
-  walkLimit = DEFAULT_WALK_LIMIT, walkMode = 'nearest', oppositeOffset,
+  walkMode = 'nearest', walkLimit = walkMode === 'auto' ? null : DEFAULT_WALK_LIMIT, oppositeOffset,
 } = {}) {
   const validated = validatePlan({ ...plan, direction: DEFAULT_PLAN.direction, blocks: [{ count, distance }], recovery: { mode: 'stay', distance: plan.recovery.distance } });
   const length = LAP_LENGTHS[validated.lane];
   if (optimize && !WALK_MODES.includes(walkMode)) throw new Error('Elige una opción de caminata.');
-  const limit = optimize ? numberIn(walkLimit, 0, MAX_WALK_LIMIT, 'Revisa el límite de caminata.') : 0;
-  const session = calculateSession(validated, { oppositeOffset, walkLimit: limit, walkMode: optimize ? walkMode : null });
+  let route, walkAt;
+  if (optimize) {
+    if (walkMode === 'auto' && walkLimit === null) walkLimit = length / 2;
+    numberIn(walkLimit, 0, MAX_WALK_LIMIT, 'Revisa el límite de caminata.');
+    if (walkMode === 'auto') {
+      route = optimizeRoute(length, distance, count, walkLimit);
+      walkAt = index => route.walks[index];
+    } else {
+      walkAt = (_, position) => walkingOffset(position, length, walkMode, oppositeOffset);
+    }
+  }
+  const session = calculateSession(validated, { walkAt, walkLimit });
   const reference = nearestFinishReference(session.rows.at(-1).finish - validated.start, length, oppositeOffset);
-  return { ...session, reference };
+  return { ...session, reference, ...(route && { autoRoute: { startCount: route.startCount, maxWalk: route.maxWalk } }) };
 }
 
 // Each repetition starts its own clock. Derive every pass from the unrounded

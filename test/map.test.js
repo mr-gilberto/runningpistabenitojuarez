@@ -468,7 +468,7 @@ test('dragging any repeat keeps its finish, elapsed time and walk connected in a
   for (const [lane, length] of LAP_LENGTHS.entries()) {
     const anchors = defaultAnchors(lane);
     for (const distance of [100, 200, 400, 1000, length, 1600.5]) {
-      for (const walkMode of [null, 'nearest', 'origin', 'forward']) {
+      for (const walkMode of [null, 'auto', 'nearest', 'origin', 'forward']) {
         const build = start => buildDistanceSession({ ...DEFAULT_PLAN, lane, start }, distance, 5,
           !!walkMode, { walkMode, walkLimit: 75 });
         const original = build(75);
@@ -485,6 +485,18 @@ test('dragging any repeat keeps its finish, elapsed time and walk connected in a
         }
       }
     }
+  }
+});
+
+test('dragging an automatic cycle preserves offsets on an asymmetric track', () => {
+  const anchors = [{ distance: 0, fraction: 0 }, { distance: 165, fraction: .5 }];
+  const build = start => buildDistanceSession({ ...DEFAULT_PLAN, start }, 600, 6, true,
+    { walkMode: 'auto', walkLimit: 5, oppositeOffset: mirroredStartOffset(start, 357, anchors) });
+  const session = build(137);
+  for (const { index } of session.rows) {
+    const moved = build(initialFromRunStart(session, index, 15, anchors));
+    assert.equal(moved.rows[index].start, 15);
+    assert.equal(moved.walk.distance, 25);
   }
 });
 

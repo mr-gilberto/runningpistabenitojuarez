@@ -251,6 +251,57 @@ test('short repeats show the goal, intermediate 100 m passes and the last partia
   assert.deepEqual(app.splits.value.map(s => s.at), [100, 200, 300, 350]);
 });
 
+test('automatic walks and the optional cap survive favorites, recents, reload and sharing', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.chooseLane(1);
+  app.setCount(6);
+  app.setDistance(600, 'preset');
+  app.prefs.value.optimize = true;
+  app.save();
+  assert.equal(app.walkMode.value, 'auto');
+  assert.equal(app.walkLimit.value, null);
+  assert.equal(app.session.value.walk.distance, 15);
+  app.toggleFavorite();
+  app.limitWalk(true);
+  assert.equal(app.walkLimit.value, 15);
+  app.prefs.value.walkLimit = 5;
+  app.save();
+  assert.equal(app.session.value.walk.distance, 25);
+  assert.equal(app.blockedWalk.value, undefined);
+  const shared = usePlanner(browser(null, '#' + app.shareParams()), () => {});
+  assert.equal(shared.walkMode.value, 'auto');
+  assert.equal(shared.walkLimit.value, 5);
+  assert.equal(shared.session.value.walk.distance, 25);
+  shared.prefs.value.walkLimit = 0;
+  assert.equal(shared.session.value.walk, null);
+  shared.limitWalk(false);
+  assert.equal(shared.session.value.walk.distance, 15);
+  const copy = usePlanner(runtime, assert.fail);
+  assert.equal(copy.walkLimit.value, 5);
+  assert.match(copy.favorites.value[0].details, /Automática$/);
+  copy.recall(copy.favorites.value[0].entry);
+  assert.equal(copy.walkLimit.value, null);
+  assert.equal(copy.session.value.walk.distance, 15);
+  assert.match(copy.recent.value[0].details, /Automática · hasta 5 m/);
+  copy.recall(copy.recent.value[0].entry);
+  assert.equal(copy.session.value.walk.distance, 25);
+});
+
+test('the manual default does not impose a limit on automatic routes', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.prefs.value.optimize = true;
+  app.setWalkMode('nearest');
+  assert.equal(app.walkLimit.value, 65);
+  app.setWalkMode('auto');
+  assert.equal(app.walkLimit.value, null);
+  app.prefs.value.walkLimit = 0;
+  app.setWalkMode('forward');
+  assert.equal(app.walkLimit.value, 0);
+  app.setWalkMode('auto');
+  assert.equal(app.walkLimit.value, 0);
+});
+
 test('the walking prompt offers the smallest whole-meter cap and saves the strategy', () => {
   const app = usePlanner(browser(), assert.fail);
   app.setDistance(400);

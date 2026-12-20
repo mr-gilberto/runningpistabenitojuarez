@@ -276,21 +276,38 @@
             <template v-if="!km && prefs.distanceCount > 1 && validRoute">
               <p v-if="!prefs.optimize">La siguiente repetición empieza en tu meta.</p>
               <div v-else class="walk-options">
-                <label>Entre repeticiones
+                <label>Ruta entre repeticiones
                   <select id="walk-mode" :value="walkMode" @change="setWalkMode($event.target.value)">
+                    <option value="auto">Automática</option>
                     <option value="nearest">Ir a la salida más cercana</option>
                     <option value="origin">Volver a la salida inicial</option>
                     <option value="forward">Caminar solo hacia adelante</option>
                   </select>
                 </label>
-                <p v-if="walkMode !== 'origin'">Usa tu salida inicial o el punto opuesto.</p>
-                <label class="walk-limit" for="walk-limit">Máximo por descanso <strong>{{ walkLimit }} m</strong></label>
-                <input id="walk-limit" type="range" min="0" :max="walkMax" :value="walkLimit" @input="prefs.walkLimit = +$event.target.value" @change="save"
-                  :aria-valuetext="walkLimit + ' metros'" :style="{ '--progress': walkLimit / walkMax * 100 + '%' }">
-                <p v-if="blockedWalk">La repetición {{ blockedWalk.index + 1 }} empieza en la meta anterior. Caminar {{ formatMeters(Math.abs(blockedWalk.requestedWalk)) }} m supera tu límite.</p>
-                <button v-if="blockedWalk" class="allow-walk" @click="allowWalk">Subir el límite a {{ requiredLimit }} m</button>
-                <p v-if="session.walk">Caminas {{ formatMeters(session.walk.distance) }} m en total. El cronómetro solo suma la carrera.</p>
-                <p v-else-if="!blockedWalk">Ya llegas a la salida de la siguiente repetición. No necesitas caminar.</p>
+                <template v-if="session.autoRoute">
+                  <p id="auto-summary" role="status">
+                    <strong>{{ session.autoRoute.startCount === 1 ? 'Una sola salida' : session.autoRoute.startCount + ' puntos de salida' }}</strong>
+                    <span v-if="session.walk"> · {{ formatMeters(session.walk.distance) }} m a pie en total</span>
+                    <span v-else> · Sin caminata</span>
+                  </p>
+                  <label class="walk-limit optional-limit">
+                    <input id="limit-walk" type="checkbox" :checked="walkLimit !== null" @change="limitWalk($event.target.checked)">
+                    Limitar caminata por descanso
+                    <strong v-if="walkLimit !== null">{{ walkLimit }} m</strong>
+                  </label>
+                </template>
+                <template v-else>
+                  <p v-if="walkMode !== 'origin'">Usa tu salida inicial o el punto opuesto.</p>
+                  <label class="walk-limit" for="walk-limit">Máximo por descanso <strong>{{ walkLimit }} m</strong></label>
+                </template>
+                <input v-if="walkLimit !== null" id="walk-limit" type="range" min="0" :max="walkMax" :value="walkLimit" @input="prefs.walkLimit = +$event.target.value" @change="save"
+                  aria-label="Máximo por descanso" :aria-valuetext="walkLimit + ' metros'" :style="{ '--progress': walkLimit / walkMax * 100 + '%' }">
+                <template v-if="!session.autoRoute">
+                  <p v-if="blockedWalk">La repetición {{ blockedWalk.index + 1 }} empieza en la meta anterior. Caminar {{ formatMeters(Math.abs(blockedWalk.requestedWalk)) }} m supera tu límite.</p>
+                  <button v-if="blockedWalk" class="allow-walk" @click="allowWalk">Subir el límite a {{ requiredLimit }} m</button>
+                  <p v-if="session.walk">Caminas {{ formatMeters(session.walk.distance) }} m en total. El cronómetro solo suma la carrera.</p>
+                  <p v-else-if="!blockedWalk">Ya llegas a la salida de la siguiente repetición. No necesitas caminar.</p>
+                </template>
               </div>
             </template>
           </div>

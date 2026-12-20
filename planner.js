@@ -1,5 +1,5 @@
 import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
-import { DEFAULT_PLAN, LAP_LENGTHS, buildDistanceSession, formatTime, lapSplits, lookupTarget, mod } from './core.js';
+import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, formatTime, lapSplits, lookupTarget, mod } from './core.js';
 import { cornerStations, defaultCalibration, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
 import { calculatePace, paceClock, paceFields, paceFieldError, stepPaceField } from './pace-calculator.js';
@@ -57,13 +57,17 @@ export function usePlanner(browser, notify) {
   const corners = computed(() => cornerStations(state.plan.lane, length.value, anchors.value));
   const corner = computed(() => corners.value.indexOf(state.plan.start));
   const opposite = computed(() => mirroredStartOffset(state.plan.start, length.value, anchors.value));
-  const walkMode = computed(() => prefs.value.walkMode ?? 'nearest');
+  const walkMode = computed(() => prefs.value.walkMode);
   const walkMax = computed(() => {
     const longestArc = Math.max(opposite.value, length.value - opposite.value);
-    if (walkMode.value === 'origin') return Math.ceil(length.value / 2);
+    if (walkMode.value === 'auto' || walkMode.value === 'origin') return Math.ceil(length.value / 2);
     return Math.ceil(walkMode.value === 'forward' ? longestArc : longestArc / 2);
   });
-  const walkLimit = computed(() => Math.min(prefs.value.walkLimit, walkMax.value));
+  const walkLimit = computed(() => {
+    const limit = prefs.value.walkLimit;
+    if (limit === null && walkMode.value === 'auto') return null;
+    return Math.min(limit ?? DEFAULT_WALK_LIMIT, walkMax.value);
+  });
   const session = computed(() => {
     const { lookup, distance, distanceCount, optimize } = prefs.value;
     const target = lookup ?? state.plan.target;
@@ -329,7 +333,11 @@ export function usePlanner(browser, notify) {
 
   function setWalkMode(mode) {
     prefs.value.walkMode = mode;
-    prefs.value.walkLimit = walkLimit.value;
+    save();
+  }
+
+  function limitWalk(enabled) {
+    prefs.value.walkLimit = enabled ? Math.ceil(session.value.autoRoute.maxWalk) : null;
     save();
   }
 
@@ -393,7 +401,7 @@ export function usePlanner(browser, notify) {
     paces, table, tables: PACE_TABLES, selectTable,
     calculator, onTrack, paceFields, paceForm, calculatorFields, calculation, calculationHint, repetitionTime,
     editCalculation, finishCalculation, setCalculationField, adjustCalculation,
-    walkMode, walkMax, walkLimit, blockedWalk, requiredLimit, setWalkMode, allowWalk,
+    walkMode, walkMax, walkLimit, blockedWalk, requiredLimit, setWalkMode, limitWalk, allowWalk,
     session, row, countValid, distanceValid, validRoute, validTime, shortRun, splitLength,
     runMeters, totalMeters, totalSeconds, lapSeconds, splits, paceValue, secondsValue,
     editTarget, finishTarget, setCount, setDistance, stepDistance, adjustMeters,

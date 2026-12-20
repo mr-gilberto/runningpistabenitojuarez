@@ -162,6 +162,9 @@ export function mirroredStartOffset(start, length, anchors) {
 // may have snapped the runner to the opposite side of a calibrated lane.
 export function initialFromRunStart(session, index, station, anchors) {
   const { plan, rows, length } = session;
+  // Automatic cycles are measured along the lane. Their starts translate
+  // together even when the calibrated drawing is not symmetric.
+  if (session.autoRoute) return mod(station - rows[index].start + plan.start, length);
   let reference = index;
   while (reference > 0 && !rows[reference].walkDistance) reference--;
   const base = rows[reference].start;
