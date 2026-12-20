@@ -6,7 +6,7 @@ import { finishCue, walkInstruction } from './map-presentation.js';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
 import { usePlanner } from './planner.js';
 import { favoritesKey } from './persistence.js';
-import { useAnalytics } from './site-usage.js';
+import { useAnalytics } from './site-usage.js?v=ccb627e';
 
 const $ = id => document.getElementById(id);
 
