@@ -5,6 +5,7 @@ import { renderTrackMap, renderPreviewPosition } from './map-view.js';
 import { finishCue, walkInstruction } from './map-presentation.js';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
 import { usePlanner } from './planner.js';
+import { favoritesKey } from './persistence.js';
 
 const $ = id => document.getElementById(id);
 
@@ -115,13 +116,34 @@ function setup() {
   }
 
   const confirmingClear = ref(false);
-  function openRecent() {
+  const showFavorites = ref(false);
+  const listMessage = ref('');
+  const savedItems = computed(() => showFavorites.value ? planner.favorites.value : planner.recent.value);
+  const favorited = computed(() => planner.isFavorite(planner.currentFavorite.value));
+  function selectList(favorites) {
+    showFavorites.value = favorites;
+    confirmingClear.value = false;
+    listMessage.value = '';
+    $('recent-list').scrollTop = 0;
+  }
+  function openRecent(favorites = false) {
     pause();
     message.value = '';
     planner.settleWorkout();
-    confirmingClear.value = false;
+    selectList(favorites);
     $('recent-dialog').showModal();
-    $('recent-list').scrollTop = 0;
+  }
+
+  function changeFavorite(entry = planner.currentFavorite.value, index = 0) {
+    const stored = planner.toggleFavorite(entry);
+    const text = !stored ? 'No se pudo actualizar Favoritos. Revisa el almacenamiento del navegador.'
+      : planner.isFavorite(entry) ? 'Guardado en Favoritos.' : 'Se quitó de Favoritos.';
+    if (!$('recent-dialog').open) return notify(text, stored ? 2000 : 5000);
+    listMessage.value = text;
+    if (stored && showFavorites.value) nextTick(() => {
+      const buttons = $('recent-list').querySelectorAll('.favorite-toggle');
+      (buttons[index] || buttons[index - 1] || $('close-list')).focus({ preventScroll: true });
+    });
   }
 
   function useRecent(item) {
@@ -129,6 +151,7 @@ function setup() {
     const saved = planner.recall(item.entry);
     chooseRun(!km.value && prefs.value.distanceCount > 1 ? 1 : 0);
     if (saved) notify(item.title + ' · ' + item.target + ' · ' + item.details, 1800);
+    if (paces.value) window.scrollTo(0, 0);
   }
 
   function removeRecent() {
@@ -396,6 +419,9 @@ function setup() {
       }
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { finishDrag(null, true); pause(); } });
+    window.addEventListener('storage', event => {
+      if (event.key === favoritesKey || event.key === null) planner.refreshFavorites();
+    });
     window.addEventListener('hashchange', () => {
       finishDrag(null, true);
       if (planner.loadLink()) resetPlayback();
@@ -408,7 +434,7 @@ function setup() {
 
   return {
     ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatSeconds, formatTime,
-    openRecent, useRecent, removeRecent, confirmingClear,
+    openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
     laneBreakdown, backToTraining, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, previewTime, nextPass, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
     startCalibration, resetCalibration,

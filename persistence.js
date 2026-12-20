@@ -1,8 +1,33 @@
 import { DEFAULT_PLAN, LAP_LENGTHS, validatePlan } from './core.js';
 import { defaultCalibration, upgradeDefaultAnchors, upgradeOffsetStart, validateAnchors } from './map.js';
 import { readPreferences } from './preferences.js';
+import { readWorkout } from './recent-workouts.js';
+import { PACE_TABLES } from './pace-tables.js';
 
 export const storageKey = 'pista-bj-session-v1';
+export const favoritesKey = 'pista-bj-favorites-v1';
+
+// Favorites outlive the recent history and never enter the shareable session.
+export function loadFavorites(runtime) {
+  try {
+    const raw = JSON.parse(runtime.localStorage.getItem(favoritesKey));
+    if (!Array.isArray(raw)) return [];
+    const entries = new Map();
+    for (const value of raw) {
+      const table = value?.view === 'paces' && PACE_TABLES.find(item => item.key === value.key);
+      const entry = table ? { view: 'paces', key: table.key } : readWorkout(value);
+      if (entry) entries.set(JSON.stringify(entry), entry);
+    }
+    return [...entries.values()];
+  } catch { return []; }
+}
+
+export function persistFavorites(runtime, entries) {
+  try {
+    runtime.localStorage.setItem(favoritesKey, JSON.stringify(entries));
+    return true;
+  } catch { return false; }
+}
 
 export function readPackage(text, { local = false } = {}) {
   if (text.length > 24000) throw new Error('El enlace contiene demasiados datos.');

@@ -23,23 +23,27 @@ export function workout({ plan, preferences }) {
     ...(optimize && { walkMode: walkMode ?? 'nearest', walkLimit }) };
 }
 
+export function readWorkout(value) {
+  try {
+    const { lane, start, view, distance, distanceCount, kilometers } = value;
+    if (!Number.isInteger(lane) || !Number.isFinite(start) || start < 0 || !(start < LAP_LENGTHS[lane])) return;
+    const preferences = readPreferences({ ...value, lookup: validateTarget(value.lookup) });
+    if (view === 'km') {
+      if (kilometers !== preferences.kilometers) return;
+    } else if (view !== 'all' || distanceCount !== preferences.distanceCount) return;
+    if (view !== 'km' || preferences.lookup.mode === 'seconds') {
+      if (distance !== preferences.distance || !Number.isInteger(distance * 10)) return;
+    }
+    return workout({ plan: { lane, start }, preferences });
+  } catch { /* Skip a damaged entry without losing the current session. */ }
+}
+
 export function readRecents(raw) {
   if (!Array.isArray(raw)) return [];
   const items = [];
   for (const value of raw.slice(0, LIMIT)) {
-    try {
-      const { lane, start, view, distance, distanceCount, kilometers } = value;
-      if (!Number.isInteger(lane) || !Number.isFinite(start) || start < 0 || !(start < LAP_LENGTHS[lane])) continue;
-      const preferences = readPreferences({ ...value, lookup: validateTarget(value.lookup) });
-      if (view === 'km') {
-        if (kilometers !== preferences.kilometers) continue;
-      } else if (view !== 'all' || distanceCount !== preferences.distanceCount) continue;
-      if (view !== 'km' || preferences.lookup.mode === 'seconds') {
-        if (distance !== preferences.distance || !Number.isInteger(distance * 10)) continue;
-      }
-      const entry = workout({ plan: { lane, start }, preferences });
-      if (!items.some(item => sameWorkout(item, entry))) items.push(entry);
-    } catch { /* Skip a damaged entry without losing the current session. */ }
+    const entry = readWorkout(value);
+    if (entry && !items.some(item => sameWorkout(item, entry))) items.push(entry);
   }
   return items;
 }

@@ -3,7 +3,7 @@ import { DEFAULT_PLAN, LAP_LENGTHS, buildDistanceSession, formatTime, lapSplits,
 import { cornerStations, defaultCalibration, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
 import { readPreferences, DISTANCE_GROUPS } from './preferences.js';
-import { persistSession, readPackage, storageKey } from './persistence.js';
+import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js';
 import { describeWorkout, recentWorkouts, sameWorkout, workout } from './recent-workouts.js';
 
 function example() {
@@ -107,6 +107,33 @@ export function usePlanner(browser, notify) {
     const active = workout(state);
     return past.value.filter(item => !sameWorkout(item, active)).map(describeWorkout);
   });
+  const savedFavorites = ref(loadFavorites(browser));
+  const favorites = computed(() => savedFavorites.value.map(entry => {
+    if (entry.view !== 'paces') return describeWorkout(entry);
+    const profile = PACE_TABLES.find(item => item.key === entry.key);
+    return { entry, title: 'Tabla de ritmos', details: '10 km en ' + profile.time, target: profile.pace + '/km' };
+  }));
+  const currentFavorite = computed(() => {
+    if (paces.value) return { view: 'paces', key: table.value.key };
+    return validTime.value ? workout(state) : null;
+  });
+  const favoriteKeys = computed(() => new Set(savedFavorites.value.map(item => JSON.stringify(item))));
+  function isFavorite(entry) {
+    return favoriteKeys.value.has(JSON.stringify(entry));
+  }
+  function refreshFavorites() {
+    savedFavorites.value = loadFavorites(browser);
+  }
+  function toggleFavorite(entry = currentFavorite.value) {
+    if (!entry) return false;
+    const entries = isFavorite(entry)
+      ? savedFavorites.value.filter(item => !sameWorkout(item, entry))
+      : [entry, ...savedFavorites.value];
+    if (!persistFavorites(browser, entries)) return false;
+    savedFavorites.value = entries;
+    history.settle();
+    return true;
+  }
 
   function loadLink() {
     const params = new URLSearchParams(browser.location.hash.slice(1));
@@ -152,7 +179,14 @@ export function usePlanner(browser, notify) {
     return stored;
   }
 
-  function recall({ lane, start, ...inputs }) {
+  function recall(entry) {
+    if (entry.view === 'paces') {
+      history.settle();
+      prefs.value.view = 'paces';
+      prefs.value.paceTable = PACE_TABLES.findIndex(item => item.key === entry.key);
+      return save();
+    }
+    const { lane, start, ...inputs } = entry;
     const preferences = readPreferences({ ...prefs.value, ...inputs });
     restore({ plan: { ...state.plan, lane, start }, preferences });
     return save('switch');
@@ -281,6 +315,7 @@ export function usePlanner(browser, notify) {
     editTarget, finishTarget, setCount, setDistance, stepDistance, adjustMeters,
     rememberDistance, slideMeters, finishSlide, changeView, chooseLane, setStart,
     resetPlan, snapshot, loadLink, shareParams, save,
+    favorites, currentFavorite, isFavorite, toggleFavorite, refreshFavorites,
     recall, clearRecents, settleWorkout: history.settle,
   };
 }

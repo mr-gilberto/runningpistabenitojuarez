@@ -20,6 +20,9 @@
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
   <div id="app" v-cloak>
+    <svg class="visually-hidden" aria-hidden="true">
+      <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z"/></symbol>
+    </svg>
     <header>
       <div class="container topbar">
         <a class="brand" href="./" aria-label="Pista BJ, inicio">
@@ -46,8 +49,11 @@
             <svg v-if="dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19m0-14-1.4 1.4M6.4 17.6 5 19"/></svg>
             <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9.1 9.1 0 0 1 10 3.3 9.1 9.1 0 1 0 20.7 14Z"/></svg>
           </button>
-          <button id="share" :disabled="!paces && !validTime" @click="share">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="12" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg>Compartir
+          <button id="favorites" aria-haspopup="dialog" aria-controls="recent-dialog" @click="openRecent(true)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>Favoritos
+          </button>
+          <button id="share" aria-label="Compartir" title="Compartir" :disabled="!paces && !validTime" @click="share">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="12" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span>Compartir</span>
           </button>
         </div>
       </div>
@@ -58,9 +64,11 @@
       <label class="share-fallback" v-if="shareUrl">Copia el enlace para compartir {{ paces ? 'la tabla de ritmos' : 'tu recorrido' }}<input id="share-url" :value="shareUrl" readonly></label>
       <section v-if="paces" class="pace-reference" aria-labelledby="reference-title">
         <div class="reference-heading">
-          <div>
-            <p class="eyebrow">Quiero Run</p>
+          <div class="heading">
             <h2 id="reference-title">Tabla de ritmos</h2>
+            <button class="text-button favorite-toggle" :aria-pressed="favorited" :title="favorited ? 'Quitar de Favoritos' : 'Guardar en Favoritos'" @click="changeFavorite()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>{{ favorited ? 'Guardado' : 'Guardar' }}
+            </button>
           </div>
           <div class="profile-picker">
             <h3 id="profile-label">¿En cuánto corres 10 km?</h3>
@@ -108,8 +116,11 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
               {{ km ? 'Por kilómetro' : 'Entrenamiento' }}
             </h2>
-            <button v-if="!km" class="text-button" @click="resetPlan" title="Restablecer el ejemplo de 2 × 1 km sin borrar tus referencias">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2.1 8"/></svg>Restablecer
+            <button class="text-button favorite-toggle" :aria-pressed="favorited" :disabled="!validTime" :title="favorited ? 'Quitar de Favoritos' : 'Guardar en Favoritos'" @click="changeFavorite()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>{{ favorited ? 'Guardado' : 'Guardar' }}
+            </button>
+            <button v-if="!km" class="text-button reset" @click="resetPlan" aria-label="Restablecer entrenamiento" title="Restablecer el ejemplo de 2 × 1 km sin borrar tus referencias">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2.1 8"/></svg><span>Restablecer</span>
             </button>
           </div>
           <fieldset class="map-options" aria-label="Carril y metros por vuelta">
@@ -241,7 +252,7 @@
               <span>Anterior</span>
               <b>{{ recent[0].title }} · {{ recent[0].target }}</b>
             </button>
-            <button class="open-recent" aria-haspopup="dialog" aria-controls="recent-dialog" @click="openRecent">
+            <button class="open-recent" aria-haspopup="dialog" aria-controls="recent-dialog" @click="openRecent()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2.1 8M12 7v5l3 2"/></svg>
               Recientes
             </button>
@@ -523,30 +534,45 @@
           </details>
         </section>
       </div>
-      <dialog id="recent-dialog" ref="historyDialog" aria-labelledby="recent-title" @click.self="$event.target.close()">
+      <dialog id="recent-dialog" ref="historyDialog" aria-labelledby="recent-title" @click.self="$event.target.close()" @close="showFavorites = false">
         <div class="recent-content">
           <div class="heading">
-            <h2 id="recent-title">Cálculos recientes</h2>
-            <button class="square" aria-label="Cerrar historial" autofocus @click="$refs.historyDialog.close()">
+            <h2 id="recent-title" class="visually-hidden">Favoritos y cálculos recientes</h2>
+            <div class="list-picker" role="group" aria-label="Mostrar cálculos">
+              <button :aria-pressed="showFavorites" @click="selectList(true)">Favoritos</button>
+              <button :aria-pressed="!showFavorites" @click="selectList(false)">Recientes</button>
+            </div>
+            <button class="square" id="close-list" aria-label="Cerrar" autofocus @click="$refs.historyDialog.close()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
             </button>
           </div>
-          <p>Elige un cálculo para volver a usarlo.</p>
+          <p v-if="savedItems.length">{{ showFavorites ? 'Toca la estrella para quitar un favorito.' : 'Toca la estrella para guardar un cálculo.' }}</p>
           <div id="recent-list">
-            <button v-for="(item, i) in recent" :key="i" @click="useRecent(item)">
-              <span><strong>{{ item.title }}</strong><small>{{ item.details }}</small></span>
-              <span><strong>{{ item.target }}</strong><small>{{ item.equivalent }}</small></span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
-            </button>
+            <div v-if="!savedItems.length" class="empty-list">
+              <p>{{ showFavorites ? 'Aquí verás los cálculos y las tablas que guardes.' : 'Aquí aparecerán tus cálculos anteriores.' }}</p>
+              <button class="text-button" v-if="showFavorites && currentFavorite" @click="changeFavorite()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>Guardar {{ paces ? 'esta tabla' : 'este cálculo' }}
+              </button>
+            </div>
+            <div class="saved-row" v-for="(item, i) in savedItems" :key="JSON.stringify(item.entry)">
+              <button class="recall" @click="useRecent(item)">
+                <span><strong>{{ item.title }}</strong><small>{{ item.details }}</small></span>
+                <span><strong>{{ item.target }}</strong><small v-if="item.equivalent">{{ item.equivalent }}</small></span>
+              </button>
+              <button class="favorite-toggle" :aria-pressed="isFavorite(item.entry)" @click="changeFavorite(item.entry, i)"
+                :aria-label="(isFavorite(item.entry) ? 'Quitar de Favoritos' : 'Guardar en Favoritos') + ' · ' + item.title + ' · ' + item.target + ' · ' + item.details">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>
+              </button>
+            </div>
           </div>
           <footer v-if="confirmingClear">
-            <p role="alert">¿Borrar el historial? Se conserva el cálculo actual.</p>
+            <p role="alert">¿Borrar el historial? Conservas tus favoritos y el cálculo actual.</p>
             <button @click="confirmingClear = false">Cancelar</button>
             <button class="clear-recent" @click="removeRecent">Sí, borrar</button>
           </footer>
           <footer v-else>
-            <p>Solo en este navegador</p>
-            <button class="text-button" @click="confirmingClear = true">Borrar historial</button>
+            <p role="status">{{ listMessage || 'Solo en este navegador' }}</p>
+            <button v-if="!showFavorites && recent.length" class="text-button" @click="confirmingClear = true">Borrar historial</button>
           </footer>
         </div>
       </dialog>

@@ -1,4 +1,4 @@
-// Quiero Run reference sheets. Preserve the printed paces separately from the
+// Preserve the reference sheets' printed paces separately from the
 // stopwatch targets: the two columns use different rounding in some rows.
 const INTERVALS = [200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000];
 

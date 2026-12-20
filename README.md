@@ -22,11 +22,15 @@ En el interior, estos son los pasos de cada repetición.
 
 **Por kilómetro** usa el mismo ritmo para una carrera continua. La tabla se calcula desde la salida hasta el final de la distancia elegida.
 
-**Ritmos** ofrece dos tablas de referencia de Quiero Run según tu marca de 10 km, de 40 o de 52–53 minutos. Cada una conserva los tiempos, los ritmos y las zonas de frecuencia cardiaca de su ficha. Consultarla deja intactos tus datos de la calculadora. Al compartir desde esta pestaña, el enlace lleva solo la referencia elegida.
+**Ritmos** ofrece dos tablas de referencia según tu marca de 10 km, de 40 o de 52–53 minutos. Cada una conserva los tiempos, los ritmos y las zonas de frecuencia cardiaca de su ficha. Consultarla deja intactos tus datos de la calculadora. Al compartir desde esta pestaña, el enlace lleva solo la referencia elegida.
 
 En celular, **Parciales** junto al objetivo lleva a la tabla. El resumen permanece visible al desplazarte y **Editar** regresa a los controles.
 
 ### Volver a un cálculo
+
+Toca **Guardar** junto al título del entrenamiento, del recorrido por kilómetro o de la tabla de ritmos. Abre **Favoritos** en la barra superior y toca una fila para recuperarla. La estrella añade o quita un favorito, también desde **Recientes**.
+
+Los favoritos se guardan solo en este navegador. Se conservan al borrar el historial de la app y quedan fuera de los enlaces compartidos. Si borras los datos del sitio en tu navegador, también se borran los favoritos.
 
 Cuando ya hay un cálculo anterior, el resumen ofrece dos accesos.
 

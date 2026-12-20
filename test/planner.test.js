@@ -2,17 +2,115 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, formatTime } from '../core.js';
 import { usePlanner } from '../planner.js';
+import { favoritesKey, storageKey } from '../persistence.js';
 
 function browser(saved = null, hash = '') {
+  const records = new Map([[storageKey, saved]]);
   return {
     location: { hash, pathname: '/', search: '' },
     localStorage: {
-      getItem() { return saved; },
-      setItem(key, data) { saved = data; },
+      getItem(key) { return records.get(key) ?? null; },
+      setItem(key, data) { records.set(key, data); },
     },
     history: { replaceState() {} },
   };
 }
+
+test('favorites preserve a full workout after edits, history cleanup and reload', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.chooseLane(2);
+  app.setStart(278.3);
+  app.setDistance(425.5);
+  app.setCount(8);
+  app.editTarget('seconds', '96');
+  app.finishTarget();
+  app.prefs.value.optimize = true;
+  app.prefs.value.walkLimit = 45;
+  app.setWalkMode('origin');
+  const entry = app.currentFavorite.value;
+  assert.equal(app.toggleFavorite(), true);
+  assert.equal(app.isFavorite(entry), true);
+  app.setStart(0);
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
+  app.resetPlan();
+  app.clearRecents();
+  const copy = usePlanner(runtime, assert.fail);
+  assert.equal(copy.recent.value.length, 0);
+  assert.deepEqual(copy.favorites.value.map(item => item.entry), [entry]);
+  copy.recall(copy.favorites.value[0].entry);
+  assert.deepEqual(copy.currentFavorite.value, entry);
+  assert.equal(copy.secondsValue.value, 96);
+  assert.equal(copy.walkMode.value, 'origin');
+  assert.equal(copy.walkLimit.value, 45);
+  assert.equal(copy.toggleFavorite(), true);
+  assert.equal(usePlanner(runtime, assert.fail).favorites.value.length, 0);
+});
+
+test('pace tables and continuous runs can be recalled independently from favorites', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.setDistance(400);
+  app.editTarget('seconds', '90');
+  app.finishTarget();
+  app.changeView('km');
+  app.prefs.value.kilometers = 3000;
+  app.toggleFavorite();
+  app.changeView('paces');
+  app.selectTable(1);
+  app.toggleFavorite();
+  app.selectTable(0);
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
+  app.changeView('all');
+  app.setDistance(200);
+  const copy = usePlanner(runtime, assert.fail);
+  const [table, run] = copy.favorites.value;
+  assert.equal(table.target, '4:00/km');
+  copy.recall(table.entry);
+  assert.equal(copy.paces.value, true);
+  assert.equal(copy.table.value.key, '40');
+  assert.equal(copy.draft.distance, 200);
+  assert.equal(String(copy.shareParams()), 'ritmos=40');
+  copy.recall(run.entry);
+  assert.equal(copy.km.value, true);
+  assert.equal(copy.runMeters.value, 3000);
+  assert.equal(copy.totalSeconds.value, 675);
+  assert.equal(copy.isFavorite(copy.currentFavorite.value), true);
+});
+
+test('favorites from recent calculations stay private and cannot be injected by shared links', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.setDistance(400, 'preset');
+  app.setDistance(800, 'preset');
+  const entry = app.recent.value[0].entry;
+  app.toggleFavorite(entry);
+  assert.equal(app.draft.distance, 800);
+  const snapshot = JSON.parse(app.shareParams().get('session'));
+  assert.equal(snapshot.favorites, undefined);
+  assert.equal(JSON.parse(runtime.localStorage.getItem(storageKey)).favorites, undefined);
+  snapshot.favorites = [{ view: 'paces', key: '40' }];
+  runtime.location.hash = '#session=' + encodeURIComponent(JSON.stringify(snapshot));
+  const shared = usePlanner(runtime, () => {});
+  assert.deepEqual(shared.favorites.value.map(item => item.entry), [entry]);
+  assert.equal(JSON.parse(shared.shareParams().get('session')).favorites, undefined);
+});
+
+test('favorites ignore damaged entries and keep their state if a save fails', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  const entry = app.currentFavorite.value;
+  runtime.localStorage.setItem(favoritesKey, JSON.stringify([null, entry, { view: 'paces', key: 'x' }, entry]));
+  app.refreshFavorites();
+  assert.deepEqual(app.favorites.value.map(item => item.entry), [entry]);
+  app.setDistance('');
+  assert.equal(app.toggleFavorite(), false);
+  app.setDistance(200);
+  runtime.localStorage.setItem = () => { throw new Error('quota'); };
+  assert.equal(app.toggleFavorite(), false);
+  assert.equal(app.toggleFavorite(entry), false);
+  assert.deepEqual(app.favorites.value.map(item => item.entry), [entry]);
+});
 
 test('a new browser opens the worked example and an existing plan keeps its inputs', () => {
   const fresh = usePlanner(browser(), assert.fail);
