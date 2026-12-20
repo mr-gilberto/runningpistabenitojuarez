@@ -1,4 +1,4 @@
-import { DEFAULT_WALK_LIMIT, MAX_WALK_LIMIT, WALK_MODES, validateTarget } from './core.js';
+import { DEFAULT_WALK_LIMIT, LAP_LENGTHS, MAX_WALK_LIMIT, WALK_MODES, validateTarget } from './core.js';
 import { calculatePace } from './pace-calculator.js';
 
 // The shortcuts change only the buttons, never the session.
@@ -11,6 +11,15 @@ export const DISTANCE_GROUPS = [
 const QUICK_DISTANCES = new Set(DISTANCE_GROUPS.flatMap(group => group.meters));
 
 const validDistance = value => typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 10000;
+
+// Keep a continuous run within the 10 km interval limit even when switching lanes.
+export const MAX_LAPS = Math.floor(10000 / Math.max(...LAP_LENGTHS));
+
+export function trainingInputs(preferences, lane) {
+  const { laps, distance, distanceCount, optimize } = preferences;
+  return laps ? { laps, distance: laps * LAP_LENGTHS[lane], distanceCount: 1, optimize: false }
+    : { distance, distanceCount, optimize };
+}
 
 export function readPreferences(raw, fallbackDistance = 100) {
   const data = raw && typeof raw === 'object' ? raw : {};
@@ -27,6 +36,7 @@ export function readPreferences(raw, fallbackDistance = 100) {
   }
   return {
     distance,
+    ...(Number.isInteger(data.laps) && data.laps >= 1 && data.laps <= MAX_LAPS && { laps: data.laps }),
     ...(DISTANCE_GROUPS.some(group => group.name === data.shortcuts) && { shortcuts: data.shortcuts }),
     optimize: data.optimize === true,
     walkMode,

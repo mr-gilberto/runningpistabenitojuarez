@@ -1,5 +1,5 @@
 import { LAP_LENGTHS, formatMeters, formatDuration, formatTime, parsePace, validateTarget } from './core.js';
-import { readPreferences } from './preferences.js';
+import { readPreferences, trainingInputs } from './preferences.js';
 import { calculatePace, paceResult } from './pace-calculator.js';
 
 const LIMIT = 8;
@@ -8,7 +8,8 @@ const EDIT_PAUSE = 2500;
 // Keep only the inputs needed to reproduce this calculation. In particular,
 // restoring a workout must never roll back a calibration or change the theme.
 export function workout({ plan, preferences }) {
-  const { distance, distanceCount, view, kilometers, lookup, optimize, walkMode, walkLimit } = preferences;
+  const { view, kilometers, lookup, walkMode, walkLimit } = preferences;
+  const inputs = trainingInputs(preferences, plan.lane);
   if (view === 'pace') return preferences.calculation;
   const target = lookup ?? plan.target;
   const entry = {
@@ -18,11 +19,11 @@ export function workout({ plan, preferences }) {
   };
   if (view === 'km') {
     // A target in seconds derives its pace from the interval length.
-    if (target.mode === 'seconds') entry.distance = distance;
+    if (target.mode === 'seconds') entry.distance = inputs.distance;
     return { ...entry, view: 'km', kilometers };
   }
-  return { ...entry, view: 'all', distance, distanceCount, optimize,
-    ...(optimize && { walkMode, walkLimit }) };
+  return { ...entry, view: 'all', ...inputs,
+    ...(inputs.optimize && { walkMode, walkLimit }) };
 }
 
 export function readWorkout(value) {
@@ -66,12 +67,14 @@ export function describeWorkout(entry) {
   const pace = lookup.mode === 'pace' ? parsePace(lookup.pace) : lookup.seconds * 1000 / distance;
   const seconds = view === 'km' ? kilometers * pace / 1000
     : lookup.mode === 'seconds' ? lookup.seconds : distance * pace / 1000;
-  const title = view === 'km' ? kilometers / 1000 + ' km' : distanceCount + ' × ' + formatMeters(distance) + ' m';
+  const title = view === 'km' ? kilometers / 1000 + ' km'
+    : entry.laps ? entry.laps + (entry.laps === 1 ? ' vuelta' : ' vueltas') + ' · ' + formatMeters(distance) + ' m'
+    : distanceCount + ' × ' + formatMeters(distance) + ' m';
   const paceText = formatTime(Math.round(pace)) + '/km';
   const time = view === 'km' ? formatTime(seconds) : formatDuration(seconds);
   const bySeconds = view !== 'km' && lookup.mode === 'seconds';
   const target = bySeconds ? time : paceText;
-  const equivalent = bySeconds ? paceText : time + (view === 'km' ? ' en total' : ' por rep.');
+  const equivalent = bySeconds ? paceText : time + (view === 'km' || entry.laps ? ' en total' : ' por rep.');
   const details = [['Interior', 'Medio', 'Exterior'][lane]];
   if (start) details.push('Salida a ' + formatMeters(start) + ' m');
   if (optimize) {

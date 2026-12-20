@@ -2,9 +2,17 @@
 
 [Calculadora de ritmo y parciales para la pista Benito Juárez, CDMX](https://mr-gilberto.github.io/runningpistabenitojuarez/). Es una aplicación estática con Vue 3. Funciona sin compilación, cuentas ni backend.
 
+## Planear vueltas en el celular
+
+En **Entrenamiento**, elige **Vueltas seguidas** para correr sin pausas. Toca un carril y usa **−** o **+** para ajustar las vueltas. También puedes tocar el número y elegirlo en la lista. Puedes elegir de 1 a 27 vueltas para mantener el recorrido dentro de 10 km en los tres carriles.
+
+Elige una esquina en **Salida** y toca **Ver salida y meta**. Para salir de otro punto, selecciona **Elegir en el mapa** y toca la pista. Puedes arrastrar la salida verde para afinar su posición. Al cambiar de carril, la salida se ajusta al punto más cercano del nuevo carril. Para una carrera de cinco vueltas, sales y terminas en el mismo lugar. Recorres 1,750 m en el interior, 1,785 m en el medio o 1,820 m en el exterior. **Parciales** muestra la distancia y el tiempo acumulados al final de cada vuelta.
+
+Para correr intervalos, toca **Series en metros**. El resumen indica los metros totales de carrera, las vueltas por repetición y la ubicación de la primera meta. **Ver salida y meta** abre la primera repetición. Usa las flechas del mapa para ver las siguientes.
+
 ## Leer los parciales
 
-En **Entrenamiento**, elige el carril, la distancia por repetición y el ritmo. Una **repetición** es el intervalo completo de entrenamiento. Una **vuelta** es un circuito del carril elegido. El resumen muestra la distancia y el tiempo de carrera de todas las repeticiones, además del tiempo objetivo por vuelta. Si la repetición es más corta que una vuelta, muestra el tiempo para llegar a la meta.
+En **Series en metros**, elige el carril, la distancia por repetición y el ritmo. Una **repetición** es el intervalo completo de entrenamiento. Una **vuelta** es un circuito del carril elegido. El resumen muestra el ritmo, el tiempo por repetición y el tiempo por vuelta. Debajo aparecen la distancia total y el tiempo de carrera. Si la repetición es más corta que una vuelta, **≈** indica cuánto tardarías en completar la vuelta al mismo ritmo.
 
 En un navegador nuevo se abre el ejemplo de **2 × 1,000 m a 3:30 min/km** en el carril interior. Son 7 minutos de carrera en total. **Restablecer** recupera el ejemplo y conserva las referencias físicas de la pista.
 
@@ -44,7 +52,7 @@ Abre **Historial** en la barra superior para ver los últimos ocho cálculos en 
 
 Los favoritos se guardan solo en este navegador. Se conservan al borrar el historial de la app y quedan fuera de los enlaces compartidos. Si borras los datos del sitio en tu navegador, también se borran los favoritos.
 
-Cuando ya hay un cálculo anterior, el resumen ofrece dos accesos.
+Cuando ya hay un cálculo anterior, aparecen dos accesos al final de los controles. El resumen fijo muestra solo el entrenamiento actual.
 
 - **Anterior** intercambia el cálculo actual y el anterior con un toque. Sirve para alternar entre dos ritmos mientras estás en la pista.
 - **Recientes** muestra hasta ocho cálculos anteriores. Cada fila destaca el ritmo o el tiempo que escribiste y muestra su equivalencia. Al tocarla recuperas la distancia, las repeticiones, el objetivo, el carril, la salida y la opción de caminata. También puedes recuperar una carrera continua.
@@ -161,7 +169,7 @@ El rectángulo de juego mide aproximadamente 90.4 × 59.7 m dentro de la superfi
 
 La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. La etiqueta verde indica cuánto tarda cada vuelta. Si la repetición mide una vuelta o menos, indica 0:00 y las marcas visibles muestran el tiempo de paso. La bandera naranja indica el tiempo de meta. Al tocar el mapa no aparece un contorno. El uso con teclado mantiene visible el foco de cada control. **Inicio habitual** recupera la esquina superior izquierda.
 
-La franja bajo la pista muestra lo que debe marcar el cronómetro en cada vuelta y en la meta. En distancias cortas muestra los pasos cada 100 m. Deslízala para consultar más tiempos. Durante la simulación se resalta el siguiente paso y el reloj se reinicia en cada repetición. Las caminatas quedan fuera del reloj.
+La franja **Tiempo acumulado** bajo la pista muestra lo que debe marcar el cronómetro al pasar por cada distancia. A 3:26 min/km, por ejemplo, debes ver 1:12.1 a los 350 m y 2:24.2 a los 700 m. En distancias cortas muestra los pasos cada 100 m. Deslízala para consultar más tiempos. Durante la simulación se resalta el siguiente paso y el reloj se reinicia en cada repetición. Las caminatas quedan fuera del reloj.
 
 Arrastra la etiqueta verde o su punto en cualquier repetición para mover el recorrido completo. Al soltar se conserva la nueva salida. Cancelar el arrastre recupera la anterior. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
 

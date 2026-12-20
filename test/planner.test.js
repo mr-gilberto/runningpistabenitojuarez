@@ -128,6 +128,24 @@ test('a new browser opens the worked example and an existing plan keeps its inpu
   assert.equal(saved.totalSeconds.value, 240);
 });
 
+test('the summary separates repetition, lap and workout times from cumulative checkpoints', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.setCount(2);
+  app.setDistance(400);
+  app.editTarget('pace', '326');
+  app.finishTarget();
+  assert.equal(app.paceValue.value, '3:26');
+  assert.equal(app.repetitionSummary.value, '1:22.4');
+  app.setTimeFormat('seconds');
+  assert.equal(app.repetitionSummary.value, '82.4 s');
+  assert.equal(formatTime(app.lapSeconds.value), '1:12.1');
+  assert.equal(app.totalMeters.value, 800);
+  assert.equal(formatTime(app.totalSeconds.value), '2:44.8');
+  app.setDistance(1950);
+  assert.deepEqual(app.splits.value.map(part => formatTime(part.elapsed)),
+    ['1:12.1', '2:24.2', '3:36.3', '4:48.4', '6:00.5', '6:41.7']);
+});
+
 test('continuous km and repetitions share the pace and have independent distances and clocks', () => {
   const app = usePlanner(browser(), assert.fail);
   app.setCount(3);
@@ -660,4 +678,116 @@ test('pace adjustments update editable fields, respect drafts and persist the re
   const restored = usePlanner(runtime, assert.fail);
   assert.equal(restored.calculation.value.entry.time, '7:00');
   assert.equal(restored.calculatorFields.value.find(field => field.result).adjustments.length, 0);
+});
+
+test('continuous laps keep the corner and lap count across lanes, independent of series', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.setCount(6);
+  app.setDistance(600);
+  app.toggleOptimization();
+  app.setStart(app.corners.value[3]);
+  app.setLapMode(true);
+  app.setLaps(5);
+  for (const [lane, meters] of [1750, 1785, 1820].entries()) {
+    app.chooseLane(lane);
+    assert.equal(app.totalMeters.value, meters);
+    assert.equal(app.session.value.rows.length, 1);
+    assert.equal(app.session.value.walk, null);
+    assert.equal(app.row.value.start, app.corners.value[3]);
+    assert.ok(Math.abs(app.row.value.finish - app.row.value.start) < 1e-8);
+    assert.equal(app.splits.value.length, 5);
+    assert.equal(app.splits.value.at(-1).at, meters);
+    assert.equal(app.totalSeconds.value, meters * 210 / 1000);
+    assert.equal(app.planFinish.value, 'Terminas donde sales.');
+    assert.equal(app.targetFields.value[1].label, 'Tiempo total');
+  }
+  app.setLapMode(false);
+  assert.equal(app.prefs.value.optimize, true);
+  assert.equal(app.totalMeters.value, 3600);
+  assert.equal(app.session.value.rows.length, 6);
+  app.setLapMode(true);
+  assert.equal(app.prefs.value.laps, 5);
+});
+
+test('lap plans survive a reload, favorites and links with a single continuous distance', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.chooseLane(1);
+  app.setLapMode(true);
+  app.setLaps(5);
+  app.setStart(45.5);
+  assert.equal(app.planDistance.value, '5 vueltas completas · 1,785 m');
+  assert.equal(app.startOptions.value.at(-1).station, 45.5);
+  assert.equal(app.repetitionTime.value, '6:14.9');
+  app.toggleFavorite();
+  const copy = usePlanner(runtime, assert.fail);
+  assert.equal(copy.totalMeters.value, 1785);
+  const link = app.shareParams();
+  const { preferences } = JSON.parse(link.get('session'));
+  assert.equal(preferences.distanceCount, 1);
+  assert.equal(preferences.distance, 1785);
+  const shared = usePlanner(browser(null, '#' + link), () => {});
+  assert.equal(shared.byLaps.value, true);
+  assert.equal(shared.state.plan.start, 45.5);
+  shared.chooseLane(2);
+  assert.equal(shared.totalMeters.value, 1820);
+  copy.resetPlan();
+  assert.equal(copy.byLaps.value, false);
+  assert.equal(copy.favorites.value[0].title, '5 vueltas · 1,785 m');
+  copy.recall(copy.favorites.value[0].entry);
+  assert.equal(copy.byLaps.value, true);
+  assert.equal(copy.totalMeters.value, 1785);
+  copy.recall(copy.recent.value.find(item => !item.entry.laps).entry);
+  assert.equal(copy.byLaps.value, false);
+  assert.equal(copy.totalMeters.value, 2000);
+});
+
+test('continuous laps ignore invalid hidden drafts and respect the distance limit', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.setDistance('');
+  app.setCount('');
+  app.setLapMode(true);
+  assert.equal(app.validTime.value, true);
+  app.chooseLane(2);
+  app.setLaps(app.maxLaps);
+  for (const bad of [0, -1, 1.5, '4', NaN, app.maxLaps + 1]) app.setLaps(bad);
+  assert.equal(app.totalMeters.value, 9828);
+  app.setLapMode(false);
+  assert.equal(app.validRoute.value, false);
+});
+
+test('series preview locates the first finish and shows laps per repetition', () => {
+  const app = usePlanner(browser(), assert.fail);
+  assert.equal(app.planDistance.value, '2 vueltas + 300 m por repetición');
+  assert.equal(app.planFinish.value, 'Primera meta en la curva superior · lado izquierdo.');
+  app.setStart(app.corners.value[3]);
+  assert.equal(app.planFinish.value, 'Primera meta en la curva inferior · lado derecho.');
+  app.setDistance(350);
+  assert.equal(app.planFinish.value, 'Terminas donde sales.');
+});
+
+test('a dragged start stays on the same part of the bend when switching lanes', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.setLapMode(true);
+  app.setLaps(5);
+  app.setStart(320);
+  const point = app.startOptions.value.at(-1).name;
+  app.chooseLane(2);
+  assert.equal(app.startOptions.value.at(-1).name, point);
+  assert.ok(Math.abs(app.state.plan.start - 332.4) < 0.2);
+  assert.equal(app.totalMeters.value, 1820);
+  app.chooseLane(0);
+  assert.ok(Math.abs(app.state.plan.start - 320) < 0.2);
+});
+
+test('a dragged start uses the new lane calibration without changing any reference', () => {
+  const app = usePlanner(browser(), assert.fail);
+  const anchors = app.state.calibration[2];
+  anchors[0].fraction = (anchors[0].fraction + 0.5) % 1;
+  anchors[0].measured = true;
+  const saved = JSON.stringify(app.state.calibration);
+  app.setStart(25);
+  app.chooseLane(2);
+  assert.equal(app.state.plan.start, 207);
+  assert.equal(JSON.stringify(app.state.calibration), saved);
 });

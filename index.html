@@ -189,16 +189,31 @@
               Mapa<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg>
             </button>
           </div>
-          <fieldset class="map-options" aria-label="Carril y metros por vuelta">
-            <legend>Carril y metros por vuelta</legend>
+          <div v-if="!km" class="training-mode" role="group" aria-label="Tipo de entrenamiento">
+            <button :aria-pressed="!byLaps" @click="setLapMode(false)">Series en metros</button>
+            <button id="lap-mode" :aria-pressed="byLaps" @click="setLapMode(true)">Vueltas seguidas</button>
+          </div>
+          <fieldset class="map-options">
+            <legend>Elige tu carril · metros por vuelta</legend>
             <div id="map-lane-select" class="lanes">
               <button v-for="(meters, i) in lanes" :key="meters" :data-lane="i" :aria-pressed="state.plan.lane === i" @click="chooseLane(i)">
                 <span class="lane-name">{{ ['Interior', 'Medio', 'Exterior'][i] }} <small>{{ meters }} m</small></span>
-                <span v-if="(km || validRoute) && runMeters >= lanes[0]" class="lane-breakdown">{{ laneBreakdown(runMeters, meters) }}</span>
+                <span v-if="byLaps" class="lane-breakdown">{{ formatMeters(prefs.laps * meters) }} m en total</span>
+                <span v-else-if="(km || validRoute) && runMeters >= lanes[0]" class="lane-breakdown">{{ laneBreakdown(runMeters, meters) }}</span>
               </button>
             </div>
           </fieldset>
-          <div v-if="!km" id="distance-controls">
+          <div v-if="byLaps" class="lap-controls">
+            <label for="lap-count">¿Cuántas vueltas?</label>
+            <div class="stepper">
+              <button aria-label="Quitar una vuelta" :disabled="prefs.laps === 1" @click="setLaps(prefs.laps - 1)">−</button>
+              <select id="lap-count" :value="prefs.laps" @change="setLaps(+$event.target.value)">
+                <option v-for="n in maxLaps" :key="n" :value="n">{{ n }} {{ n === 1 ? 'vuelta' : 'vueltas' }}</option>
+              </select>
+              <button aria-label="Agregar una vuelta" :disabled="prefs.laps === maxLaps" @click="setLaps(prefs.laps + 1)">+</button>
+            </div>
+          </div>
+          <div v-else-if="!km" id="distance-controls">
             <div class="pair counters">
               <div>
                 <label for="distance-count">Repeticiones</label>
@@ -244,6 +259,27 @@
               <button v-for="d in custom" :key="d" @click="setDistance(d, 'preset')">{{ formatMeters(d) }} m</button>
             </div>
           </div>
+          <div class="start-control">
+            <label for="start-point">{{ !km && session.rows.length > 1 ? 'Primera salida' : 'Salida' }}</label>
+            <select id="start-point" :value="state.plan.start" @change="chooseStart($event.target)">
+              <option v-for="point in startOptions" :key="point.station" :value="point.station">{{ point.name }}</option>
+              <option value="map" :disabled="!km && !validRoute">Elegir en el mapa…</option>
+            </select>
+          </div>
+          <div v-if="!km && validRoute" class="plan-preview">
+            <div aria-live="polite">
+              <template v-if="session.rows.length > 1">
+                <strong>{{ session.rows.length }} × {{ formatMeters(row.distance) }} m · {{ formatMeters(totalMeters) }} m de carrera</strong>
+                <p>{{ planDistance }}</p>
+              </template>
+              <strong v-else>{{ planDistance }}</strong>
+              <p>{{ planFinish }}</p>
+            </div>
+            <button class="route-link" aria-controls="pista" @click="showFirstRun()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#finish-flag"/></svg>
+              Ver salida y meta
+            </button>
+          </div>
           <div class="targets" :id="km ? 'km-controls' : null">
             <label v-if="km">Distancia total
               <select id="km-distance" v-model.number="prefs.kilometers" @change="save('preset')">
@@ -253,7 +289,7 @@
             <div v-for="field in targetFields" :key="field.id" class="target">
               <div class="target-heading">
                 <label :for="'lookup-' + field.id">{{ field.label }}</label>
-                <div v-if="field.id === 'seconds'" class="time-format" role="group" aria-label="Formato del tiempo por repetición">
+                <div v-if="field.id === 'seconds'" class="time-format" role="group" :aria-label="byLaps ? 'Formato del tiempo total' : 'Formato del tiempo por repetición'">
                   <button :aria-pressed="timeFormat === 'clock'" @click="setTimeFormat('clock')">min:seg</button>
                   <button :aria-pressed="timeFormat === 'seconds'" @click="setTimeFormat('seconds')">Segundos</button>
                 </div>
@@ -277,14 +313,14 @@
           </div>
           <div class="optimization">
             <div class="training-tools">
-              <button v-if="!km && prefs.distanceCount > 1 && validRoute" id="optimize" class="text-button" :aria-pressed="prefs.optimize" @click="toggleRoute">
+              <button v-if="!km && session.rows.length > 1 && validRoute" id="optimize" class="text-button" :aria-pressed="prefs.optimize" @click="toggleRoute">
                 <span class="switch"></span>Optimizar ruta
               </button>
               <button class="text-button" id="quick-pace" :disabled="!validTime" @click="changeView('pace', true)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calculator-icon"/></svg>Calcular pace
               </button>
             </div>
-            <template v-if="!km && prefs.distanceCount > 1 && validRoute">
+            <template v-if="!km && session.rows.length > 1 && validRoute">
               <p v-if="!prefs.optimize">La siguiente repetición empieza en tu meta.</p>
               <div v-else class="walk-options">
                 <div id="walk-result">
@@ -331,24 +367,6 @@
             </template>
           </div>
           <p v-if="km" class="km-hint">Usas el mismo ritmo que en Entrenamiento. Toca una marca en la pista para ver dónde termina ese kilómetro.</p>
-        </section>
-
-        <section class="panel metrics" id="metrics" aria-label="Resumen del entrenamiento" aria-live="polite">
-          <div>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 1 0 0-6H6a3 3 0 1 1 0-6h10"/></svg>Distancia total</span>
-            <strong>{{ km || validRoute ? formatMeters(totalMeters) : '—' }} <small>m</small></strong>
-          </div>
-          <div>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Tiempo de carrera</span>
-            <strong id="lookup-total">{{ validTime ? formatTime(totalSeconds) : '—' }}</strong>
-          </div>
-          <div class="lap-time">
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.2 9a8.5 8.5 0 1 1-.1 6M12 8v4l3 1.5"/></svg>{{ shortRun ? 'Meta de ' + formatMeters(row.distance) + ' m' : 'Vuelta de ' + length + ' m' }}</span>
-            <strong id="lap-time">{{ validTime ? formatTime(shortRun ? row.seconds : lapSeconds) : '—' }}</strong>
-          </div>
-          <button class="edit-plan" aria-label="Editar entrenamiento" aria-controls="training" title="Volver a los controles" @click="backToTraining">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Editar
-          </button>
           <section v-if="recent.length" class="recent-bar" aria-label="Cálculos anteriores">
             <button class="previous" @click="useRecent(recent[0])" :title="recent[0].details">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>
@@ -362,39 +380,63 @@
           </section>
         </section>
 
+        <section class="panel metrics" id="metrics" aria-label="Resumen del entrenamiento" aria-live="polite">
+          <div>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0H3Z M12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>Ritmo (min/km)</span>
+            <strong>{{ validTime ? formatTime(Math.round(row.pace)) : '—' }}</strong>
+          </div>
+          <div>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ km ? 'Tiempo en ' + totalMeters / 1000 + ' km' : byLaps ? 'Tiempo total' : 'Por repetición' }}</span>
+            <strong v-if="km" id="lookup-total">{{ validTime ? formatTime(totalSeconds) : '—' }}</strong>
+            <strong v-else id="rep-time">{{ repetitionSummary }}</strong>
+          </div>
+          <div class="lap-time" :title="shortRun ? 'Tiempo estimado para una vuelta completa al mismo ritmo' : null">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.2 9a8.5 8.5 0 1 1-.1 6M12 8v4l3 1.5"/></svg>Vuelta {{ length }} m</span>
+            <strong id="lap-time">{{ validTime ? (shortRun ? '≈ ' : '') + formatTime(lapSeconds) : '—' }}</strong>
+          </div>
+          <button class="edit-plan" aria-label="Editar entrenamiento" aria-controls="training" title="Volver a los controles" @click="backToTraining">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Editar
+          </button>
+          <p v-if="!km" class="workout-total">
+            <span v-if="byLaps">{{ prefs.laps }} {{ prefs.laps === 1 ? 'vuelta' : 'vueltas' }}</span>
+            <span v-else-if="validRoute && session.rows.length > 1">{{ prefs.distanceCount }} × {{ formatMeters(row.distance) }} m</span>
+            <span>Total <b>{{ validRoute ? formatMeters(totalMeters) + ' m' : '—' }}</b> en <b id="lookup-total">{{ validTime ? formatTime(totalSeconds) : '—' }}</b></span>
+          </p>
+        </section>
+
         <section class="panel splits" aria-labelledby="splits-title">
           <div class="heading">
             <h2 id="splits-title" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></svg>{{ shortRun ? (row.distance > 100 ? 'Parciales cada 100 m' : 'Tiempo objetivo') : 'Parciales por vuelta' }}</h2>
-            <span v-if="km" class="rep-distance">{{ formatMeters(totalMeters) }} m</span>
+            <span v-if="km || byLaps" class="rep-distance">{{ formatMeters(totalMeters) }} m</span>
             <span v-else-if="validRoute" class="rep-distance">{{ prefs.distanceCount }} × {{ formatMeters(row.distance) }} m</span>
           </div>
           <p v-if="!validTime" class="empty">Revisa los datos para ver tus parciales.</p>
           <template v-else>
-            <p class="split-target">{{ formatTime(Math.round(row.pace)) }} min/km<span v-if="!km"> · {{ formatDuration(row.seconds) }} por repetición</span></p>
+            <p class="split-target">{{ formatTime(Math.round(row.pace)) }} min/km<span v-if="!km"> · {{ formatDuration(row.seconds) }} {{ byLaps ? 'en total' : 'por repetición' }}</span></p>
             <div class="table-wrap" :key="km + '-' + splitLength + '-' + splits.length" :tabindex="splits.length >= 6 ? 0 : null">
               <table>
-                <caption class="visually-hidden">Parciales y tiempo acumulado en cada repetición</caption>
-                <thead><tr><th>Distancia</th><th>Tramo</th><th>Parcial</th><th>Cronómetro</th></tr></thead>
+                <caption class="visually-hidden">Parciales y tiempo acumulado desde la salida</caption>
+                <thead><tr><th>{{ byLaps ? 'Vuelta' : 'Distancia' }}</th><th>{{ byLaps ? 'Distancia' : 'Tramo' }}</th><th>Parcial</th><th>Cronómetro</th></tr></thead>
                 <tbody>
                   <tr v-for="(part,i) in splits" :key="part.at">
                     <th scope="row">
                       <svg v-if="i === splits.length-1" class="flag" viewBox="0 0 24 24" aria-label="Meta"><path d="M5 21V4c5-5 9 5 15 0v11c-6 5-10-5-15 0"/></svg>
-                      <i v-else></i>{{ formatMeters(part.at) }} m
+                      <i v-else></i>{{ byLaps ? i + 1 : formatMeters(part.at) + ' m' }}
                     </th>
-                    <td>{{ formatMeters(part.meters) }} m</td>
+                    <td>{{ formatMeters(byLaps ? part.at : part.meters) }} m</td>
                     <td>{{ formatDuration(part.seconds) }}</td>
                     <td>{{ formatTime(part.elapsed) }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <p class="split-note" v-if="!km && prefs.distanceCount > 1">Reinicia el cronómetro en cada repetición.</p>
+            <p class="split-note" v-if="!km && session.rows.length > 1">Reinicia el cronómetro en cada repetición.</p>
             <p class="split-note" v-if="!km && row.distance < length">Al terminar te faltarán {{ formatMeters(length - row.distance) }} m para completar una vuelta.</p>
           </template>
         </section>
 
         <section class="panel map-stage" id="pista" aria-label="Mapa de la pista" tabindex="-1">
-          <section id="lap-guide" class="lap-guide" aria-label="Repetición en el mapa" v-if="!km && prefs.distanceCount > 1 && validRoute">
+          <section id="lap-guide" class="lap-guide" aria-label="Repetición en el mapa" v-if="!km && session.rows.length > 1 && validRoute">
             <div class="navigation">
               <button class="square" aria-label="Repetición anterior" :disabled="!selection" @click="chooseRun(selection - 1)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
@@ -423,6 +465,11 @@
             </div>
           </div>
           <div id="map-canvas">
+            <div v-if="mapAction?.type === 'start'" class="pick-start" role="status">
+              Toca la pista donde quieres salir.
+              <button @click="mapAction = null">Cancelar</button>
+            </div>
+            <p v-else-if="(km || validRoute) && !mapAction" class="drag-hint">Arrastra la salida verde para cambiarla.</p>
             <div class="map-wrapper" :class="{choosing: mapAction, invalid: !km && !validRoute}">
               <div class="map-top-label" :class="{single: !km && !overview}">
                 <span id="map-lane"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="7" transform="skewX(-12) translate(3)"/><rect x="6" y="8" width="12" height="8" rx="4" transform="skewX(-12) translate(3)"/></svg>{{ ['Interior', 'Medio', 'Exterior'][state.plan.lane] }} · {{ length }} m</span>
@@ -547,17 +594,22 @@
                   </g>
                 </g>
               </svg>
-              <div class="map-action" v-if="mapAction" role="status">
+              <div class="map-action" v-if="mapAction?.type === 'calibration'" role="status">
                 Toca la pista en la referencia de {{ formatMeters(mapAction.distance) }} m.
                 <button @click="mapAction = null">Cancelar</button>
               </div>
             </div>
-            <ol v-if="!overview && splits.length > 1" id="map-times" class="map-times" aria-label="Cronómetro al pasar por cada distancia"
+            <p v-if="!overview && splits.length > 1" id="map-times-label">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></svg>
+              {{ byLaps ? 'Tiempo acumulado por vuelta' : km ? 'Tiempo acumulado desde la salida' : 'Tiempo acumulado en esta repetición' }}
+              <span v-if="byLaps && splits.length > 4" class="swipe-times">Desliza</span>
+            </p>
+            <ol v-if="!overview && splits.length > 1" id="map-times" class="map-times" aria-labelledby="map-times-label"
               :key="runMeters + '-' + length" :tabindex="splits.length > 3 ? 0 : null">
               <li v-for="(part, i) in splits" :key="part.at" :aria-current="nextPass === i ? 'step' : null">
                 <span>
                   <svg v-if="i === splits.length - 1" viewBox="0 0 24 24" aria-label="Meta"><use href="#finish-flag"></use></svg>
-                  {{ formatMeters(part.at) }} m
+                  {{ byLaps ? 'Vuelta ' + (i + 1) : formatMeters(part.at) + ' m' }}
                 </span>
                 <strong>{{ formatTime(part.elapsed) }}</strong>
               </li>
@@ -613,7 +665,7 @@
           <details id="map-settings">
             <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.6 2.2.9 2.3-1.3 2.7 3-1.4 2.1.8 2.3 1.3.4-.5 4-2.3.2-1.6 2 .5 2-3.5 1.7-1.7-1.9h-2.8l-1.7 1.9-3.5-1.7.5-2-1.6-2L2 16l-.5-4 1.3-.4.8-2.3-1.4-2.1 2.7-3 2.3 1.3 2.2-.9Z"/></svg>Opciones del mapa</summary>
             <div class="settings-body">
-              <p>Arrastra la salida verde para mover todo el recorrido. Los tiempos se cuentan desde la salida de cada repetición. La animación es una simulación acelerada.</p>
+              <p>Los tiempos se cuentan desde la salida. La animación es una simulación acelerada.</p>
               <div class="settings-row">
                 <label><input id="show-ticks" type="checkbox" v-model="prefs.showTicks" @change="save">Marcas cada 50 m</label>
                 <button id="usual-start" @click="moveStart(corners[DEFAULT_CORNER])">Inicio habitual</button>

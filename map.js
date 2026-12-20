@@ -208,6 +208,14 @@ export function pointAtDistance(lane, station, length, anchors) {
   return pointAtFraction(TRACES[lane], fractionAtDistance(station, length, anchors));
 }
 
+// A dragged start marks a place on the track. Each lane can have a different
+// length and calibrated origin, so carry the location across the lane boundary.
+export function adjacentStation(lane, start, nextLane, calibration) {
+  const point = pointAtDistance(lane, start, LAP_LENGTHS[lane], calibration[lane]);
+  const { fraction } = nearestFraction(TRACES[nextLane], point);
+  return distanceAtFraction(fraction, LAP_LENGTHS[nextLane], calibration[nextLane]);
+}
+
 export function describeTrackPoint(lane, station, length, anchors) {
   const point = pointAtDistance(lane, station, length, anchors);
   const dx = point.x - TRACK_SHAPE.centerX;
