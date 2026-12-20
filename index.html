@@ -13,11 +13,135 @@
     if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
   </script>
   <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=km-edit">
-  <script type="module" src="./app.js?v=km-edit"></script>
+  <link rel="stylesheet" href="./styles.css?v=tables">
+  <script type="module" src="./app.js?v=tables"></script>
 </head>
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
+  <template id="reference-fields">
+    <div class="reference-fields">
+      <div v-for="field in fields" :key="field.id" class="reference-field">
+        <div class="target-heading">
+          <label :for="'reference-' + field.id">{{ field.label }}</label>
+          <button class="text-button km-wheels" aria-haspopup="dialog" aria-controls="value-dialog" @click="$emit('wheels', field)"
+            :aria-label="'Ruedas para ' + field.label">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10M7 20h10"/><rect x="3" y="8" width="18" height="8" rx="2"/></svg>
+            Ruedas
+          </button>
+        </div>
+        <pace-stepper :field="field" :input-id="'reference-' + field.id" :max-length="10" :adjust="adjust"
+          :invalid="!!field.error" :hint-id="field.error ? 'reference-error-' + field.id : null"
+          @edit="$emit('edit', field, $event, true)" @finish="$emit('finish')"></pace-stepper>
+        <p v-if="field.error" :id="'reference-error-' + field.id" class="error" role="alert">{{ field.error }}</p>
+        <div v-if="field.presets.length" class="race-distances" role="group" :aria-label="'Atajos para ' + field.label">
+          <button v-for="n in field.presets" :key="n" :aria-pressed="String(field.value) === String(n)" @click="$emit('edit', field, n)">
+            {{ presetLabel(field, n) }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </template>
+  <template id="reference-tables">
+    <div class="track-reference">
+      <label class="reference-query">{{ topic.label }}
+        <select :value="query.id" :aria-label="topic.label + ', ¿qué quieres consultar?'" @change="selectQuery($event.target.value)">
+          <optgroup v-for="group in topics" :key="group.label" :label="group.label">
+            <option v-for="item in group.choices" :key="item.id" :value="item.id">{{ item.question }}</option>
+          </optgroup>
+        </select>
+      </label>
+      <p v-if="query.hint" class="reference-question">{{ query.hint }}</p>
+      <reference-fields :fields="primary" :adjust="adjust" v-on="fieldEvents"></reference-fields>
+      <p class="goal-lane-label">Carril y metros por vuelta</p>
+      <div class="lanes reference-lanes" role="group" aria-label="Carril de referencia">
+        <button v-for="(meters, i) in lanes" :key="meters" :aria-pressed="config.lane === i" @click="update({ lane: i })">
+          <span class="lane-name">{{ laneNames[i] }} <small>{{ meters }} m</small></span>
+        </button>
+      </div>
+      <div v-if="answer && !invalid" class="goal-answer reference-selection" aria-live="polite">
+        <strong>{{ answer.title }}</strong>
+        <p>{{ answer.detail }}</p>
+        <button v-if="activeCell" class="text-button" @click="applySelection">Ver en la pista</button>
+      </div>
+      <reference-fields v-if="secondary.length" :fields="secondary" :adjust="adjust" v-on="fieldEvents"></reference-fields>
+      <template v-if="optional.length">
+        <button class="text-button reference-more" :aria-expanded="more" @click="toggleOptions">
+          {{ more ? (kind === 'distance' ? 'Ocultar búsqueda' : 'Ocultar ajustes') : adjustmentLabel }}
+        </button>
+        <reference-fields v-if="more" :fields="optional" :adjust="adjust" v-on="fieldEvents"></reference-fields>
+      </template>
+      <template v-if="seriesList || (kind === 'distance' && config.group)">
+        <div class="series-shortcuts reference-shortcuts">
+          <span>Atajos</span>
+          <button class="text-button" @click="selectQuery(seriesList ? 'compare' : 'intervals')">
+            {{ seriesList ? 'Comparar ritmos' : 'Ver por intervalos' }}
+          </button>
+        </div>
+        <div class="presets reference-distances" role="group" aria-label="Elegir los metros de una repetición">
+          <button v-for="d in distances" :key="d" :aria-label="formatMeters(d) + ' m' + (d === lanes[config.lane] ? ', una vuelta' : '')" :aria-pressed="selected === d" @click="update(seriesList ? { start: d } : { at: d })">
+            <svg v-if="d === lanes[config.lane]" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9A8.5 8.5 0 1 0 20 15M20 4v5h-5"/></svg>
+            {{ formatMeters(d) }} m
+          </button>
+        </div>
+      </template>
+      <template v-if="schedule && !invalid">
+        <div class="goal-answer" aria-live="polite">
+          <p>Para correr <strong>{{ formatMeters(config.goal * 1000) }} m en {{ schedule.total }}</strong><template v-if="schedule.lap">, haz cada vuelta en
+            <strong>{{ schedule.lap }}</strong></template>. Eso equivale a {{ schedule.kilometer }} por kilómetro.</p>
+          <p>{{ schedule.lap ? 'Da' : 'Corre' }} {{ schedule.route }}.</p>
+        </div>
+        <div class="goal-heading">
+          <h3>Tu cronómetro</h3>
+          <button class="text-button" @click="$emit('apply', schedule.input, config.at)">Ver en la pista</button>
+        </div>
+        <p class="reference-tip">{{ schedule.lap ? 'Inicia el cronómetro al salir y déjalo correr. Compara tu tiempo con la última columna al completar cada vuelta.' : 'Inicia el cronómetro al salir y detenlo al completar la distancia.' }}</p>
+        <div class="reference-scroll goal-splits" v-on="splitEvents" @keydown="moveSplit" role="region" tabindex="0" aria-label="Tiempos desde la salida" :key="config.goal + '-' + config.lane">
+          <table>
+            <caption class="visually-hidden">Tiempo acumulado para correr {{ formatMeters(config.goal * 1000) }} m en {{ schedule.total }}</caption>
+            <thead><tr><th scope="col">Al terminar</th><th scope="col">Llevas</th><th scope="col">El reloj marca</th></tr></thead>
+            <tbody>
+              <tr v-for="(split,i) in schedule.rows" :key="split.distance" :class="{ requested: i === highlightedSplit }" :aria-current="i === highlightedSplit">
+                <th scope="row">{{ split.label }}</th><td>{{ split.distance }}</td><td>{{ split.time }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button class="goal-compare" :aria-expanded="comparing" aria-controls="reference-comparison" @click="toggleComparison">
+          {{ comparing ? 'Ocultar comparación' : 'Comparar otros tiempos para ' + formatMeters(config.goal * 1000) + ' m' }}
+        </button>
+      </template>
+      <div v-if="schedule && comparing && !invalid" class="reference-selection">
+        <p>Cada fila muestra otro tiempo de llegada. Toca uno para ajustar tu cronómetro.</p>
+        <button class="text-button" @click="applySelection">Ver en la pista</button>
+      </div>
+      <p v-else-if="!schedule" class="reference-tip reference-guide">
+        <template v-if="kind === 'distance'">Lee las vueltas y los metros extra en tu carril. </template>
+        Toca una fila o arrastra desde la primera columna.
+      </p>
+      <div id="reference-comparison" ref="scroll" v-on="gridEvents" v-show="!schedule || (comparing && !invalid)" class="reference-scroll" :class="{ 'distance-table': kind === 'distance', 'series-table': kind === 'series' && !seriesList }" role="region" :aria-label="query.question" @keydown="moveFocus">
+        <table>
+          <caption class="visually-hidden">{{ query.question }}</caption>
+          <thead><tr>
+            <th v-for="([label, unit, lane], i) in grid.headers" :key="i" scope="col" :class="{ chosen: lane === config.lane }">
+              {{ label }}<small v-if="unit">{{ unit }}</small>
+            </th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="row in grid.rows" :key="row.n" :class="{ requested: row.n === highlighted }" :aria-current="row.n === highlighted">
+              <th scope="row">{{ schedule ? formatElapsed(row.n) : row.label }}</th>
+              <td v-for="(cell, i) in row.cells" :key="i" :class="{ chosen: grid.headers[i+1][2] === config.lane || (row.n === highlighted && i === activeColumn) }">
+                <span v-if="!cell" aria-label="Más de 10 km">—</span>
+                <button v-else :disabled="invalid" :aria-pressed="row.n === highlighted && i === activeColumn"
+                  tabindex="-1"
+                  :aria-label="grid.headers[0][0] + ' ' + (schedule ? formatElapsed(row.n) : row.label) + ' ' + (grid.headers[0][1] || '') + ', ' + grid.headers[i+1][0] + ', ' + cell.text + '. Seleccionar fila'">{{ cell.text }}</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="reference-purpose">El GPS del reloj puede variar. Para comparar tiempos sobre la misma distancia, repite el carril, la salida, las vueltas y el tramo final.</p>
+    </div>
+  </template>
   <template id="number-wheel">
     <div class="wheel" @wheel="onWheel">
       <span class="wheel-label">{{ column.label }}</span>
@@ -387,7 +511,7 @@
           <button id="favorites" aria-haspopup="dialog" aria-controls="recent-dialog" @click="openRecent(true)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>Favoritos
           </button>
-          <button id="share" aria-label="Compartir" title="Compartir" :disabled="!currentFavorite" @click="share">
+          <button id="share" aria-label="Compartir" title="Compartir" :disabled="!currentCalculation || invalidTable" @click="share">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="12" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span>Compartir</span>
           </button>
         </div>
@@ -398,8 +522,8 @@
       <h1 class="visually-hidden">Calculadora de ritmo y parciales de la pista Benito Juárez</h1>
       <div role="status" id="message" class="notice" v-show="message">{{ message }}</div>
       <label class="share-fallback" v-if="shareUrl">Copia el enlace para compartir {{ paces ? 'la tabla de ritmos' : calculator || times ? 'tu cálculo' : 'tu recorrido' }}<input id="share-url" :value="shareUrl" readonly></label>
-      <race-tool v-if="times" :form="raceForm" :edit="editRace" :finish="finishRace" :adjustments="adjustments" :open-picker="openPicker">
-        <button class="text-button favorite-toggle" :aria-pressed="favorited" :disabled="!currentFavorite"
+      <race-tool v-if="times" :form="raceForm" :options="raceOptions" :edit="editRace" :finish="finishRace" :adjustments="adjustments" :open-picker="openPicker">
+        <button class="text-button favorite-toggle" :aria-pressed="favorited" :disabled="!currentFavorite || invalidTable"
           :title="favorited ? 'Quitar de Favoritos' : 'Guardar en Favoritos'" @click="changeFavorite()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>{{ favorited ? 'Guardado' : 'Guardar' }}
         </button>
@@ -479,33 +603,36 @@
           </section>
         </div>
       </section>
-      <div v-show="onTrack" class="workspace" :class="{ 'map-expanded': expanded }">
+      <div v-show="onTrack" class="workspace" :class="{ 'map-expanded': expanded, 'tables-open': inTables }">
         <section class="panel training" id="training" aria-labelledby="training-title">
           <div class="heading">
             <h2 id="training-title" tabindex="-1">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
               Entrenamiento
             </h2>
-            <button class="text-button favorite-toggle" :aria-pressed="favorited" :disabled="!validTime" :title="favorited ? 'Quitar de Favoritos' : 'Guardar en Favoritos'" @click="changeFavorite()">
+            <button class="text-button favorite-toggle" :aria-pressed="favorited" :disabled="!currentFavorite || invalidTable" :title="favorited ? 'Quitar de Favoritos' : 'Guardar en Favoritos'" @click="changeFavorite()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg><span>{{ favorited ? 'Guardado' : 'Guardar' }}</span>
             </button>
-            <button v-if="!km" class="text-button reset" @click="resetPlan" aria-label="Restablecer entrenamiento" title="Restablecer el ejemplo de 2 × 1 km sin borrar tus referencias">
+            <button v-if="!km && !inTables" class="text-button reset" @click="resetPlan" aria-label="Restablecer entrenamiento" title="Restablecer el ejemplo de 2 × 1 km sin borrar tus referencias">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2.1 8"/></svg><span>Restablecer</span>
             </button>
-            <button class="jump-map" aria-label="Ver mapa" aria-controls="pista" :disabled="!km && !validRoute" @click="showMap">
+            <button v-if="!inTables" class="jump-map" aria-label="Ver mapa" aria-controls="pista" :disabled="!km && !validRoute" @click="showMap">
               Mapa<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg>
             </button>
           </div>
           <div class="training-mode" role="group" aria-label="Tipo de entrenamiento">
-            <button :aria-pressed="!km && !byLaps" @click="setLapMode(false)">Series en metros</button>
+            <button :aria-pressed="!inTables && !km && !byLaps" @click="setLapMode(false)">Series en metros</button>
             <button data-view="km" :aria-pressed="km" @click="changeView('km')">Por km</button>
-            <button id="lap-mode" :aria-pressed="byLaps" @click="setLapMode(true)">Vueltas seguidas</button>
+            <button id="lap-mode" :aria-pressed="!inTables && byLaps" @click="setLapMode(true)">Vueltas seguidas</button>
+            <button data-view="tables" :aria-pressed="inTables" @click="changeView('tables')">Tablas</button>
           </div>
+          <reference-tables ref="referencePanel" v-if="inTables" :config="prefs.reference" :training-pace="row.pace" :training-distance="prefs.distance" :adjustments="adjustments" :open-picker="openPicker" @change="changeReference" @apply="applyTableCell"></reference-tables>
+          <template v-else>
           <fieldset class="map-options">
             <legend>Elige tu carril · metros por vuelta</legend>
             <div id="map-lane-select" class="lanes">
               <button v-for="(meters, i) in lanes" :key="meters" :data-lane="i" :aria-pressed="state.plan.lane === i" @click="chooseLane(i)">
-                <span class="lane-name">{{ ['Interior', 'Medio', 'Exterior'][i] }} <small>{{ meters }} m</small></span>
+                <span class="lane-name">{{ laneNames[i] }} <small>{{ meters }} m</small></span>
                 <span v-if="byLaps" class="lane-breakdown">{{ formatMeters(prefs.laps * meters) }} m en total</span>
                 <span v-else-if="(km || validRoute) && runMeters >= lanes[0]" class="lane-breakdown">{{ laneBreakdown(runMeters, meters) }}</span>
               </button>
@@ -554,11 +681,7 @@
             </div>
             <p id="count-error" class="error" role="alert" v-show="!countValid">Escribe entre 1 y 50 repeticiones enteras.</p>
             <p id="distance-error" class="error" role="alert" v-show="!distanceValid">Escribe entre 1 y 10,000 m con hasta un decimal.</p>
-            <div class="shortcuts" role="group" aria-label="Atajos de distancia según tu carrera">
-              <span>Atajos</span>
-              <button v-for="group in distanceGroups" :key="group.name" :aria-pressed="shortcuts === group"
-                @click="prefs.shortcuts = group.name; save()">{{ group.name }}</button>
-            </div>
+            <p class="series-shortcuts">Atajos</p>
             <div id="distance-presets" class="presets" role="group" aria-label="Distancias rápidas">
               <button v-for="d in presets" :key="d" :id="d === length ? 'lane-distance' : null" :data-distance="d" :aria-pressed="distanceValid && prefs.distance === d"
                 :aria-label="formatMeters(d) + ' m' + (d === length ? ', una vuelta' : '')" @click="setDistance(d, 'preset')" :title="d === length ? 'Una vuelta completa al carril' : null">
@@ -699,31 +822,50 @@
               Recientes
             </button>
           </section>
+          </template>
         </section>
 
         <section class="panel metrics" id="metrics" aria-label="Resumen del entrenamiento" aria-live="polite">
-          <div>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0H3Z M12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>Ritmo</span>
+          <p class="workout-route">
+            <span>Carril {{ routeSummary.lane.toLowerCase() }}</span>
+            <b><template v-if="routeSummary.count">{{ routeSummary.count }} × </template>{{ routeSummary.distance }} {{ routeSummary.unit }}</b>
+            <span>{{ routeSummary.breakdown }}</span>
+          </p>
+          <div class="route-metric">
+            <span>Carril</span>
+            <strong>{{ routeSummary.lane }}</strong>
+            <small>{{ length }} m</small>
+          </div>
+          <div class="route-metric">
+            <span>{{ routeSummary.repeated ? 'Series' : 'Distancia' }}</span>
+            <strong>{{ routeSummary.count ?? routeSummary.distance }}</strong>
+            <small>{{ routeSummary.count ? 'de ' + routeSummary.distance + ' m' : routeSummary.unit }}</small>
+          </div>
+          <div class="route-metric">
+            <span>{{ routeSummary.repeated ? 'Vueltas/rep.' : 'Vueltas' }}</span>
+            <strong>{{ routeSummary.laps === 0 ? 'Parcial' : routeSummary.laps }}</strong>
+            <small>{{ routeSummary.remainder }}</small>
+          </div>
+          <div class="pace-metric">
+            <span>Ritmo</span>
             <strong>{{ validTime ? formatTime(Math.round(row.pace)) : '—' }}</strong>
             <small>min/km</small>
           </div>
           <div>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ km ? 'Total ' + +(totalMeters / 1000).toFixed(4) + ' km' : session.rows.length === 1 ? 'Tiempo total' : 'Por repetición' }}</span>
+            <span>{{ routeSummary.repeated ? 'Por repetición' : 'Tiempo total' }}</span>
             <strong v-if="km" id="lookup-total">{{ validTime ? formatTime(totalSeconds) : '—' }}</strong>
             <strong v-else id="rep-time">{{ repetitionSummary }}</strong>
-            <small v-if="km || timeFormat === 'clock'">min:seg</small>
+            <small class="clock-unit" v-if="km || timeFormat === 'clock'">min:seg</small>
           </div>
-          <div class="lap-time" :title="shortRun ? 'Tiempo estimado para una vuelta completa al mismo ritmo' : null">
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.2 9a8.5 8.5 0 1 1-.1 6M12 8v4l3 1.5"/></svg>Vuelta {{ length }} m</span>
-            <strong id="lap-time">{{ validTime ? (shortRun ? '≈ ' : '') + formatTime(lapSeconds) : '—' }}</strong>
-            <small>min:seg</small>
+          <div class="lap-time" :title="routeSummary.laps === 0 ? 'Tiempo estimado para una vuelta completa al mismo ritmo' : null">
+            <span>Vuelta {{ length }} m</span>
+            <strong id="lap-time">{{ validTime ? (routeSummary.laps === 0 ? '≈ ' : '') + formatTime(lapSeconds) : '—' }}</strong>
+            <small class="clock-unit">min:seg</small>
           </div>
           <button class="edit-plan" aria-label="Editar entrenamiento" aria-controls="training" title="Volver a los controles" @click="backToTraining">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Editar
+            Editar
           </button>
-          <p v-if="!km" class="workout-total">
-            <span v-if="byLaps">{{ prefs.laps }} {{ prefs.laps === 1 ? 'vuelta' : 'vueltas' }}</span>
-            <span v-else-if="validRoute && session.rows.length > 1">{{ prefs.distanceCount }} × {{ formatMeters(row.distance) }} m</span>
+          <p v-if="routeSummary.repeated" class="workout-total">
             <span>Total <b>{{ validRoute ? formatMeters(totalMeters) + ' m' : '—' }}</b> en <b id="lookup-total">{{ validTime ? formatElapsed(totalSeconds) : '—' }}</b></span>
           </p>
         </section>
@@ -792,7 +934,7 @@
             <p v-if="(km || validRoute) && !mapAction" class="drag-hint">Arrastra la salida verde para cambiarla.</p>
             <div class="map-wrapper" :class="{choosing: mapAction, invalid: !km && !validRoute}">
               <div class="map-top-label" :class="{single: !km && !overview}">
-                <span id="map-lane"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="7" transform="skewX(-12) translate(3)"/><rect x="6" y="8" width="12" height="8" rx="4" transform="skewX(-12) translate(3)"/></svg>{{ ['Interior', 'Medio', 'Exterior'][state.plan.lane] }} · {{ length }} m</span>
+                <span id="map-lane"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="7" transform="skewX(-12) translate(3)"/><rect x="6" y="8" width="12" height="8" rx="4" transform="skewX(-12) translate(3)"/></svg>{{ routeSummary.lane }} · {{ length }} m</span>
                 <button id="expand-map" class="square" :aria-label="expanded ? 'Reducir mapa' : 'Ampliar mapa'" :aria-pressed="expanded" @click="toggleExpanded">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="expanded ? 'M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5' : 'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5'"/></svg>
                 </button>
@@ -1041,7 +1183,7 @@
           <div v-if="manual" class="picker-manual">
             <div class="pace-stepper" :class="{ single: manualField.adjustments.length === 2 }">
               <span class="unit-input">
-                <input id="picker-number" type="text" :list="picker.list" :inputmode="picker.kind === 'count' ? 'numeric' : 'decimal'"
+                <input id="picker-number" type="text" :list="picker.list" :inputmode="['count','minutes','laps','interval'].includes(picker.kind) ? 'numeric' : 'decimal'"
                   maxlength="24" autocomplete="off" enterkeyhint="done" aria-describedby="picker-hint" :aria-invalid="!preview || !!pickerError"
                   :aria-label="picker.label + ' (' + pickerUnit + ')'" :class="{ long: pickerText.length > 7 }"
                   :value="pickerText" @input="pickerText = $event.target.value">
@@ -1076,17 +1218,17 @@
           <div id="recent-list">
             <div v-if="!savedItems.length" class="empty-list">
               <p>{{ showFavorites ? 'Aquí verás los cálculos y las tablas que guardes.' : 'Aquí aparecerán tus cálculos anteriores.' }}</p>
-              <button class="text-button" v-if="showFavorites && currentFavorite" @click="changeFavorite()">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>Guardar {{ paces ? 'esta tabla' : 'este cálculo' }}
+              <button class="text-button" v-if="showFavorites && currentFavorite && !invalidTable" @click="changeFavorite()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>Guardar {{ paces || inTables ? 'esta tabla' : 'este cálculo' }}
               </button>
             </div>
-            <div class="saved-row" v-for="(item, i) in savedItems" :key="JSON.stringify(item.entry)">
+            <div class="saved-row" v-for="(item, i) in savedItems" :key="item.key">
               <button class="recall" @click="useRecent(item)">
                 <span><strong>{{ item.title }}</strong><small>{{ item.details }}</small></span>
                 <span><strong>{{ item.target }}</strong><small v-if="item.equivalent">{{ item.equivalent }}</small></span>
               </button>
-              <button class="favorite-toggle" :aria-pressed="isFavorite(item.entry)" @click="changeFavorite(item.entry, i)"
-                :aria-label="(isFavorite(item.entry) ? 'Quitar de Favoritos' : 'Guardar en Favoritos') + ' · ' + item.title + ' · ' + item.target + ' · ' + item.details">
+              <button class="favorite-toggle" :aria-pressed="item.starred" @click="changeFavorite(item.entry, i)"
+                :aria-label="(item.starred ? 'Quitar de Favoritos' : 'Guardar en Favoritos') + ' · ' + item.title + ' · ' + item.target + ' · ' + item.details">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>
               </button>
             </div>

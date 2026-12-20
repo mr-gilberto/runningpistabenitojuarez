@@ -178,7 +178,8 @@ test('favorites, history, direct links and reload restore the same race without 
   assert.deepEqual([...link.keys()], ['times', 'method', 'distance', 'input', 'value', 'target', 'detailed']);
   app.changeView('pace');
   const again = usePlanner(runtime, assert.fail);
-  assert.deepEqual(again.recent.value[0].entry, race);
+  assert.deepEqual(again.recent.value[0].entry, app.raceForm.value);
+  assert.equal(again.recent.value[0].entry.options, undefined);
   again.recall(again.favorites.value[0].entry);
   assert.deepEqual(again.currentFavorite.value, race);
   const shared = browser('#' + link + '&age=35&rest=56');
@@ -188,4 +189,53 @@ test('favorites, history, direct links and reload restore the same race without 
   recipient.editRace({ value: '23:40' });
   assert.equal(shared.location.hash, '');
   assert.equal(usePlanner(shared, assert.fail).raceForm.value.value, '23:40');
+});
+
+test('race favorites isolate projection settings, including nested pins, from the live form and links', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.changeView('times');
+  Object.assign(app.raceOptions, { profile: 'speedster', imperial: true, step: 5, pins: [15, 7],
+    age: '39', rest: '60', max: '182', amount: '7', unit: 'kmh' });
+  app.toggleFavorite();
+  const saved = app.favorites.value[0].entry;
+  assert.deepEqual(saved.options, { profile: 'speedster', imperial: true, step: 5, pins: [7, 15] });
+  app.raceOptions.pins.reverse();
+  assert.equal(app.isFavorite(app.currentFavorite.value), true);
+  app.raceOptions.pins.push(8);
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
+  assert.deepEqual(saved.options.pins, [7, 15]);
+  app.toggleFavorite();
+  const copy = usePlanner(runtime, assert.fail);
+  assert.equal(copy.favorites.value.length, 2);
+  Object.assign(copy.raceOptions, { age: '41', amount: '9' });
+  copy.recall(copy.favorites.value[1].entry);
+  assert.deepEqual(copy.currentFavorite.value, saved);
+  assert.equal(copy.raceOptions.age, '41');
+  assert.equal(copy.raceOptions.amount, '9');
+  copy.raceOptions.pins.push(9);
+  assert.deepEqual(copy.favorites.value[1].entry.options.pins, [7, 15]);
+  assert.equal(copy.shareParams().has('options'), false);
+  assert.equal(copy.snapshot().preferences.race.options, undefined);
+});
+
+test('Daniels stores only valid manual VDOT values and changing methods ignores inactive fields', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.changeView('times');
+  app.editRace({ method: 'daniels' }, 'switch');
+  app.raceOptions.score = '48,5';
+  app.toggleFavorite();
+  app.raceOptions.score = '48.50';
+  assert.equal(app.isFavorite(app.currentFavorite.value), true);
+  app.raceOptions.score = '49';
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
+  app.raceOptions.score = '101';
+  assert.equal(app.toggleFavorite(), false);
+  app.editRace({ method: 'riegel' }, 'switch');
+  app.toggleFavorite();
+  assert.equal(app.favorites.value[0].entry.options.score, undefined);
+  app.recall(app.favorites.value[1].entry);
+  assert.equal(app.raceOptions.score, '48.5');
+  assert.equal(app.isFavorite(app.currentFavorite.value), true);
+  assert.equal(app.shareParams().has('score'), false);
 });

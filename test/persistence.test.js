@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { persistSession } from '../persistence.js';
+import { loadFavorites, persistSession } from '../persistence.js';
 
 function browser() {
   const writes = [];
@@ -42,4 +42,22 @@ test('saving without a shared snapshot does not change the URL', () => {
   runtime.location.hash = '#details';
   assert.equal(persistSession(runtime, 'session', {}), true);
   assert.deepEqual(runtime.navigations, []);
+});
+
+test('legacy favorites gain defaults and reordered or equivalent inputs load only once', () => {
+  const runtime = browser();
+  const race = { view: 'times', method: 'mcmillan', distance: '5', input: 'time', value: '25:00', target: '10' };
+  const pace = { view: 'pace', mode: 'time', distance: '5', time: '25:00', pace: '5:00' };
+  const entries = [
+    race, { ...race, options: { pins: [15, 3, 3], age: '40' } },
+    { ...race, method: 'daniels', options: { score: 'wrong' } },
+    pace, { ...Object.fromEntries(Object.entries(pace).reverse()), distance: '5,0' },
+    { ...pace, mode: 'pace' },
+  ];
+  runtime.localStorage.getItem = () => JSON.stringify(entries);
+  const saved = loadFavorites(runtime);
+  assert.deepEqual(saved, [
+    { ...race, options: { step: 0, pins: [3, 15], imperial: false, profile: 'endurance_monster' } },
+    pace, { ...pace, mode: 'pace' },
+  ]);
 });

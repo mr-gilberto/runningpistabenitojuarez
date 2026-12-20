@@ -1,12 +1,16 @@
-import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
+import { computed, reactive, ref, watch } from './vendor/vue.esm-browser.prod.js';
 import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, formatMeters, formatSeconds, formatTime, formatTrackDistance, lapSplits, lookupTarget, mod, stepTarget } from './core.js';
 import { adjacentStation, cornerStations, defaultCalibration, describeTrackPoint, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
 import { exampleRace, methods, readRace } from './race-calculator.js?v=km-table';
 import { calculatePace, paceClock, paceFields, paceFieldError, paceResult, readField, stepPaceField } from './pace-calculator.js?v=pace-tabs';
-import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs, validRunMeters } from './preferences.js?v=km-laps';
-import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js?v=km-laps';
-import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js?v=km-laps';
+import { seriesPresets } from './distance-groups.js';
+import { readPreferences, MAX_LAPS, trainingInputs, validRunMeters } from './preferences.js?v=tables';
+import { loadFavorites, loadRaceOptions, persistFavorites, persistRaceOptions, persistSession, readPackage, storageKey } from './persistence.js?v=tables';
+import { describeWorkout, recentWorkouts, sameWorkout, workout } from './recent-workouts.js?v=tables';
+import { describeFavorite, favoriteKey, readFavorite } from './favorites.js?v=tables';
+import { readRaceOptions } from './race-options.js?v=favorites';
+import { laneNames, readTable } from './track-tables.js';
 
 const countSliderMax = 30;
 
@@ -29,16 +33,19 @@ export function usePlanner(browser, notify) {
   const state = reactive({});
   /* The form keeps the incomplete draft; the map keeps the last valid value. */
   const draft = reactive({ count: '', distance: '', editing: '', value: '', error: '', showError: false });
-  const timeFormat = ref('clock');
   const targetError = computed(() => draft.showError ? draft.error : '');
   const meterOffset = ref(0);
   let slideOrigin;
   const prefs = computed(() => state.preferences);
+  const timeFormat = computed(() => prefs.value.timeFormat ?? 'clock');
   const paces = computed(() => prefs.value.view === 'paces');
   const calculator = computed(() => prefs.value.view === 'pace');
   const times = computed(() => prefs.value.view === 'times');
+  const inTables = computed(() => prefs.value.view === 'tables');
   const onTrack = computed(() => !calculator.value && !paces.value && !times.value);
   const raceDraft = ref(null);
+  const raceOptions = reactive(readRaceOptions(loadRaceOptions(browser)));
+  watch(raceOptions, () => persistRaceOptions(browser, raceOptions));
   const raceForm = computed(() => raceDraft.value ?? prefs.value.race ?? exampleRace);
 
   function editRace(patch, action = 'draft') {
@@ -147,7 +154,7 @@ export function usePlanner(browser, notify) {
     const extra = mod(meters, length.value);
     return {
       laps, extra, total: formatMeters(meters) + ' m',
-      lane: ['Interior', 'Medio', 'Exterior'][state.plan.lane],
+      lane: laneNames[state.plan.lane],
     };
   });
   const kmField = computed(() => {
@@ -163,6 +170,26 @@ export function usePlanner(browser, notify) {
   const runMeters = computed(() => run.value.distance);
   const totalMeters = computed(() => km.value ? run.value.distance : session.value.workDistance);
   const totalSeconds = computed(() => km.value ? run.value.seconds : session.value.targetSeconds);
+  const routeSummary = computed(() => {
+    const lane = laneNames[state.plan.lane];
+    const repeated = !km.value && session.value.rows.length > 1;
+    const unit = km.value ? 'km' : 'm';
+    if (km.value ? kmError.value : !validRoute.value) {
+      return { lane, repeated, unit, distance: '—', laps: '—', remainder: '', breakdown: '—' };
+    }
+    // A series restarts the lap count on each repetition. Its total excludes walks.
+    const meters = runMeters.value;
+    const distance = km.value ? String(+(meters / 1000).toFixed(4)) : formatMeters(meters);
+    const laps = km.value ? kmLapSummary.value.laps : row.value.laps;
+    const extra = km.value ? kmLapSummary.value.extra : row.value.remainder;
+    const breakdown = laps ? formatTrackDistance(meters, length.value) : 'Menos de una vuelta';
+    return {
+      lane, repeated, unit,
+      distance, count: repeated ? session.value.rows.length : null,
+      laps, remainder: extra ? (laps ? '+ ' : '') + formatMeters(extra) + ' m' : laps === 1 ? 'completa' : 'completas',
+      breakdown: repeated ? breakdown + ' por rep.' : breakdown,
+    };
+  });
   const lapSeconds = computed(() => row.value.seconds * length.value / row.value.distance);
   const repetitionSummary = computed(() => {
     if (!validTime.value) return '—';
@@ -171,8 +198,7 @@ export function usePlanner(browser, notify) {
   const shortRun = computed(() => !km.value && validRoute.value && row.value.distance < length.value);
   const splitLength = computed(() => shortRun.value ? Math.min(100, row.value.distance) : length.value);
   const splits = computed(() => validTime.value ? lapSplits(run.value, splitLength.value) : []);
-  const shortcuts = computed(() => DISTANCE_GROUPS.find(group => group.name === prefs.value.shortcuts) ?? DISTANCE_GROUPS[0]);
-  const presets = computed(() => [...shortcuts.value.meters, length.value].sort((a, b) => a - b));
+  const presets = computed(() => seriesPresets(length.value));
   const custom = computed(() => prefs.value.customDistances.filter(d => !presets.value.includes(d) && d !== prefs.value.distance));
   const paceValue = computed(() => {
     if (draft.editing === 'pace') return draft.value;
@@ -234,7 +260,7 @@ export function usePlanner(browser, notify) {
       if (saved) {
         const { recents, ...data } = readPackage(saved, { local: true });
         restore(data);
-        return recentWorkouts(recents, workout(state));
+        return recentWorkouts(recents, inTables.value ? null : workout(state));
       }
     } catch {
       notify('No se pudo recuperar la sesión guardada.');
@@ -246,33 +272,38 @@ export function usePlanner(browser, notify) {
 
   const history = loadLocal();
   const past = ref(history.items);
-  const recent = computed(() => {
-    const active = workout(state);
-    return past.value.filter(item => !sameWorkout(item, active)).map(describeWorkout);
-  });
   const savedFavorites = ref(loadFavorites(browser));
-  const favorites = computed(() => savedFavorites.value.map(entry => {
-    if (entry.view !== 'paces') return describeWorkout(entry);
-    const profile = PACE_TABLES.find(item => item.key === entry.key);
-    return { entry, title: 'Tabla de ritmos', details: '10 km en ' + profile.time, target: profile.pace + '/km' };
-  }));
-  const currentFavorite = computed(() => {
+  const currentCalculation = computed(() => {
+    if (inTables.value) return prefs.value.reference;
     if (times.value) return readRace(raceForm.value);
     if (paces.value) return { view: 'paces', key: table.value.key };
     if (calculator.value) return calculation.value?.entry;
     return validTime.value ? workout(state) : null;
   });
-  const favoriteKeys = computed(() => new Set(savedFavorites.value.map(workoutKey)));
+  const currentFavorite = computed(() => times.value
+    ? readFavorite(currentCalculation.value, raceOptions) ?? null : currentCalculation.value);
+  const favoriteKeys = computed(() => new Set(savedFavorites.value.map(favoriteKey)));
+  const favorites = computed(() => savedFavorites.value.map(entry => ({
+    ...describeFavorite(entry), key: favoriteKey(entry), starred: true,
+  })));
+  const recent = computed(() => {
+    const active = workout(state);
+    return past.value.filter(item => !sameWorkout(item, active)).map(entry => ({
+      ...describeWorkout(entry), key: favoriteKey(entry), starred: isFavorite(entry),
+    }));
+  });
   function isFavorite(entry) {
-    return favoriteKeys.value.has(workoutKey(entry));
+    return !!entry && favoriteKeys.value.has(favoriteKey(readFavorite(entry, raceOptions)));
   }
   function refreshFavorites() {
     savedFavorites.value = loadFavorites(browser);
   }
-  function toggleFavorite(entry = currentFavorite.value) {
+  function toggleFavorite(value = currentFavorite.value) {
+    const entry = readFavorite(value, raceOptions);
     if (!entry) return false;
-    const entries = isFavorite(entry)
-      ? savedFavorites.value.filter(item => !sameWorkout(item, entry))
+    const key = favoriteKey(entry);
+    const entries = favoriteKeys.value.has(key)
+      ? savedFavorites.value.filter(item => favoriteKey(item) !== key)
       : [entry, ...savedFavorites.value];
     if (!persistFavorites(browser, entries)) return false;
     savedFavorites.value = entries;
@@ -282,6 +313,17 @@ export function usePlanner(browser, notify) {
 
   function loadLink() {
     const params = new URLSearchParams(browser.location.hash.slice(1));
+    if (params.has('tables')) {
+      const raw = params.get('tables');
+      let reference;
+      try { if (raw.length < 1024) reference = readTable(JSON.parse(raw)); } catch { /* Invalid link */ }
+      if (!reference) {
+        notify('El enlace de tablas no es válido.');
+        return false;
+      }
+      Object.assign(prefs.value, { view: 'tables', reference });
+      return true;
+    }
     if (params.has('times')) {
       const race = readRace({ ...Object.fromEntries(params), detailed: params.get('detailed') === 'true' });
       if (!race) {
@@ -315,7 +357,7 @@ export function usePlanner(browser, notify) {
       const data = readPackage(shared);
       if (prefs.value.race && data.preferences.view !== 'times') data.preferences.race = prefs.value.race;
       restore(data);
-      if (!paces.value) past.value = history.update(workout(state), 'switch');
+      if (!paces.value && !inTables.value) past.value = history.update(workout(state), 'switch');
       notify('Vista compartida cargada.');
       return true;
     } catch {
@@ -331,10 +373,11 @@ export function usePlanner(browser, notify) {
   }
 
   function shareParams() {
+    if (inTables.value) return new URLSearchParams({ tables: JSON.stringify(prefs.value.reference) });
     if (paces.value) return new URLSearchParams({ ritmos: table.value.key });
     history.settle();
     if (times.value) {
-      const { view, ...fields } = currentFavorite.value;
+      const { view, ...fields } = currentCalculation.value;
       return new URLSearchParams({ times: 1, ...fields });
     }
     if (calculator.value) {
@@ -347,11 +390,12 @@ export function usePlanner(browser, notify) {
     delete data.preferences.customDistances;
     delete data.preferences.calculation;
     delete data.preferences.race;
+    delete data.preferences.reference;
     return new URLSearchParams({ session: JSON.stringify(data) });
   }
 
   function save(action) {
-    if (action !== 'clear' && !paces.value && currentFavorite.value) {
+    if (action !== 'clear' && !paces.value && !inTables.value && currentCalculation.value) {
       past.value = history.update(workout(state), action);
     }
     const data = { ...snapshot(), recents: past.value };
@@ -360,10 +404,19 @@ export function usePlanner(browser, notify) {
     return stored;
   }
 
-  function recall(entry) {
+  function recall(value) {
+    const entry = readFavorite(value);
+    if (!entry) return false;
     raceDraft.value = null;
+    if (entry.view === 'tables') {
+      Object.assign(prefs.value, { view: 'tables', reference: entry });
+      return save('switch');
+    }
     if (entry.view === 'times') {
-      Object.assign(prefs.value, { view: 'times', race: entry });
+      const { options, ...race } = entry;
+      // Recent projections have no local options. Only favorites restore them.
+      if (value.options) Object.assign(raceOptions, options);
+      Object.assign(prefs.value, { view: 'times', race });
       return save('switch');
     }
     if (entry.view === 'pace') {
@@ -378,7 +431,16 @@ export function usePlanner(browser, notify) {
       return save();
     }
     const { lane, start, ...inputs } = entry;
-    const preferences = readPreferences({ ...prefs.value, laps: undefined, ...inputs });
+    const preferences = readPreferences({
+      ...prefs.value, laps: undefined, showTicks: true,
+      ...(entry.view === 'all' && { timeFormat: undefined }),
+      ...inputs,
+    });
+    // A lap count determines its own distance. Keep the separate series intact.
+    if (entry.laps) {
+      const { distance, distanceCount, optimize } = prefs.value;
+      Object.assign(preferences, { distance, distanceCount, optimize });
+    }
     restore({ plan: { ...state.plan, lane, start }, preferences });
     return save('switch');
   }
@@ -396,13 +458,13 @@ export function usePlanner(browser, notify) {
     save('switch');
   }
 
-  function chooseLane(lane) {
+  function chooseLane(lane, commit = true) {
     if (state.plan.lane === lane) return;
     const start = corner.value < 0
       ? adjacentStation(state.plan.lane, state.plan.start, lane, state.calibration)
       : cornerStations(lane, LAP_LENGTHS[lane], state.calibration[lane])[corner.value];
     state.plan.lane = lane;
-    setStart(start);
+    setStart(start, commit);
   }
 
   function setStart(station, commit = true) {
@@ -412,7 +474,7 @@ export function usePlanner(browser, notify) {
   }
 
   function setLapMode(enabled) {
-    if (!km.value && byLaps.value === enabled) return;
+    if (!inTables.value && !km.value && byLaps.value === enabled) return;
     // Leave the kilometer view and select the requested workout in one history entry.
     kmDraft.value = null;
     prefs.value.view = 'all';
@@ -430,6 +492,44 @@ export function usePlanner(browser, notify) {
     if (!byLaps.value || !Number.isInteger(laps) || laps < 1 || laps > MAX_LAPS) return;
     prefs.value.laps = laps;
     save('count');
+  }
+
+  function changeReference(value) {
+    const next = readTable(value);
+    if (!next || !inTables.value) return;
+    prefs.value.reference = next;
+    save();
+  }
+
+  function applyReference({ lane, meters, laps, distance, pace }, at) {
+    // Apply the entire cell before saving so no intermediate workout enters history.
+    const previousPace = row.value.pace;
+    chooseLane(lane, false);
+    const settings = { ...prefs.value, reference: { ...prefs.value.reference, lane, at } };
+    if (distance && settings.reference.kind === 'series' && !settings.reference.compare) settings.reference.start = distance;
+    const previousLaps = settings.laps ?? lastLaps;
+    if (laps > MAX_LAPS) meters = laps * length.value;
+    if (meters) {
+      settings.view = 'km';
+      settings.kilometers = meters;
+    } else {
+      settings.view = 'all';
+      if (distance) {
+        delete settings.laps;
+        settings.distance = distance;
+      } else settings.laps = laps;
+    }
+    // The reference pace can be fractional for a custom finish time.
+    // Keep the precise time internally, rounding only the visible pace.
+    const targetPace = pace ?? previousPace;
+    const base = trainingInputs(settings, lane).distance;
+    const targetSeconds = targetPace * base / 1000;
+    settings.lookup = Number.isInteger(targetPace) && targetPace >= 1 && targetPace <= 5999
+      ? lookupTarget('pace', formatTime(targetPace))
+      : lookupTarget('seconds', Math.max(0.1, Math.min(36000, targetSeconds)));
+    restore({ preferences: readPreferences(settings) });
+    lastLaps = previousLaps;
+    save('switch');
   }
 
   function runMetersFromKm(text) {
@@ -535,11 +635,12 @@ export function usePlanner(browser, notify) {
 
   function setTimeFormat(format) {
     if (format === timeFormat.value) return;
-    timeFormat.value = format;
+    prefs.value.timeFormat = format;
     if (draft.editing === 'seconds') {
       if (draft.error) editTarget(format, draft.value);
       finishTarget();
     }
+    save();
   }
 
   function selectTable(index) {
@@ -606,6 +707,7 @@ export function usePlanner(browser, notify) {
     resetPaceDraft();
     raceDraft.value = null;
     if (view === 'times') prefs.value.race ??= { ...exampleRace };
+    if (view === 'tables') prefs.value.reference ??= readTable({ kind: 'distance', group: 'Todas', lane: state.plan.lane });
     if (view === 'pace' && (fromTraining || !prefs.value.calculation)) {
       prefs.value.calculation = paceFromRun();
     }
@@ -628,11 +730,11 @@ export function usePlanner(browser, notify) {
   }
 
   return {
-    state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS,
+    state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS, laneNames, routeSummary,
     planDistance, planFinish, byLaps, maxLaps: MAX_LAPS, setLapMode, setLaps,
     kmField, kmLapSummary, kmError, kilometerError, setKilometers, finishKilometers, adjustKilometers,
-    shortcuts, distanceGroups: DISTANCE_GROUPS, presets, custom, recent, meterOffset,
-    times, raceForm, editRace, finishRace, adjustments,
+    presets, custom, recent, meterOffset,
+    times, raceForm, raceOptions, editRace, finishRace, adjustments, inTables, changeReference, applyReference,
     paces, table, tables: PACE_TABLES, selectTable,
     calculator, onTrack, paceForm, paceFields, calculatorFields, calculation, calculationSummary, repetitionTime,
     editCalculation, finishCalculation, setCalculationField, adjustCalculation,
@@ -644,7 +746,7 @@ export function usePlanner(browser, notify) {
     countSliderMax, sliderCount, setCount, setDistance, stepDistance, adjustMeters,
     rememberDistance, slideMeters, finishSlide, changeView, chooseLane, setStart,
     resetPlan, snapshot, loadLink, shareParams, save,
-    favorites, currentFavorite, isFavorite, toggleFavorite, refreshFavorites,
+    favorites, currentCalculation, currentFavorite, isFavorite, toggleFavorite, refreshFavorites,
     recall, clearRecents, settleWorkout: history.settle,
   };
 }

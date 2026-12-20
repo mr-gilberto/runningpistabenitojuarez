@@ -1,8 +1,7 @@
 import { DEFAULT_PLAN, LAP_LENGTHS, validatePlan } from './core.js';
 import { defaultCalibration, upgradeDefaultAnchors, upgradeOffsetStart, validateAnchors } from './map.js';
-import { readPreferences } from './preferences.js?v=km-laps';
-import { readWorkout, workoutKey } from './recent-workouts.js?v=km-laps';
-import { PACE_TABLES } from './pace-tables.js';
+import { readPreferences } from './preferences.js?v=tables';
+import { favoriteKey, readFavorite } from './favorites.js?v=tables';
 
 export const storageKey = 'pista-bj-session-v1';
 export const favoritesKey = 'pista-bj-favorites-v1';
@@ -26,9 +25,8 @@ export function loadFavorites(runtime) {
     if (!Array.isArray(raw)) return [];
     const entries = new Map();
     for (const value of raw) {
-      const table = value?.view === 'paces' && PACE_TABLES.find(item => item.key === value.key);
-      const entry = table ? { view: 'paces', key: table.key } : readWorkout(value);
-      if (entry) entries.set(workoutKey(entry), entry);
+      const entry = readFavorite(value);
+      if (entry) entries.set(favoriteKey(entry), entry);
     }
     return [...entries.values()];
   } catch { return []; }
@@ -76,7 +74,7 @@ export function persistSession(runtime, key, state) {
   // A loaded share link is a snapshot. Remove it after editing so reload restores
   // the current local draft instead of silently restoring the old shared plan.
   const params = new URLSearchParams(runtime.location.hash.slice(1));
-  if (params.has('session') || params.has('ritmos') || params.has('times') || params.has('pace')) {
+  if (params.has('session') || params.has('ritmos') || params.has('times') || params.has('pace') || params.has('tables')) {
     try { runtime.history.replaceState(null, '', runtime.location.pathname + runtime.location.search); } catch { /* Storage still preserves the draft. */ }
   }
   return true;

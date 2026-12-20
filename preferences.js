@@ -1,16 +1,10 @@
 import { DEFAULT_WALK_LIMIT, LAP_LENGTHS, MAX_WALK_LIMIT, WALK_MODES, validateTarget } from './core.js';
 import { readRace } from './race-calculator.js';
 import { calculatePace } from './pace-calculator.js?v=pace-tabs';
+import { readTable } from './track-tables.js';
+import { allSeries } from './distance-groups.js';
 
-// The shortcuts change only the buttons, never the session.
-export const DISTANCE_GROUPS = [
-  { name: 'Base', meters: [100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000] },
-  { name: '10K', meters: [100, 150, 200, 300, 400, 500, 800, 1000, 1200, 2000, 2500] },
-  { name: '21K', meters: [100, 200, 300, 400, 500, 800, 1000, 1200, 1600, 2000, 3000] },
-  { name: '42K', meters: [100, 200, 400, 500, 800, 1000, 1200, 1600, 2000, 3000, 4000] },
-];
-const QUICK_DISTANCES = new Set(DISTANCE_GROUPS.flatMap(group => group.meters));
-
+const QUICK_DISTANCES = new Set(allSeries);
 const validDistance = value => typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 10000;
 
 // Kilometer workouts use meters in storage, with the same 0.1 m precision as Pace.
@@ -35,21 +29,23 @@ export function readPreferences(raw, fallbackDistance = 100) {
   const recent = Array.isArray(data.customDistances) ? data.customDistances.slice(0, 20) : [];
   const calculation = calculatePace(data.calculation)?.entry;
   const race = readRace(data.race);
+  const reference = readTable(data.reference);
   let lookup;
   if (data.lookup) {
     try { lookup = validateTarget(data.lookup); } catch { /* Older plans use their own target. */ }
   }
   return {
     distance,
+    ...(data.timeFormat === 'seconds' && { timeFormat: 'seconds' }),
     ...(Number.isInteger(data.laps) && data.laps >= 1 && data.laps <= MAX_LAPS && { laps: data.laps }),
-    ...(DISTANCE_GROUPS.some(group => group.name === data.shortcuts) && { shortcuts: data.shortcuts }),
     optimize: data.optimize === true,
     walkMode,
     walkLimit: hasLimit ? data.walkLimit : null,
     ...(lookup && { lookup }),
     distanceCount: Number.isInteger(data.distanceCount) && data.distanceCount >= 1 && data.distanceCount <= 50 ? data.distanceCount : 1,
     ...(race && { race }),
-    view: data.view === 'times' && race ? 'times' : data.view === 'pace' && calculation ? 'pace' : ['distance', 'all', 'km', 'paces'].includes(data.view) ? data.view : 'all',
+    ...(reference && { reference }),
+    view: data.view === 'tables' && reference ? 'tables' : data.view === 'times' && race ? 'times' : data.view === 'pace' && calculation ? 'pace' : ['distance', 'all', 'km', 'paces'].includes(data.view) ? data.view : 'all',
     ...(calculation && { calculation }),
     ...(data.paceTable === 1 && { paceTable: 1 }),
     customDistances: [...new Set([distance, ...recent].filter(value => validDistance(value) && !QUICK_DISTANCES.has(value)))].slice(0, 3),

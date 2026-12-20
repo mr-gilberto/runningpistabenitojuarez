@@ -320,23 +320,25 @@ test('new and reset sessions default to two repeats, saved and shared counts tak
   assert.equal(app.prefs.value.optimize, false);
 });
 
-test('shortcut groups change only the distance buttons and include the selected lane', () => {
+test('series show all distances on first load and replace only the lane length', () => {
   const runtime = browser();
   const app = openTraining(runtime);
+  const distances = [100, 150, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000, 2500, 3000, 4000];
   app.setDistance(513.4);
   app.setCount(4);
   app.editTarget('seconds', '150');
-  for (const [i, key] of ['Base', '10K', '21K', '42K'].entries()) {
-    app.prefs.value.shortcuts = key;
-    app.chooseLane(i % 3);
-    assert.equal(app.shortcuts.value.name, key);
-    assert.equal(new Set(app.presets.value).size, 12);
-    assert.ok(app.presets.value.includes([2000, 150, 3000, 4000][i]));
-    assert.ok(app.presets.value.includes(app.length.value));
+  for (const lane of [0, 1, 2]) {
+    app.chooseLane(lane);
+    assert.deepEqual(app.presets.value, [...distances, app.length.value].sort((a, b) => a - b));
     assert.equal(app.row.value.distance, 513.4);
     assert.equal(app.totalSeconds.value, 600);
   }
-  assert.equal(usePlanner(runtime, assert.fail).shortcuts.value.name, '42K');
+  const legacy = JSON.parse(runtime.localStorage.getItem(storageKey));
+  legacy.preferences.shortcuts = '10K';
+  const restored = usePlanner(browser(JSON.stringify(legacy)), assert.fail);
+  assert.deepEqual(restored.presets.value, app.presets.value);
+  assert.equal(restored.prefs.value.shortcuts, undefined);
+  assert.equal(restored.row.value.distance, 513.4);
 });
 
 test('distance buttons preserve tenths and clamp to the input bounds', () => {
@@ -661,9 +663,10 @@ test('pace calculator supports private favorites, history, reload and standalone
   assert.equal(app.calculation.value.entry.time, '25:00');
   app.toggleFavorite();
   app.setCalculationField('mode', 'pace');
-  assert.equal(app.isFavorite(app.currentFavorite.value), true);
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
   assert.equal(app.recent.value.some(item => item.entry.distance === '5'), false);
   app.setCalculationField('mode', 'time');
+  assert.equal(app.isFavorite(app.currentFavorite.value), true);
   const link = app.shareParams();
   assert.equal(link.has('session'), false);
   assert.equal(link.has('recents'), false);
@@ -915,7 +918,7 @@ test('switching tabs keeps fractional results stable through favorites, reload a
   assert.equal(original.distance, '5.3763');
   for (const mode of ['time', 'pace', 'distance', 'pace']) {
     app.setCalculationField('mode', mode);
-    assert.equal(app.isFavorite(app.currentFavorite.value), true);
+    assert.equal(app.isFavorite(app.currentFavorite.value), mode === 'distance');
     assert.equal(app.calculation.value.distance, 1500 / 279);
     assert.equal(app.calculation.value.entry.pace, '4:39');
     assert.equal(app.calculation.value.entry.time, '25:00');
@@ -968,4 +971,191 @@ test('the kilometer mode can switch directly to laps or series without losing ei
   assert.equal(restored.totalMeters.value, 7500);
   restored.setLapMode(true);
   assert.equal(restored.prefs.value.laps, 5);
+});
+
+test('saving a different Pace tab adds a snapshot and removing one leaves the other intact', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.toggleFavorite();
+  app.setCalculationField('mode', 'time');
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
+  app.toggleFavorite();
+  const copy = usePlanner(runtime, assert.fail);
+  assert.deepEqual(copy.favorites.value.map(item => item.entry.mode), ['time', 'pace']);
+  assert.notEqual(copy.favorites.value[0].details, copy.favorites.value[1].details);
+  copy.recall(copy.favorites.value[1].entry);
+  assert.equal(copy.paceForm.value.mode, 'pace');
+  assert.equal(copy.isFavorite(copy.currentFavorite.value), true);
+  copy.setCalculationField('distance', '1.5');
+  assert.equal(copy.isFavorite(copy.currentFavorite.value), false);
+  copy.setCalculationField('distance', '1,0');
+  assert.equal(copy.isFavorite(copy.currentFavorite.value), true);
+  copy.toggleFavorite();
+  assert.deepEqual(usePlanner(runtime, assert.fail).favorites.value.map(item => item.entry.mode), ['time']);
+});
+
+test('training snapshots ignore obsolete filters and restore format and marks independently', () => {
+  const runtime = browser();
+  const app = openTraining(runtime);
+  app.toggleFavorite();
+  app.setTimeFormat('seconds');
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
+  app.prefs.value.showTicks = false;
+  app.prefs.value.shortcuts = '21K';
+  app.toggleFavorite();
+  const copy = usePlanner(runtime, assert.fail);
+  const [changed, original] = copy.favorites.value;
+  copy.recall(original.entry);
+  assert.equal(copy.timeFormat.value, 'clock');
+  assert.equal(copy.presets.value.length, 16);
+  assert.equal(copy.prefs.value.showTicks, true);
+  copy.recall(changed.entry);
+  assert.equal(copy.timeFormat.value, 'seconds');
+  assert.equal(copy.presets.value.length, 16);
+  assert.equal(changed.entry.shortcuts, undefined);
+  assert.equal(copy.prefs.value.showTicks, false);
+  assert.equal(copy.isFavorite(copy.currentFavorite.value), true);
+  copy.prefs.value.lookup.pace = '4:15';
+  assert.equal(copy.isFavorite(copy.currentFavorite.value), false);
+  assert.equal(changed.entry.lookup.pace, '3:30');
+  assert.equal(usePlanner(runtime, assert.fail).timeFormat.value, 'seconds');
+});
+
+test('a saved lap count never replaces the session behind Series', () => {
+  const app = openTraining();
+  app.setLapMode(true);
+  app.setLaps(17);
+  app.toggleFavorite();
+  app.setLapMode(false);
+  app.setCount(8);
+  app.setDistance(400);
+  app.toggleOptimization();
+  app.recall(app.favorites.value[0].entry);
+  assert.equal(app.prefs.value.laps, 17);
+  assert.equal(app.isFavorite(app.currentFavorite.value), true);
+  app.setLapMode(false);
+  assert.equal(app.totalMeters.value, 3200);
+  assert.equal(app.prefs.value.optimize, true);
+});
+
+test('custom kilometer favorites use the current draft, not a preset or a previous valid value', () => {
+  const runtime = browser();
+  const app = openTraining(runtime);
+  app.changeView('km');
+  app.setKilometers('5');
+  app.toggleFavorite();
+  app.setKilometers('7,50', 'draft');
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
+  app.toggleFavorite();
+  app.setKilometers('', 'draft');
+  assert.equal(app.toggleFavorite(), false);
+  app.setKilometers('5.000');
+  assert.equal(app.isFavorite(app.currentFavorite.value), true);
+  const copy = usePlanner(runtime, assert.fail);
+  assert.deepEqual(copy.favorites.value.map(item => item.entry.kilometers), [7500, 5000]);
+  copy.recall(copy.favorites.value[0].entry);
+  assert.equal(copy.kmField.value.value, '7.5');
+  copy.chooseLane(1);
+  assert.equal(copy.isFavorite(copy.currentFavorite.value), false);
+  copy.chooseLane(0);
+  assert.equal(copy.isFavorite(copy.currentFavorite.value), true);
+});
+
+test('map summary follows the active run, selected lane and recalled configuration', () => {
+  const app = openTraining();
+  app.changeView('km');
+  app.chooseLane(1);
+  app.setKilometers('7');
+  const saved = app.currentFavorite.value;
+  const summary = () => app.routeSummary.value;
+  assert.deepEqual(summary(), {
+    lane: 'Medio', repeated: false, count: null, distance: '7', unit: 'km', laps: 19,
+    remainder: '+ 217 m', breakdown: '19 vueltas + 217 m',
+  });
+  assert.equal(formatTime(app.lapSeconds.value), '1:15');
+  assert.equal(formatTime(app.totalSeconds.value), '24:30');
+  app.chooseLane(0);
+  assert.equal(summary().breakdown, '20 vueltas completas');
+  app.setKilometers('0.2');
+  assert.equal(summary().breakdown, 'Menos de una vuelta');
+  app.setKilometers('', 'draft');
+  assert.equal(summary().distance, '—');
+  assert.equal(summary().laps, '—');
+  app.recall(saved);
+  assert.equal(summary().breakdown, '19 vueltas + 217 m');
+  app.setLapMode(true);
+  app.setLaps(17);
+  assert.equal(summary().distance, '6,069');
+  assert.equal(summary().breakdown, '17 vueltas completas');
+});
+
+test('series summary distinguishes laps per repetition from total running distance', () => {
+  const app = openTraining();
+  app.setCount(6);
+  app.setDistance(400);
+  app.toggleOptimization();
+  assert.equal(app.routeSummary.value.count, 6);
+  assert.equal(app.routeSummary.value.distance, '400');
+  assert.equal(app.routeSummary.value.breakdown, '1 vuelta + 50 m por rep.');
+  assert.equal(app.totalMeters.value, 2400);
+  app.setCount(1);
+  assert.equal(app.routeSummary.value.breakdown, '1 vuelta + 50 m');
+  app.setDistance('');
+  assert.equal(app.routeSummary.value.distance, '—');
+});
+
+test('table favorites retain the exact query across changes, reload and sharing', () => {
+  const runtime = browser();
+  const app = openTraining(runtime);
+  app.chooseLane(2);
+  app.changeView('tables');
+  assert.equal(app.prefs.value.reference.lane, 2);
+  const before = app.recent.value;
+  const entry = { view: 'tables', kind: 'series', lane: 1, step: 5, start: 500, at: 277 };
+  app.changeReference(entry);
+  assert.equal(app.toggleFavorite(), true);
+  app.changeReference({ ...entry, at: 278 });
+  assert.equal(app.isFavorite(app.currentFavorite.value), false);
+  assert.deepEqual(app.recent.value, before);
+  const copy = usePlanner(runtime, assert.fail);
+  assert.equal(copy.inTables.value, true);
+  assert.equal(copy.currentFavorite.value.at, 278);
+  copy.recall(copy.favorites.value[0].entry);
+  assert.deepEqual(copy.currentFavorite.value, entry);
+  const shared = usePlanner(browser(null, '#' + copy.shareParams()), assert.fail);
+  assert.deepEqual(shared.currentFavorite.value, entry);
+  assert.equal(shared.favorites.value.length, 0);
+  const warnings = [];
+  const invalid = usePlanner(browser(null, '#tables=%7B'), warning => warnings.push(warning));
+  assert.equal(invalid.inTables.value, false);
+  assert.equal(warnings.length, 1);
+});
+
+test('applying a cell preserves the selected lane, exact time and independent series settings', () => {
+  const app = openTraining();
+  app.setDistance(400);
+  app.setCount(6);
+  function apply(kind, at, input, options = {}) {
+    app.changeView('tables');
+    app.changeReference({ kind, ...options });
+    app.applyReference(input, at);
+    assert.equal(app.state.plan.lane, input.lane);
+    assert.equal(app.prefs.value.reference.at, at);
+    assert.equal(app.prefs.value.reference.lane, input.lane);
+  }
+  apply('laps', 17, { lane: 1, laps: 17 });
+  assert.equal(app.runMeters.value, 6069);
+  assert.equal(app.byLaps.value, true);
+  apply('laps', 28, { lane: 1, laps: 28 });
+  assert.equal(app.km.value, true);
+  assert.equal(app.runMeters.value, 9996);
+  apply('clock', 88, { lane: 0, meters: 5000, pace: 88000 / 350 });
+  assert.ok(Math.abs(app.lapSeconds.value - 88) < 1e-8);
+  apply('goal', 3901, { lane: 1, meters: 10000, pace: 3901 / 10 }, { goal: 10 });
+  assert.ok(Math.abs(app.totalSeconds.value - 3901) < 1e-8);
+  apply('series', 277, { lane: 2, distance: 800, pace: 277 }, { start: 500 });
+  assert.equal(app.byLaps.value, false);
+  assert.equal(app.session.value.rows.length, 6);
+  assert.equal(app.row.value.distance, 800);
+  assert.equal(app.row.value.pace, 277);
 });

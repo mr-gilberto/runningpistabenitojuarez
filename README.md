@@ -2,6 +2,12 @@
 
 [Calculadora de ritmo y parciales para la pista Benito Juárez, CDMX](https://mr-gilberto.github.io/runningpistabenitojuarez/). Es una aplicación estática con Vue 3. Funciona sin compilación, cuentas ni backend.
 
+## Para qué sirve la pista
+
+El objetivo es repetir la misma distancia en cada entrenamiento, aunque el GPS del reloj registre diferencias entre sesiones. Usa la longitud del carril y una salida fija para contar las vueltas completas y ubicar la meta del último tramo. Usa el cronómetro para comparar cuánto tardaste. Si cambias de carril, vuelve a calcular las vueltas y los metros adicionales.
+
+Por ejemplo, para repetir 1 km en el carril medio, da dos vueltas de 357 m y corre 286 m más desde la misma salida. El entrenador puede señalar la meta antes de comenzar. El corredor puede usar esa marca para terminar cada repetición sin esperar el aviso de kilómetro del reloj.
+
 ## Planear vueltas en el celular
 
 En **Entrenamiento**, elige **Series en metros** para repetir una distancia, **Por km** para indicar una distancia total o **Vueltas seguidas** para correr vueltas completas sin pausas.
@@ -10,9 +16,36 @@ En **Vueltas seguidas**, elige el carril y ajusta la cantidad con **−** y **+*
 
 En **Por km**, toca un atajo de 1, 2, 3, 5 o 10 km y edita el número en **Distancia total**. También puedes escribir directamente, elegir **Ruedas** o ajustar la distancia con **−** y **+** en pasos de 100 m o 1 km. Puedes ingresar de 0.001 a 100 km con hasta cuatro decimales. Debajo verás cuántas vueltas completas y cuántos metros adicionales necesitas recorrer en el carril elegido.
 
+La tarjeta sobre el mapa reúne el carril, la distancia, las vueltas, el ritmo y los tiempos. Para correr 7 km en el carril medio, da 19 vueltas de 357 m y corre 217 m más. A 3:30 min/km tardarás cerca de 1:15 por vuelta y 24:30 en total. En series, las vueltas y el tramo adicional corresponden a una repetición. El total de carrera excluye las caminatas.
+
 Toca **Ver salida y meta** y arrastra la etiqueta verde hasta el punto donde quieras salir. Al soltarla, el navegador guarda la posición para la próxima vez que abras la app. Al cambiar de carril, la salida se ajusta al punto más cercano del nuevo carril. Para una carrera de cinco vueltas, sales y terminas en el mismo lugar. Recorres 1,750 m en el interior, 1,785 m en el medio o 1,820 m en el exterior. **Parciales** muestra la distancia y el tiempo acumulados al final de cada vuelta.
 
 Para correr intervalos, toca **Series en metros**. El resumen indica los metros totales de carrera, las vueltas por repetición y la ubicación de la primera meta. **Ver salida y meta** abre la primera repetición. Usa las flechas del mapa para ver las siguientes.
+
+### Consultar tablas de pista
+
+En **Entrenamiento**, abre **Tablas**. La primera pregunta es **¿Cuántas vueltas doy?**. Escribe los metros o toca un atajo y elige tu carril. Justo debajo verás cuántas vueltas dar y cuántos metros correr después de volver a pasar por la salida. Toca la pregunta para cambiar de consulta.
+
+| Consulta | Para qué sirve |
+| --- | --- |
+| Distancia y vueltas | Convierte kilómetros o metros en vueltas y tramo final. Si contaste las vueltas, consulta cuántos metros recorriste. Con **¿Cuánto alcanzo a correr?** puedes estimar un recorrido según el tiempo disponible y fijar después la distancia a repetir. |
+| Ritmo y cronómetro | Calcula el tiempo por vuelta para un ritmo o deduce el ritmo a partir de una vuelta cronometrada. Elige la distancia para ver las vueltas y los metros finales de cada carril. |
+| Tiempo objetivo | Escribe los metros de una repetición y el tiempo total que quieres hacer. Verás cuánto debe marcar el cronómetro al terminar cada vuelta y al llegar a la meta. |
+| Series en metros | Compara las distancias de tus series. Para cada una verás cuántas vueltas dar, cuántos metros más correr y cuánto tardarás. |
+
+Los 16 atajos incluyen las 15 distancias de series de **Entrenamiento** y una vuelta del carril seleccionado. Si cambias de carril, la distancia que elegiste sigue igual. La app vuelve a calcular las vueltas y los metros que faltan.
+
+Toca un atajo y cambia el número con **−**, **+**, **Ruedas** o el teclado. En el carril medio, una serie de 400 m equivale a una vuelta de 357 m y 43 m más. A 5:00 min/km, cada repetición dura 2 minutos. En **Tiempo objetivo**, escribe **400** en metros y **2:00** en tiempo. Deja correr el cronómetro. Al terminar la vuelta debe marcar 1 min 47.1 s. Esos últimos 43 m completan los 400 m.
+
+Toca **Ver por intervalos** para elegir cada cuántos metros quieres una fila y hasta dónde quieres correr. La tabla conserva la distancia seleccionada. Empieza con una fila cada 100 m hasta 2 km y se amplía si tu distancia es mayor. Puedes introducir intervalos de 10 m en adelante y distancias de hasta 10 km. Si eliges cada 250 m hasta 1,100 m, después de la fila de 1,000 m aparece la de 1,100 m. **Buscar una distancia exacta** agrega esa fila sin cambiar las demás.
+
+En **Comparar distancias y ritmos**, abre **Ajustar filas y columnas** para elegir cuántos metros se suman en cada columna y cuántos segundos por kilómetro separan dos filas. Las tablas usan ritmos de **4:00 a 10:00 min/km**. Los controles de Entrenamiento admiten otros valores.
+
+Si buscas 5:37 min/km con intervalos de cinco segundos, aparece entre 5:35 y 5:40. Toca una fila para resaltarla. En una tabla con varios carriles, toca la columna de tu carril. Puedes arrastrar la selección desde la primera columna o desde la fila marcada. Desliza sobre las demás celdas para recorrer la tabla. Con teclado, usa las flechas para seleccionar, Inicio y Fin para ir a los extremos y Tab para salir.
+
+Cuando quieras usar el resultado, pulsa **Ver en la pista**. Por ejemplo, selecciona **6,069 m** en la fila 17 del carril medio para cargar 17 vueltas. Las 28 vueltas de los carriles interior y medio se cargan por distancia en **Por km**.
+
+La app recuerda la última consulta, el carril, los ajustes y la fila elegida. **Guardar** conserva esa combinación en Favoritos. **Compartir** crea un enlace a la consulta. La tabla se calcula en el navegador y solo se agrega un entrenamiento al historial cuando eliges un resultado.
 
 ### Ingresar valores en el celular
 
@@ -86,7 +119,9 @@ Para elegir la meta, escribe los kilómetros o toca una distancia de la tabla. L
 
 **Frecuencia cardiaca** compara zonas por frecuencia máxima y de reserva. Escribe la edad y el pulso en reposo. Si dejas vacía la máxima, se usa el promedio de ocho fórmulas. **Convertir ritmo y velocidad** usa el ritmo de tu marca o el valor que introduzcas en min/km, km/h, min/mi o mph. Los ritmos estimados se muestran en min/km salvo que elijas min/mi en **Opciones de cálculo**.
 
-El navegador conserva la última marca válida, la meta y el método. **Guardar** añade la proyección a Favoritos. El enlace comparte la marca, la meta y el método. Los datos de pulso, las preferencias de presentación, las distancias fijadas, el VDOT manual y el conversor se guardan aparte y quedan fuera del historial, favoritos y enlaces.
+El navegador conserva la última marca válida, la meta y el método. **Guardar** también recuerda la unidad de ritmo, el intervalo de la tabla y las distancias fijadas. Con McMillan conserva el perfil y el modelo. Con Daniels conserva el VDOT manual. La edad, el pulso y el conversor permanecen aparte, así que abrir un favorito no cambia esos datos.
+
+Los enlaces y **Recientes** incluyen solo la marca, la meta y el método con su modelo. Al guardar una proyección desde **Recientes**, se usan los ajustes actuales de la tabla.
 
 #### Fórmulas y límites
 
@@ -107,6 +142,10 @@ En celular, toca **Mapa** en el encabezado de los controles para ver la pista. E
 ### Volver a un cálculo
 
 Abre **Historial** en la barra superior para ver los últimos ocho cálculos en **Recientes**. Toca **Guardar** junto al título de cualquier vista para conservar la selección en **Favoritos**. Abre **Favoritos** en la barra superior y toca una fila para recuperarla. La estrella añade o quita un favorito, también desde **Recientes**.
+
+Si guardas 5 km y cambias a 7.5 km, el botón vuelve a decir **Guardar**. Puedes guardar las dos distancias. Al volver a 5 km con el mismo carril, salida, ritmo y marcas del mapa, verás **Guardado**. Tocar la estrella llena quita solo esa configuración.
+
+En **Pace**, elegir qué quieres calcular forma parte del favorito. Puedes guardar por separado el tiempo y el ritmo de una misma carrera. En **Series en metros** se recupera también el formato del tiempo. Abrir **Vueltas seguidas** conserva la distancia y las repeticiones de tus series.
 
 Los favoritos se guardan solo en este navegador. Se conservan al borrar el historial de la app y quedan fuera de los enlaces compartidos. Si borras los datos del sitio en tu navegador, también se borran los favoritos.
 
@@ -135,7 +174,7 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 
 - Ajusta **Repeticiones** entre 1 y 50 con los botones o el teclado. En pantallas grandes, el deslizador abarca de 1 a 30. Al cambiar la distancia o el carril se conserva el número de repeticiones.
 - En **Metros por repetición**, usa − y + para ajustar de 50 en 50 m o escribe de 1 a 10,000 m con hasta un decimal. Las flechas ajustan 1 m y con Shift ajustan 10 m. El deslizador suma o resta hasta 100 m y vuelve al centro al soltarlo.
-- **Atajos** permite cambiar las distancias disponibles entre Base, 10K, 21K y 42K. La elección solo cambia los botones. Cada grupo incluye una vuelta del carril seleccionado. Las longitudes medidas son 350 m en el interior, 357 m en el medio y 364 m en el exterior.
+- **Atajos** reúne las distancias de 100, 150, 200, 300, 400, 500, 600, 800, 1,000, 1,200, 1,600, 2,000, 2,500, 3,000 y 4,000 m. El botón con la flecha circular corresponde a una vuelta del carril seleccionado. Las longitudes medidas son 350 m en el interior, 357 m en el medio y 364 m en el exterior.
 - En **Ritmo objetivo** y **Tiempo por repetición**, toca **−** o **+** para ajustar un segundo. Los botones exteriores ajustan 10 s/km o un minuto por repetición. Mantén pulsado para repetir. Las flechas arriba y abajo también funcionan, con Mayús para el paso largo. El último dato editado se mantiene al cambiar los metros.
 - Puedes escribir `530` para obtener `5:30` o dejar `5:` para obtener `5:00`. En **Tiempo por repetición**, `90` y `130` equivalen a `1:30` en formato **min:seg**. Elige **Segundos** para introducir cantidades como `300` y obtener cinco minutos. Cambiar el formato conserva la duración.
 - **Animar recorrido** o **Animar todo** mueve al corredor por las repeticiones. Puedes pausar, continuar o volver a animar. Cambiar metros, cantidad, carril o salida reinicia la simulación. La carrera siempre va en sentido antihorario.
@@ -249,13 +288,22 @@ La app usa una separación básica de modelo, vista y modelo de vista.
 
 - `route-optimizer.js` compara patrones de caminata sin depender de Vue ni del navegador. `core.js` construye la sesión y calcula los parciales. `map.js` y `playback.js` calculan posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo. `value-picker.js` convierte los valores entre las ruedas y la entrada manual.
 - `race-calculator.js` valida la marca y formatea los resultados. `race-guide.js` reúne las explicaciones y el buscador de la guía. `race-table.js` genera el resumen y las tablas por kilómetro. `race-planner.js` conecta la biblioteca de fórmulas con los controles de Tiempos.
+- `distance-groups.js` reúne los atajos compartidos por Entrenamiento y Tablas. `table-fields.js` define las unidades, los pasos y la validación de los controles.
+- `track-tables.js` valida las consultas y calcula las filas sin depender de Vue. `table-planner.js` gestiona los campos y la navegación. `table-selection.js` permite seleccionar filas y arrastrar la selección con el dedo o el mouse. `planner.js` aplica una celda como un único cambio de entrenamiento.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
 - `site-usage.js` conecta las vistas y acciones de la interfaz con Google Analytics 4 (GA4).
 - `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.
+- `favorites.js` crea copias independientes, valida sus campos y genera la clave que usa Favoritos. `race-options.js` normaliza las opciones de Tiempos sin cargar las fórmulas al iniciar la app.
 - `index.html` y `styles.css` definen la vista y los temas. `map-presentation.js` y `map-view.js` distribuyen y dibujan las referencias del SVG.
 - `vendor/` incluye la distribución de navegador de Vue 3.5.48. `fonts/` incluye Inter y Barlow Condensed. Las licencias se distribuyen junto a los archivos.
 
 La revisión aplicó [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) al contraste, los controles táctiles y la tipografía de los tiempos. El mapa mantiene su fondo oscuro en los tres temas para que los colores de la ruta y las marcas se reconozcan en pista.
+
+### Identidad de los favoritos
+
+Cada vista define los campos que permiten repetir el cálculo. El modelo valida y normaliza esos valores en un orden fijo antes de compararlos. Así, `7,50` y `7.5` representan la misma distancia. En Pace se compara el resultado sin redondear y se incluye la pestaña activa. Las distancias fijadas se ordenan y se eliminan duplicados.
+
+El modelo de vista usa `Set.has()` con la clave completa para decidir si muestra **Guardado**. Al recuperar un favorito crea otra copia para editarla. El almacenamiento local conserva los valores y reconstruye las claves al leerlos. Los favoritos anteriores mantienen los campos que ya tenían y usan los valores predeterminados para los ajustes que faltan. Recientes agrupa cambios de presentación de un mismo cálculo para evitar filas repetidas.
 
 ## Precisión de las referencias
 
@@ -299,7 +347,7 @@ Sitio: https://mr-gilberto.github.io/runningpistabenitojuarez/
 
 La propiedad [Pista BJ](https://analytics.google.com/analytics/web/#/a8107511p571005576/reports/intelligenthome) usa el flujo web `G-BTNKDZF30F`. La etiqueta de Google `GTM-MV5QHGDF` solo se carga en el sitio de GitHub Pages indicado arriba. Para desactivar la medición, deja vacío `TAG_ID` en `site-usage.js` y publica los cambios.
 
-La app envía un evento `page_view` al abrirse y otro al cambiar de pestaña. En GA4, usa el título de página para distinguir Entrenamiento, Por kilómetro, Ritmos, Pace y Tiempos. La medición mejorada está desactivada para evitar [vistas duplicadas](https://developers.google.com/analytics/devguides/collection/ga4/views) cuando la app actualiza el historial del navegador.
+La app envía un evento `page_view` al abrirse y otro al cambiar de pestaña. En GA4, usa el título de página para distinguir Entrenamiento, Por kilómetro, Tablas, Ritmos, Pace y Tiempos. La medición mejorada está desactivada para evitar [vistas duplicadas](https://developers.google.com/analytics/devguides/collection/ga4/views) cuando la app actualiza el historial del navegador.
 
 Los eventos `view_map` y `view_splits` registran el uso de los accesos al mapa y los parciales. `start_simulation` cuenta cada inicio desde cero y `share` registra una copia exitosa al portapapeles. La app envía la URL base del sitio y omite los parámetros y el fragmento que contiene el entrenamiento compartido.
 

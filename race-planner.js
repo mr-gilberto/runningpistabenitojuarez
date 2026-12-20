@@ -1,12 +1,12 @@
-import { computed, nextTick, reactive, ref, watch } from './vendor/vue.esm-browser.prod.js';
+import { computed, nextTick, ref } from './vendor/vue.esm-browser.prod.js';
 import { convert, danielsTraining, heartRate, predict } from './vendor/running-formulas/index.js';
 import { methods, presetMark, racePresets, racePace, raceTime, raceValues } from './race-calculator.js?v=km-table';
 import {
   clockInWords, fieldUses, guideTopics, markerTerms, pulseFormulas, pulsePercentages, searchGuide, trainingTerms, trainingUses, unitUses,
 } from './race-guide.js?v=guia-practica';
-import { popular, raceRows, tableOptions, tableViews } from './race-table.js';
+import { raceRows } from './race-table.js?v=favorites';
+import { decimal, popular, tableViews, units } from './race-options.js?v=favorites';
 import { paceFields, readField, stepPaceField } from './pace-calculator.js?v=pace-tabs';
-import { loadRaceOptions, persistRaceOptions } from './persistence.js?v=km-input';
 
 const labels = {
   recovery_jogs: 'Recuperación', easy_runs: 'Rodaje suave', long_runs: 'Fondo',
@@ -32,34 +32,12 @@ const intervals = [
   ['Sprint', 'sprint', [0.1, 0.2, 0.3, 0.4, 0.6]],
 ];
 const eventNames = Object.fromEntries(racePresets.filter(item => item.name).map(item => [item.km, item.name]));
-const units = { pace: 'min/km', kmh: 'km/h', mile: 'min/mi', mph: 'mph' };
-
-function decimal(text) {
-  return /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text) ? Number(text.replace(',', '.')) : NaN;
-}
-
-function localOptions() {
-  const saved = loadRaceOptions(window);
-  const options = reactive({
-    ...tableOptions(saved),
-    profile: saved?.profile === 'speedster' ? 'speedster' : 'endurance_monster',
-    age: '', rest: '', max: '', unit: 'pace', amount: '', score: '', imperial: saved?.imperial === true,
-  });
-  for (const key of ['age', 'rest', 'max', 'amount', 'score']) {
-    if (typeof saved?.[key] === 'string') options[key] = saved[key].slice(0, 12);
-  }
-  if (typeof saved?.unit === 'string' && Object.hasOwn(units, saved.unit)) options.unit = saved.unit;
-  options.sourceUnit = typeof saved?.sourceUnit === 'string' && Object.hasOwn(units, saved.sourceUnit) ? saved.sourceUnit : options.unit;
-  watch(options, () => persistRaceOptions(window, options));
-  return options;
-}
-
 export default {
   template: '#race-tool',
   components: { RaceInfo: { template: '#race-info', props: ['label'] } },
-  props: ['form', 'edit', 'finish', 'adjustments', 'openPicker'],
+  props: ['form', 'options', 'edit', 'finish', 'adjustments', 'openPicker'],
   setup(props) {
-    const options = localOptions();
+    const { options } = props;
     const values = computed(() => raceValues(props.form));
     const result = computed(() => {
       const { distance, time, target, error, targetError } = values.value;
@@ -276,7 +254,7 @@ export default {
       });
     }
     return { explainField, explainUnit, explainRace, explainTraining, explainInterval, explainZone, explainFormula,
-      guide, guideTitle, topic, query, matches, openGuide, racePace, methods, methodHelp, labels, trainingTerms, guideTopics, unitNames, eventNames, popular, tableViews, options, values, result, goal, rows, pin, fields, adjust,
+      guide, guideTitle, topic, query, matches, openGuide, racePace, methods, methodHelp, labels, trainingTerms, guideTopics, unitNames, eventNames, popular, tableViews, values, result, goal, rows, pin, fields, adjust,
       openMark, openDistance, racePresets, reference, usingAverage, selectPreset, selectTarget, training, groups, intervals, interval,
       heart, conversions, converted, conversionInput, units, raceTime, showPace, paceUnit, range };
   },

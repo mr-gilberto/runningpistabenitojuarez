@@ -4,10 +4,12 @@ import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFra
 import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=km-input';
 import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=km-input';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
-import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints, stepPicker } from './value-picker.js?v=shared-picker';
-import { usePlanner } from './planner.js?v=km-edit';
-import { favoritesKey } from './persistence.js?v=km-laps';
-import { useAnalytics } from './site-usage.js?v=times';
+import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints, stepPicker } from './value-picker.js?v=table-fields';
+import { usePlanner } from './planner.js?v=tables';
+import { favoritesKey } from './persistence.js?v=tables';
+import { useAnalytics } from './site-usage.js?v=tables';
+
+import referenceTables from './table-planner.js';
 
 const $ = id => document.getElementById(id);
 
@@ -195,7 +197,7 @@ function useValuePicker(planner) {
     if (field.result) return;
     const adjustments = field.adjustments ?? [-1, 1].map(sign => kind === 'meters'
       ? { change: sign * 50, label: '50 m' } : { change: sign, label: '1' });
-    picker.value = { kind, label: field.label, unit: field.unit, original: String(field.value), adjustments, apply, validate, list };
+    picker.value = { kind, label: field.label, unit: field.unit, original: String(field.value), applyUnchanged: field.applyUnchanged, adjustments, apply, validate, list };
     text.value = picker.value.original;
     prepareWheels();
     manual.value = (!wheelsFirst && preferManual) || !canScroll.value || !(value.value > 0);
@@ -210,7 +212,7 @@ function useValuePicker(planner) {
     const { kind, original, apply } = picker.value;
     if (!preview.value || pickerError.value) return;
     if (canScroll.value) preferManual = manual.value;
-    if (pickerValue(kind, original) !== value.value) {
+    if (picker.value.applyUnchanged || pickerValue(kind, original) !== value.value) {
       if (apply) apply(preview.value);
       else if (kind === 'count') planner.setCount(value.value);
       else if (kind === 'meters') planner.setDistance(value.value, 'preset');
@@ -237,8 +239,8 @@ function setup() {
   const planner = usePlanner(window, notify);
   const { state, prefs, session, km, paces, calculator, onTrack, length, anchors, validRoute, setStart, save } = planner;
   const trainingView = ref('all');
-  watch([onTrack, km], () => {
-    if (onTrack.value) trainingView.value = km.value ? 'km' : 'all';
+  watch([onTrack, km, planner.inTables], () => {
+    if (onTrack.value) trainingView.value = planner.inTables.value ? 'tables' : km.value ? 'km' : 'all';
   }, { immediate: true });
   const trackEvent = useAnalytics(window, () => prefs.value.view);
   const shareUrl = ref('');
@@ -249,7 +251,7 @@ function setup() {
       await navigator.clipboard.writeText(url.href);
       trackEvent('share');
       shareUrl.value = '';
-      notify(planner.times.value ? 'Enlace a la proyección copiado.' : paces.value ? 'Enlace a la tabla de ritmos copiado.' : calculator.value
+      notify(planner.inTables.value ? 'Enlace a la tabla copiado.' : planner.times.value ? 'Enlace a la proyección copiado.' : paces.value ? 'Enlace a la tabla de ritmos copiado.' : calculator.value
         ? 'Enlace al cálculo de pace copiado.' : 'Enlace copiado. Incluye el recorrido y el ritmo.');
     } catch {
       shareUrl.value = url.href;
@@ -337,6 +339,13 @@ function setup() {
   let mapStops = [];
   let drag = null;
 
+  async function applyTableCell(input, at) {
+    planner.applyReference(input, at);
+    await nextTick();
+    $('training-title').focus({ preventScroll: true });
+    $('training').scrollIntoView({ block: 'nearest' });
+  }
+
   function drawMap() {
     if (!onTrack.value || !$('track-map')?.clientWidth) return;
     if (!km.value && !validRoute.value) {
@@ -361,7 +370,9 @@ function setup() {
   const showFavorites = ref(false);
   const listMessage = ref('');
   const savedItems = computed(() => showFavorites.value ? planner.favorites.value : planner.recent.value);
-  const favorited = computed(() => planner.isFavorite(planner.currentFavorite.value));
+  const referencePanel = ref(null);
+  const invalidTable = computed(() => !!referencePanel.value?.invalid);
+  const favorited = computed(() => !invalidTable.value && planner.isFavorite(planner.currentFavorite.value));
   function selectList(favorites) {
     showFavorites.value = favorites;
     confirmingClear.value = false;
@@ -513,14 +524,14 @@ function setup() {
     if (!onTrack.value || (distance === 0 && !km.value)) return;
     renderPreviewPosition({ plan: state.plan, session: session.value, calibration: state.calibration, distance, calculator: !km.value });
   }, { flush: 'post' });
-  watch([onTrack, km, length, validRoute, () => prefs.value.laps, () => prefs.value.distance, () => prefs.value.distanceCount,
+  watch([onTrack, km, planner.inTables, length, validRoute, () => prefs.value.laps, () => prefs.value.distance, () => prefs.value.distanceCount,
     () => prefs.value.optimize, planner.walkMode, () => prefs.value.walkLimit, () => prefs.value.kilometers, anchors], () => {
     resetPlayback();
     activePoint.value = '';
     selection.value = planner.defaultRun.value;
     mapAction.value = null;
   }, { immediate: true });
-  watch([session, anchors, selection, activePoint, playing, km, nextKilometer, onTrack, planner.validTime, validRoute, () => prefs.value.showTicks,
+  watch([session, anchors, selection, activePoint, playing, km, nextKilometer, onTrack, planner.inTables, planner.validTime, validRoute, () => prefs.value.showTicks,
     () => prefs.value.kilometers], drawMap, { flush: 'post' });
   watch(onTrack, () => {
     if (expanded.value) {
@@ -692,12 +703,17 @@ function setup() {
     });
     // Wrapping text above the map can shift the track under a moving finger.
     new ResizeObserver(drawMap).observe($('track-map'));
+    // The sticky card can wrap when a series or a long distance is selected.
+    const metrics = $('metrics');
+    new ResizeObserver(() => {
+      metrics.parentElement.style.setProperty('--summary-offset', metrics.offsetHeight + 8 + 'px');
+    }).observe(metrics);
     document.fonts.ready.then(drawMap);
     drawMap();
   });
 
   return {
-    ...planner, trainingView, ...useValuePicker(planner), ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatTime, formatElapsed,
+    ...planner, trainingView, referencePanel, invalidTable, applyTableCell, ...useValuePicker(planner), ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatTime, formatElapsed,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
     laneBreakdown, showFirstRun, backToTraining, showMap, showSplits, toggleRoute, showWalk, walkInstruction,
     overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
@@ -707,12 +723,12 @@ function setup() {
 }
 
 const raceTool = defineAsyncComponent({
-  loader: () => import('./race-planner.js?v=km-input'),
+  loader: () => import('./race-planner.js?v=favorites'),
   loadingComponent: { template: '<p class="panel pace-tool" role="status">Cargando fórmulas…</p>' },
   errorComponent: { template: '<p class="panel pace-tool" role="alert">No se pudieron cargar las fórmulas. Recarga la página.</p>' },
 });
 
-createApp({ setup }).component('race-tool', raceTool).component('number-wheel', {
+createApp({ setup }).component('reference-tables', referenceTables).component('race-tool', raceTool).component('number-wheel', {
   template: '#number-wheel', props: ['column'], emits: ['pick'], setup: useNumberWheel,
 }).component('pace-stepper', {
   template: '#pace-stepper', props: ['field', 'inputId', 'hintId', 'invalid', 'maxLength', 'adjust'],

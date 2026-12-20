@@ -2,7 +2,7 @@ import { watch } from './vendor/vue.esm-browser.prod.js';
 
 const TAG_ID = 'GTM-MV5QHGDF'; // Google tag for the Pista BJ web stream (G-BTNKDZF30F).
 const SITE = 'https://mr-gilberto.github.io/runningpistabenitojuarez/';
-const titles = { km: 'Por kilómetro', paces: 'Ritmos', pace: 'Pace', times: 'Tiempos' };
+const titles = { km: 'Por kilómetro', tables: 'Tablas', paces: 'Ritmos', pace: 'Pace', times: 'Tiempos' };
 
 export function useAnalytics(browser, currentView, id = TAG_ID) {
   const { location, document } = browser;

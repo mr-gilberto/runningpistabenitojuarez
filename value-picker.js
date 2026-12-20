@@ -2,10 +2,17 @@ import { lookupTarget, parsePace, stepTarget } from './core.js';
 import { raceDistance } from './race-calculator.js?v=km-table';
 import { paceClock, readField, stepPaceField } from './pace-calculator.js?v=picker';
 
+const wholeUnits = {
+  laps: { label: 'Vueltas', max: 28 },
+  minutes: { label: 'Minutos', max: 100 },
+  interval: { label: 'Segundos', max: 60 },
+};
+
 // Wheel values use meters, seconds or whole repetitions. Manual entry keeps
 // the same units and shortcuts as the field that opened the dialog.
 export function pickerValue(kind, raw) {
   const text = String(raw).trim().replace(',', '.');
+  if (wholeUnits[kind]) return /^\d+$/.test(text) && +text >= 1 && +text <= wholeUnits[kind].max ? +text : NaN;
   if (kind === 'count' || kind === 'meters') {
     if (!/^(?:\d+\.?\d*|\.\d+)$/.test(text)) return NaN;
     const value = Number(text);
@@ -32,7 +39,7 @@ export function pickerValue(kind, raw) {
 export function pickerText(kind, value) {
   if (kind === 'raceDistance') return String(+(value / 1000).toFixed(6));
   if (kind === 'distance') return String(+(value / 1000).toFixed(4));
-  if (['count', 'meters', 'seconds'].includes(kind)) return String(value);
+  if (wholeUnits[kind] || ['count', 'meters', 'seconds'].includes(kind)) return String(value);
   return paceClock(value, kind === 'time');
 }
 
@@ -45,8 +52,8 @@ export function stepPicker(kind, raw, change) {
     const next = value + change * 1000;
     return next > 0 ? pickerText(kind, next) : null;
   }
-  if (kind === 'count' || kind === 'meters') {
-    const max = kind === 'count' ? 50 : 10000;
+  if (wholeUnits[kind] || kind === 'count' || kind === 'meters') {
+    const max = wholeUnits[kind]?.max ?? (kind === 'count' ? 50 : 10000);
     const next = Math.max(1, Math.min(max, +(value + change).toFixed(1)));
     return next === value ? null : String(next);
   }
@@ -59,6 +66,7 @@ export function pickerColumns(kind, value) {
   const n = Number.isFinite(value) ? value : 0;
   const column = (label, max, scale, part, digits = 2, min = 0) =>
     ({ label, max, scale, part, digits, min });
+  if (wholeUnits[kind]) return [column(wholeUnits[kind].label, wholeUnits[kind].max, 1, n || 1, 1, 1)];
   if (kind === 'count') return [column('Repeticiones', 50, 1, n || 1, 1, 1)];
   if (['meters', 'distance', 'raceDistance'].includes(kind)) {
     const maxKm = { meters: 10, distance: 99, raceDistance: 160 };
@@ -81,6 +89,9 @@ export function wheelText(kind, columns) {
 }
 
 export const pickerHints = {
+  laps: 'Escribe el número de vueltas completas, de 1 a 28.',
+  minutes: 'Escribe cuántos minutos tienes para correr.',
+  interval: 'Escribe de 1 a 60 segundos.',
   count: 'Escribe de 1 a 50 repeticiones.',
   meters: 'De 1 a 10,000 m. Puedes usar décimas, como 357.5.',
   raceDistance: 'Escribe los kilómetros. Para 400 m, usa 0.4.',

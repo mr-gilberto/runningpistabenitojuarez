@@ -1,5 +1,5 @@
 import { LAP_LENGTHS, formatMeters, formatDuration, formatTime, parsePace, validateTarget } from './core.js';
-import { readPreferences, trainingInputs } from './preferences.js?v=km-laps';
+import { readPreferences, trainingInputs } from './preferences.js?v=tables';
 import { methods, racePace, raceTime, raceValues, readRace } from './race-calculator.js';
 import { calculatePace, paceResult } from './pace-calculator.js?v=pace-tabs';
 
@@ -16,6 +16,7 @@ export function workout({ plan, preferences }) {
   const target = lookup ?? plan.target;
   const entry = {
     lane: plan.lane, start: plan.start,
+    ...(preferences.showTicks === false && { showTicks: false }),
     lookup: target.mode === 'seconds' ? { mode: 'seconds', seconds: target.seconds }
       : { mode: 'pace', pace: formatTime(parsePace(target.pace)) },
   };
@@ -25,6 +26,7 @@ export function workout({ plan, preferences }) {
     return { ...entry, view: 'km', kilometers };
   }
   return { ...entry, view: 'all', ...inputs,
+    ...(preferences.timeFormat === 'seconds' && { timeFormat: 'seconds' }),
     ...(inputs.optimize && { walkMode, walkLimit }) };
 }
 
@@ -55,9 +57,13 @@ export function readRecents(raw) {
   return items;
 }
 
-// Switching which field is calculated doesn't create a different result.
-export const workoutKey = entry => JSON.stringify(entry?.view === 'pace'
-  ? [entry.view, entry.distance, entry.time, entry.pace] : entry);
+// Recents group the same result across display changes. Favorites keep those choices.
+function workoutKey(entry) {
+  if (!entry) return;
+  if (entry.view === 'pace') return JSON.stringify([entry.view, entry.distance, entry.time, entry.pace]);
+  const { timeFormat, showTicks, ...calculation } = entry;
+  return JSON.stringify(calculation);
+}
 export const sameWorkout = (a, b) => workoutKey(a) === workoutKey(b);
 
 export function describeWorkout(entry) {
@@ -67,7 +73,7 @@ export function describeWorkout(entry) {
       target: raceTime(time), equivalent: racePace(pace) + ' min/km' };
   }
   if (entry.view === 'pace') return {
-    entry, title: entry.distance + ' km', details: 'Calculadora de pace',
+    entry, title: entry.distance + ' km', details: 'Calcular ' + { pace: 'pace', distance: 'distancia', time: 'tiempo' }[entry.mode],
     target: (entry.mode === 'pace' ? paceResult(entry) : entry.pace) + '/km',
     equivalent: (entry.mode === 'time' ? paceResult(entry) : entry.time) + ' en total',
   };
@@ -85,6 +91,8 @@ export function describeWorkout(entry) {
   const equivalent = bySeconds ? paceText : time + (view === 'km' || entry.laps ? ' en total' : ' por rep.');
   const details = [['Interior', 'Medio', 'Exterior'][lane]];
   if (start) details.push('Salida a ' + formatMeters(start) + ' m');
+  if (entry.timeFormat === 'seconds') details.push('Segundos');
+  if (entry.showTicks === false) details.push('Sin marcas de 50 m');
   if (optimize) {
     const strategy = { auto: 'Automática', nearest: 'Más cercana', origin: 'Al inicio', forward: 'Adelante' }[walkMode];
     details.push(strategy + (walkLimit === null ? '' : ' · hasta ' + walkLimit + ' m'));
@@ -104,7 +112,10 @@ export function recentWorkouts(saved, initial, now = Date.now) {
     distanceChosen = false;
   }
   function update(next, action) {
-    if (sameWorkout(current, next)) return items;
+    if (sameWorkout(current, next)) {
+      if (action !== 'draft') current = next;
+      return items;
+    }
     const time = now();
     const switching = action === 'switch' || current?.view !== next.view;
     const separate = switching || time - editedAt >= EDIT_PAUSE || (action === 'preset' && distanceChosen);
