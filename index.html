@@ -13,8 +13,8 @@
     if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
   </script>
   <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=picker-guide">
-  <script type="module" src="./app.js?v=picker-guide"></script>
+  <link rel="stylesheet" href="./styles.css?v=guia-practica">
+  <script type="module" src="./app.js?v=guia-practica"></script>
 </head>
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
@@ -70,10 +70,10 @@
           <h2 id="times-title"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#times-icon"/></svg>Tu marca</h2>
           <slot></slot>
         </div>
-        <p class="race-intro">Escribe la distancia y el tiempo de tu última carrera o prueba un promedio. Elige una meta para estimar tu llegada.</p>
-        <button class="text-button guide-open" aria-haspopup="dialog" aria-label="Toca la “i” de cada fila para saber cuándo y cómo usar ese dato. Abrir guía de Tiempos" @click="openGuide()">
+        <p class="race-intro">¿Cuánto tardarías en correr otra distancia? Escribe cuántos kilómetros corriste y cuánto tardaste. Para probar con un ejemplo, toca 5K.</p>
+        <button class="text-button guide-open" aria-haspopup="dialog" aria-label="Toca la “i” junto a un dato para ver cómo usarlo. Abrir guía de Tiempos" @click="openGuide()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
-          Toca la “i” de cada fila para saber cuándo y cómo usar ese dato.
+          Toca la “i” junto a un dato para ver cómo usarlo.
         </button>
         <div class="race-distances" role="group" aria-label="Cargar un tiempo de referencia">
           <button v-for="item in racePresets" :key="item.km" :aria-pressed="!!usingAverage && reference === item"
@@ -98,7 +98,7 @@
               :value="form[key]" @input="edit({ [key]: $event.target.value })"
               @focus="$event.target.select()" @blur="finish()" @keydown.enter="$event.target.blur()"
               :aria-describedby="'race-hint-' + key" :aria-invalid="key === 'distance' ? !!values.distanceError : !!values.targetError">
-            <span :id="'race-hint-' + key" class="race-hint">{{ key === 'distance' ? 'Lo que ya corriste.' : 'Lo que quieres correr.' }}</span>
+            <span :id="'race-hint-' + key" class="race-hint">{{ key === 'distance' ? 'Cuánto corriste.' : 'Cuánto quieres correr.' }}</span>
           </div>
           <datalist id="race-options"><option v-for="item in racePresets" :key="item.km" :value="item.km">{{ item.name || item.label }}</option></datalist>
         </div>
@@ -107,7 +107,7 @@
             <label :for="'race-' + field.id">{{ field.label }}</label>
             <race-info :label="field.label" @click="explainField(field.id)"></race-info>
           </div>
-          <span :id="'race-hint-' + field.id" class="race-hint">{{ field.id === 'time' ? 'Lo que tardaste en total.' : 'Lo que tardaste por kilómetro.' }}</span>
+          <span :id="'race-hint-' + field.id" class="race-hint">{{ field.id === 'time' ? 'Lo que tardaste en total.' : 'Lo que tardaste en promedio por kilómetro.' }}</span>
           <pace-stepper :field="field" :input-id="'race-' + field.id" :max-length="16" :adjust="adjust"
             :invalid="form.input === field.id && !!values.inputError" :hint-id="'race-hint-' + field.id + ' race-help'"
             @open="openMark(field)" @edit="edit({ input: field.id, value: $event })" @finish="finish()"></pace-stepper>
@@ -119,7 +119,7 @@
           <span>{{ values.targetError ? 'Tiempo estimado' : 'Estimación para ' + values.target + ' km' }}<strong>{{ raceTime(goal?.time) }}</strong></span>
           <span>Ritmo ({{ paceUnit }})<strong>{{ showPace(goal?.pace) }}</strong></span>
         </div>
-        <p v-if="goal && !goal.time" class="error">La meta queda fuera del rango del modelo. Prueba las equivalencias de 5 km.</p>
+        <p v-if="goal && !goal.time" class="error">No pudimos estimar este tiempo. En Opciones de cálculo, prueba Equivalencias de 5 km.</p>
         <div class="solve-picker" role="group" aria-label="Método para estimar tu tiempo" aria-describedby="race-method">
           <button v-for="(name, key) in methods" :key="key" :aria-pressed="form.method === key"
             @click="edit({ method: key }, 'switch')">{{ name }}</button>
@@ -135,18 +135,18 @@
                 <option value="5k">Equivalencias de 5 km</option><option value="event">Modelo por distancia</option>
               </select>
             </label>
-            <p v-if="form.method === 'mcmillan'">{{ form.detailed ? 'El modelo por distancia usa la prueba más cercana a la que corriste.' : 'Las equivalencias convierten tu tiempo en una marca de 5 km para comparar distintas carreras.' }}</p>
+            <p v-if="form.method === 'mcmillan'">{{ form.detailed ? 'La app elige la fórmula de la carrera que más se parece en distancia a la tuya.' : 'Para comparar carreras, la app calcula primero cuánto tardarías en recorrer 5 km.' }}</p>
             <label>Unidad de los ritmos estimados
               <select :value="options.imperial ? 'mi' : 'km'" @change="options.imperial = $event.target.value === 'mi'">
                 <option value="km">Minutos por kilómetro</option><option value="mi">Minutos por milla</option>
               </select>
             </label>
-            <p v-if="form.method === 'mcmillan'">Esta aproximación independiente de McMillan usa la fórmula de Riegel para distancias intermedias.</p>
+            <p v-if="form.method === 'mcmillan'">Cuando la distancia que elegiste queda entre dos de la tabla de McMillan, la app usa Riegel para ajustar el tiempo de la más cercana.</p>
             <div v-else-if="form.method === 'daniels'">
-              <p>Daniels estima qué tiempo corresponde a tu nivel actual en cada distancia. El ritmo cambia con la distancia.</p>
-              <p v-if="goal">Como comparación, a velocidad constante del 100 % del VDOT, el cálculo da {{ raceTime(result.constantTime) }} en {{ form.target }} km. Ese paso puede ser difícil de sostener.</p>
+              <p>Para estimar tu llegada, Daniels toma en cuenta cuánto tiempo podrías mantener el esfuerzo.</p>
+              <p v-if="goal">A modo de comparación, a un paso muy intenso y constante (100 % del VDOT) tardarías {{ raceTime(result.constantTime) }} en {{ form.target }} km. Para estimar tu llegada usa el recuadro de color.</p>
             </div>
-            <p v-else>Riegel supone que el ritmo baja al alargar la carrera. Multiplica tu tiempo por la razón entre distancias elevada a 1.06.</p>
+            <p v-else>Riegel supone que te cansas al correr más lejos. Por eso, para 10 km calcula algo más del doble de tu tiempo en 5 km.</p>
           </div>
         </details>
       </div>
@@ -193,11 +193,11 @@
       </section>
       <section v-if="form.method === 'daniels'" class="panel race-training">
         <div class="heading"><h2>Ritmos de Daniels<race-info label="Ritmos de Daniels" @click="openGuide('daniels')"></race-info></h2><span>VDOT {{ result?.score.toFixed(1) ?? '—' }}</span></div>
-        <p class="race-note">Si tu plan indica un tipo de sesión, busca su nombre abajo para ver el ritmo que corresponde a tu nivel actual (VDOT).</p>
-        <label class="race-score">VDOT para entrenar
+        <p class="race-note">Daniels convierte tu tiempo en una puntuación llamada VDOT. La usa para calcular los ritmos de la tabla. Para correr a gusto, mira <strong>Rodaje suave</strong>.</p>
+        <label class="race-score">VDOT opcional
           <input v-model="options.score" maxlength="6" inputmode="decimal" :placeholder="result?.score.toFixed(1) ?? 'VDOT'">
         </label>
-        <p class="race-note">Deja el campo vacío para usar el VDOT de tu marca. Si escribes otro, solo cambian los ritmos de esta tabla.</p>
+        <p class="race-note">Deja la casilla vacía para usar tu resultado. Puedes probar otra puntuación sin cambiar el tiempo estimado de tu carrera.</p>
         <p class="race-note error" v-if="options.score && !training.easy_runs">Usa un VDOT mayor que 0 y hasta 100.</p>
         <table v-else><thead><tr><th>Sesión</th><th>{{ paceUnit }}</th></tr></thead>
           <tbody><tr v-for="(bounds, key) in training" :key="key"><th scope="row"><div class="info-label">{{ labels[key] }}
@@ -208,7 +208,7 @@
       <template v-if="form.method === 'mcmillan' && result">
         <section class="panel race-training">
           <div class="heading"><h2>Ritmos de entrenamiento<race-info label="Ritmos de entrenamiento" @click="openGuide('training')"></race-info></h2><span>{{ paceUnit }}</span></div>
-          <p v-if="result.markers.CV" class="race-note">¿Hoy quieres correr tranquilo? Busca <strong>Rodaje suave</strong>. Si sigues un plan, consulta solo la fila de tu sesión. El primer ritmo es el más rápido y el segundo, el más lento.</p>
+          <p v-if="result.markers.CV" class="race-note">Para correr y poder platicar, mira <strong>Rodaje suave</strong>. Para una salida más larga de lo habitual, mira <strong>Fondo</strong>. El primer número indica el paso más rápido y el segundo, el más lento.</p>
           <p v-if="!result.markers.CV" class="race-note">La marca queda fuera del rango de ritmos de entrenamiento.</p>
           <p v-else-if="Object.keys(training).length < 34" class="race-note">El guion indica un rango que el modelo no puede estimar.</p>
           <table v-if="result.markers.CV" aria-label="Ritmos de entrenamiento">
@@ -229,12 +229,12 @@
         </section>
         <section class="panel race-training" v-if="result.markers.CV">
           <div class="heading"><h2>Intervalos<race-info label="Intervalos" @click="openGuide('intervals')"></race-info></h2></div>
-          <p class="race-note">Si tu plan dice <strong>4 × 400 m</strong>, busca 0.4 km. Compara el cronómetro con la columna Tiempo al terminar cada tramo. Cuenta el descanso aparte.</p>
+          <p class="race-note">Un intervalo es un tramo rápido seguido de una pausa. Para ver cuánto tardarías en correr <strong>400 metros</strong>, busca <strong>0.4 km</strong> y lee la columna Tiempo. La pausa va aparte.</p>
           <div class="training-mode" role="group" aria-label="Perfil para velocidad y sprint">
             <button :aria-pressed="options.profile === 'endurance_monster'" @click="options.profile = 'endurance_monster'">Fondista</button>
             <button :aria-pressed="options.profile === 'speedster'" @click="options.profile = 'speedster'">Velocista</button>
           </div>
-          <p class="race-note">Elige <strong>Fondista</strong> si se te da mejor mantener el paso en carreras largas o <strong>Velocista</strong> si destacas en tramos cortos. Cambian las tablas de velocidad y sprint.</p>
+          <p class="race-note">¿Se te da mejor correr mucho tiempo? Elige <strong>Fondista</strong>. ¿Eres más rápido en distancias cortas? Prueba <strong>Velocista</strong>. Puedes comparar ambos en Velocidad y Sprint.</p>
           <details v-for="[name, type, lengths] in intervals" :key="type" :open="type === 'speed'">
             <summary>{{ name }} · {{ lengths[0] }} a {{ lengths.at(-1) }} km</summary>
             <p class="race-note">{{ trainingTerms[type === 'stamina' ? 'cruise' : type] }}</p>
@@ -251,7 +251,7 @@
       <details class="panel race-extra">
         <summary>Frecuencia cardiaca</summary>
         <div class="settings-body">
-          <div class="info-label"><p>¿Usas un reloj con pulsómetro? Para comparar tus latidos por minuto (lpm) con los de cada sesión, escribe tu edad y tu pulso en reposo.</p>
+          <div class="info-label"><p>¿Tu reloj mide los latidos por minuto (lpm)? Escribe tu edad y el pulso que tienes cuando estás en calma para comparar los valores de una salida suave y una rápida.</p>
             <race-info label="frecuencia cardiaca" @click="openGuide('heart')"></race-info>
           </div>
           <div class="race-hr">
@@ -290,7 +290,7 @@
               <option v-for="(name, unit) in units" :key="unit" :value="unit">{{ name }}</option>
             </select></label>
           </div>
-          <p>¿Tu caminadora usa km/h? Elige min/km, escribe el ritmo de tu plan y lee la fila km/h. Borra el valor para volver al ritmo de tu marca.</p>
+          <p>¿Quieres llevar en la caminadora el mismo paso que en la calle? Elige min/km, escribe tu ritmo y lee la fila km/h. Borra el valor para volver al ritmo de tu marca.</p>
         </div>
         <table v-if="conversions"><tbody><tr v-for="(name, key) in units" :key="key">
           <th scope="row"><div class="info-label">{{ name }}
@@ -311,7 +311,7 @@
           </button>
         </div>
         <div class="guide-body">
-          <h2 id="guide-title" ref="guideTitle" tabindex="-1" autofocus>{{ topic?.title ?? '¿Qué quieres hacer?' }}</h2>
+          <h2 id="guide-title" ref="guideTitle" tabindex="-1" autofocus>{{ topic?.title ?? '¿Qué quieres saber?' }}</h2>
           <template v-if="topic">
             <p class="guide-use">{{ topic.use }}</p>
             <button v-if="topic.target" class="guide-target" @click="selectTarget(topic.target); guide.close()">Usar {{ topic.target }} km como meta</button>

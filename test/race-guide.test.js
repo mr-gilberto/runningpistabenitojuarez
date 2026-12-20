@@ -1,10 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guideTopics, markerTerms, pulseFormulas, pulsePercentages, searchGuide, trainingTerms, trainingUses } from '../race-guide.js';
+import { clockInWords, guideTopics, markerTerms, pulseFormulas, pulsePercentages, searchGuide, trainingTerms, trainingUses } from '../race-guide.js';
 import { heartRate, predict } from '../vendor/running-formulas/index.js';
 
+test('help reads the times shown in the tables including hours and tenths', () => {
+  assert.equal(clockInWords('2:17.7'), '2 minutos, 17 segundos y 7 décimas');
+  assert.equal(clockInWords('0:30'), '30 segundos');
+  assert.equal(clockInWords('1:00:01'), '1 hora y 1 segundo');
+  assert.equal(clockInWords('6:00'), '6 minutos');
+  assert.equal(clockInWords('—'), '—');
+});
+
 test('the guide finds practical questions and terms without special keyboard characters', () => {
-  for (const [query, expected] of [['caminadora', 'units'], ['4 x 400', 'intervals'], ['VO2', 'markers'],
+  for (const [query, expected] of [['primera vez', 'start'], ['voy muy rápido', 'pace'], ['caminadora', 'units'], ['4 x 400', 'intervals'], ['VO2', 'markers'],
     ['frecuencia cardiaca', 'heart'], ['ritmo reloj', 'pace'], ['VDOT', 'daniels'], ['rodaje suave', 'training']]) {
     assert.ok(searchGuide(query).some(([key]) => key === expected), query);
   }

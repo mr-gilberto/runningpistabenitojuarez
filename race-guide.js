@@ -1,5 +1,5 @@
 export const markerTerms = {
-  CV: 'Es un paso cercano al límite entre un esfuerzo fuerte que se estabiliza y uno que sigue aumentando aunque mantengas la misma velocidad.',
+  CV: 'La velocidad crítica es una estimación del paso a partir del cual cada minuto se siente más difícil, aunque sigas a la misma velocidad.',
   vLT: 'El cuerpo produce lactato al obtener energía. Cuando sube la intensidad, puede acumularse en la sangre más rápido de lo que el cuerpo lo utiliza. vLT estima el paso asociado a ese cambio.',
   vVO2: 'VO₂ máx. es la mayor cantidad de oxígeno que tu cuerpo puede usar por minuto durante un esfuerzo intenso. La v indica la velocidad asociada. Aquí la ves convertida en minutos por kilómetro o por milla.',
 };
@@ -8,12 +8,12 @@ export const markerTerms = {
 export const guideTopics = {
   start: {
     title: '¿Cuánto tardaría en mi próxima carrera?',
-    use: 'Si corriste 5 km y quieres probar 10, usa los 5 km como punto de partida. Escribe 10 en Meta y mira el recuadro de color para hacerte una idea de cuánto tiempo reservar.',
+    use: '¿Es tu primera vez? Toca 5K para cargar un ejemplo y escribe 10 en Meta. Si ya corriste 5 km, pon tu propio tiempo para ver cómo cambia la estimación.',
     hint: 'Distancia, meta y promedios de los botones',
     entries: [
-      ['1. Elige una carrera', 'Tu marca es el tiempo que hiciste en una distancia. Si corriste 5 kilómetros, escribe 5 en Distancia. Si aún no tienes un tiempo, toca 5K para probar con un promedio.'],
-      ['2. Escribe un solo dato', 'Si tardaste media hora, pon 30:00 en Tiempo. La app calcula 6:00 min/km en Ritmo. Si solo conoces el ritmo, escríbelo y verás el tiempo total.'],
-      ['3. Elige tu meta', 'Para saber cuánto podrías tardar en 10 kilómetros, escribe 10 en Meta. Lee el recuadro de color. El primer número es el tiempo de llegada y el segundo es el ritmo medio para esa distancia.'],
+      ['1. ¿Cuánto corriste?', 'Tu marca combina dos datos. Por ejemplo, 5 kilómetros en media hora. En Distancia escribe 5. También puedes usar una salida por tu colonia.'],
+      ['2. ¿Cuánto tardaste?', 'Escribe 30:00 en Tiempo. Verás 6:00 min/km en Ritmo. Eso significa que, en promedio, cada kilómetro te tomó 6 minutos.'],
+      ['3. ¿Cuánto tardaría en correr 10 km?', 'Pon 10 en Meta. En el recuadro de color verás cuánto podrías tardar en total y cuántos minutos te tomaría cada kilómetro.'],
       ['¿Qué significan 5K y 10K?', 'La K indica kilómetros. Un kilómetro son 1,000 metros. El botón 21K usa la distancia del medio maratón (21.0975 km) y 42K la del maratón (42.195 km).'],
       ['¿De quién son los promedios?', 'Runbundle promedia tiempos de carrera de personas de distintos países. El botón 1K usa el ritmo medio de entrenamiento de usuarios de Garmin. Son ejemplos para empezar. Cada botón reemplaza el tiempo que escribiste.'],
       ['¿Cómo conservo mi marca?', 'Este navegador recuerda tu último cálculo válido. Toca Guardar para añadirlo a Favoritos antes de probar otra marca.'],
@@ -21,7 +21,7 @@ export const guideTopics = {
   },
   pace: {
     title: '¿Cómo sé si voy al paso que quiero?',
-    use: 'Compara el último kilómetro de tu reloj con el ritmo que buscas. Si querías 6:00 y ves 5:40, lo hiciste 20 segundos más rápido. Si ves 6:20, tardaste 20 segundos más.',
+    use: '¿Vas muy rápido? Si querías recorrer cada kilómetro en 6 minutos y el reloj marca 5:40 al terminar el primero, vas 20 segundos más rápido. Si marca 6:20, tardaste 20 segundos más.',
     hint: 'Tiempo total, min/km y segundos',
     entries: [
       ['Tiempo total', '25:30 se lee 25 minutos y 30 segundos. Con tres grupos, 1:05:30 se lee 1 hora, 5 minutos y 30 segundos. En un tramo corto, 1:20.5 incluye medio segundo más.'],
@@ -46,26 +46,26 @@ export const guideTopics = {
   },
   methods: {
     title: '¿Qué método me conviene?',
-    use: 'Empieza con McMillan para ver carreras y entrenamientos. Elige Daniels si tu plan menciona VDOT. Usa Riegel si solo buscas tiempos de llegada. Cambiar de método conserva tus datos.',
+    use: 'Para empezar, deja McMillan. Verás cuánto podrías tardar en otra distancia y a qué ritmo correr con calma. Prueba Daniels para comparar dos carreras con una misma puntuación, o Riegel para consultar solo tiempos de llegada.',
     hint: 'McMillan, Daniels y Riegel',
     entries: [
       ['¿Por qué hay tres resultados?', 'Cada método supone algo distinto sobre cuánto cambia tu paso al correr más lejos. Para comparar, usa la misma marca y la misma meta. Aquí usamos 5 km en 25:00 para estimar 10 km.'],
       ['McMillan · 51:55', 'Es la opción inicial. La app convierte tu marca a un tiempo equivalente de 5 km. Luego aplica un factor según la meta. Para 10 km multiplica esos 25 minutos por 2.07667 aproximadamente. También estima ritmos de entrenamiento.'],
-      ['Modelo por distancia', 'Esta opción de McMillan usa una fórmula específica de la carrera de referencia más cercana a tu marca. Para metas sin fórmula propia, la app ajusta la equivalencia más cercana con Riegel.'],
+      ['¿Cuándo cambio el modelo de McMillan?', 'Puedes dejar Equivalencias de 5 km. Para comparar otra estimación, elige Modelo por distancia. La app usa la fórmula de la carrera más cercana a la que corriste y ajusta las distancias intermedias con Riegel.'],
       ['Daniels · 51:53', 'Usa cuánto corriste y cuánto tardaste para estimar tu nivel, llamado VDOT. En este ejemplo da 38.3. Luego busca qué tiempo en 10 km corresponde a ese mismo nivel.'],
-      ['Riegel · 52:07', 'Al duplicar la distancia, supone que tardarás algo más del doble. Divide la meta entre la distancia inicial, eleva el resultado a 1.06 y multiplica por el tiempo inicial. Aquí se multiplican 25 minutos por 2.085 aproximadamente. Solo calcula carreras.'],
+      ['Riegel · 52:07', 'En este ejemplo, correr el doble de distancia toma algo más del doble de tiempo. La app divide 10 entre 5, eleva el resultado a 1.06 y lo multiplica por los 25 minutos iniciales.'],
       ['¿Qué tan precisa es la estimación?', 'El cálculo usa tu marca. No conoce las subidas, el clima ni cuánto has entrenado para esa distancia. Pasar de una carrera corta a un maratón deja mucha incertidumbre.'],
     ],
   },
   training: {
     title: '¿A qué ritmo salgo a correr?',
-    use: 'Para una salida tranquila, busca Rodaje suave. Si tu plan dice “fondo”, consulta esa fila. Lee solo la sesión que vas a hacer hoy. Las filas son opciones para días distintos.',
+    use: '¿Quieres correr y poder seguir platicando? Mira Rodaje suave. ¿Hoy vas a recorrer más distancia de la que acostumbras? Busca Fondo. Elige la fila que describe lo que quieres hacer.',
     hint: 'Rodaje, fondo, tempo, umbral y recuperación',
     entries: [
-      ['Cómo leer un rango', '6:00 – 6:30 min/km significa entre 6 minutos y 6 minutos y medio por kilómetro. El primer extremo es el más rápido. 6:15 está dentro de ese rango.'],
-      ['¿De dónde salen los rangos?', 'McMillan usa tu marca en una fórmula distinta para cada tipo de sesión. Calcula un límite rápido y otro lento. Daniels usa tu VDOT para estimar el paso de cada esfuerzo. Un solo valor indica un ritmo de referencia.'],
+      ['¿Cuál de los dos números uso?', 'Los dos son los extremos de un mismo rango. Entre 6:00 y 6:30 min/km caben muchos ritmos. Si recorres un kilómetro en 6 minutos y 15 segundos, estás dentro de ese rango.'],
+      ['¿De dónde salen los ritmos?', 'McMillan calcula un ritmo rápido y otro lento para cada tipo de esfuerzo a partir de tu marca. Daniels usa una puntuación llamada VDOT. Si tocaste un promedio, los ritmos son ejemplos.'],
       ['Recuperación y rodaje suave', 'Recuperación es un trote muy ligero después de un esfuerzo. Un rodaje suave es una carrera cómoda en la que puedes conversar.'],
-      ['Resistencia y fondo', 'Resistencia es la capacidad de seguir corriendo durante más tiempo. El fondo es una salida larga para practicarlo. La tabla muestra el ritmo y tú eliges la duración.'],
+      ['¿Qué tan largo es un fondo?', 'Depende de cuánto sueles correr. Si normalmente haces 3 km, una salida de 5 km ya puede ser larga para ti. La tabla te muestra el paso, tú eliges la distancia.'],
       ['Ritmo sostenido y tempo', 'Sostenido significa mantener un paso uniforme algo más vivo que el suave. Tempo es un tramo exigente pero controlado. Si lo divides en tramos con pausas, son intervalos de tempo.'],
       ['Umbral y doble umbral', 'El umbral es una referencia de esfuerzo fuerte que aún puedes sostener. Doble umbral describe dos sesiones de ese tipo el mismo día. Es una práctica avanzada.'],
       ['Maratón, intervalos y repeticiones', 'Maratón indica el paso estimado para 42.195 km. En Daniels, los intervalos alternan esfuerzos intensos y recuperación. Las repeticiones son tramos cortos y rápidos con descansos más largos.'],
@@ -74,10 +74,10 @@ export const guideTopics = {
   },
   markers: {
     title: '¿Cuándo necesito CV, vLT o VO₂ máx.?',
-    use: 'Consulta estas referencias si tu plan menciona alguna de ellas. Si solo quieres saber cuánto tardarías en una carrera, puedes saltarte las tres y mirar la estimación de tu meta.',
+    use: 'Para estimar cuánto tardarías o cómo correr con calma, puedes saltarte estas tres cifras. Sirven para entender por qué un ritmo se siente exigente y otro solo se aguanta un rato.',
     hint: 'Velocidad crítica, lactato y consumo de oxígeno',
     entries: [
-      ['Cómo leer estos valores', 'La app usa tu distancia y tu tiempo para estimar tres ritmos. Si ves 5:20 min/km junto a CV, ese es el paso estimado para ese esfuerzo. Son aproximaciones basadas en carreras, sin mediciones de laboratorio.'],
+      ['¿Qué me dice el número?', 'Si junto a CV ves 5:20 min/km, estás leyendo un ritmo de carrera. Significa 5 minutos y 20 segundos por kilómetro. La app lo estima con tu marca. Para medir el lactato o el consumo de oxígeno hacen falta otras pruebas.'],
       ['CV · Velocidad crítica', markerTerms.CV],
       ['vLT · Ritmo de umbral de lactato', markerTerms.vLT],
       ['vVO₂ · Ritmo al VO₂ máximo', markerTerms.vVO2],
@@ -86,33 +86,33 @@ export const guideTopics = {
   },
   daniels: {
     title: '¿Para qué me sirve el VDOT?',
-    use: 'Si tu plan usa Daniels, deja la casilla vacía para ver los ritmos que corresponden a tu marca actual. Si tu entrenador te dio un VDOT, escríbelo para consultar sus ritmos.',
+    use: '¿Te fue mejor en los 5 km de mayo o en los 10 km de junio? Ingresa cada resultado en Daniels y anota su VDOT. Si corriste en condiciones parecidas, el número más alto indica el mejor rendimiento según este método.',
     hint: 'Nivel de carrera y ritmos de Daniels',
     entries: [
       ['Un índice de rendimiento', 'VDOT es un número que resume un resultado de carrera. En una misma distancia, un tiempo menor da un VDOT mayor. Por ejemplo, 5 km en 25:00 dan 38.3. Para ver cómo cambia tu rendimiento, compara dos carreras en condiciones parecidas.'],
       ['Cómo se calcula', 'Daniels estima cuánto oxígeno requiere tu velocidad y qué fracción del máximo podrías sostener durante ese tiempo. Divide el primer valor entre esa fracción. El resultado depende de tu carrera y puede diferir de una prueba de laboratorio.'],
-      ['¿Qué cambia al editarlo?', 'Puedes probar otro nivel para ver cómo cambiarían tus ritmos de entrenamiento. Las predicciones de carrera siguen usando tu marca. Borra el número para volver al cálculo automático.'],
+      ['¿Tengo que llenar la casilla?', 'Puedes dejarla vacía. La app calcula el número por ti. Si escribes otro, verás qué ritmos de entrenamiento corresponderían a ese nivel. Borra el número para volver a tu marca.'],
       ['¿Qué significa 100 % del VDOT?', 'En Opciones de cálculo se muestra cuánto tardarías si mantuvieras la velocidad asociada a ese nivel de esfuerzo durante toda la carrera. La estimación principal ajusta el esfuerzo según la duración.'],
     ],
     source: ['Tipos de entrenamiento de Daniels en V.O2', 'https://vdoto2.com/learn-more/training-definitions'],
   },
   intervals: {
     title: '¿Qué tiempo debería marcar el cronómetro?',
-    use: 'Si tu plan dice “4 × 400 m”, busca 0.4 km en el tipo de sesión indicado. Consulta Tiempo al terminar cada uno de los cuatro tramos. Cuenta las pausas por separado.',
+    use: 'Imagina que corres 400 metros, descansas y vuelves a correr otros 400. Para saber si mantuviste el paso, compara lo que tardaste en cada tramo. Deja fuera el descanso.',
     hint: 'Tramos, pausas, crucero, velocidad y sprint',
     entries: [
-      ['Un tramo a la vez', 'Imagina que corres 400 metros, descansas y vuelves a correr otros 400. Cada tramo mide 0.4 km. La columna Tiempo corresponde a un tramo y excluye el descanso.'],
+      ['¿Qué significa 4 × 400 m?', 'Son cuatro tramos de 400 metros. Busca 0.4 km en la tabla. Tiempo indica cuánto tardarías en uno solo. Los cuatro juntos suman 1.6 km.'],
       ['¿Por qué veo 2:00 y 5:00?', 'A un ritmo de 5:00 min/km recorres un kilómetro en 300 segundos. Para 400 metros multiplica 300 por 0.4. Son 120 segundos, es decir, 2:00 por tramo. Si ves un rango, la app hace esa cuenta para ambos extremos.'],
       ['Crucero, velocidad y sprint', 'Crucero son tramos a un esfuerzo fuerte pero controlado separados por pausas breves. Velocidad son tramos rápidos. Sprint son esfuerzos muy cortos y veloces.'],
-      ['Fondista o velocista', 'Elige Fondista si se te da mejor mantener el paso en carreras largas. Elige Velocista si destacas en tramos cortos. El perfil cambia las fórmulas de velocidad y sprint. Los ritmos de crucero se mantienen.'],
+      ['¿Soy fondista o velocista?', 'Piensa en qué se te facilita más. ¿Seguir corriendo durante mucho tiempo? Prueba Fondista. ¿Correr muy rápido una distancia corta? Prueba Velocista. Puedes cambiar y comparar los tiempos sin perder tu marca.'],
     ],
   },
   heart: {
     title: '¿Cómo comparo mi pulso con el reloj?',
-    use: 'Busca la sesión que hiciste y revisa si tu reloj calcula zonas con la máxima o con la reserva. Compara el registro con esa columna. Si no usas pulsómetro, puedes omitir esta sección.',
+    use: '¿Qué significa ver 120 en el reloj? Si estás mirando el pulso, son 120 latidos en un minuto. Busca la fila que describe cómo corriste y compara esa cifra con los dos extremos de la columna que usa tu reloj.',
     hint: 'Frecuencia cardiaca, lpm, máxima y reserva',
     entries: [
-      ['Latidos por minuto (lpm)', 'La frecuencia cardiaca es el número de veces que late tu corazón en un minuto. Una fila con 108–126 lpm representa un intervalo de pulsaciones para ese tipo de sesión.'],
+      ['¿Cómo leo 108–126 lpm?', 'Las letras lpm significan latidos por minuto. Si el reloj registró 120, ese valor cae entre 108 y 126. Estos números son un ejemplo.'],
       ['Reposo y máxima', 'Reposo es tu pulso cuando estás en calma. Máxima es el valor más alto que puedes alcanzar con un esfuerzo intenso. Si la dejas vacía, la app promedia ocho estimaciones basadas en la edad. Los nombres como Tanaka identifican las fórmulas.'],
       ['Columna Máxima', 'Se aplica un porcentaje al pulso máximo. En Recuperación, la app usa del 60 al 70 %. Con una máxima de 180, se multiplica 180 por 0.60 y por 0.70. El rango es 108–126 lpm.'],
       ['Columna Reserva', 'Resta el reposo de la máxima. Con 180 y 60, quedan 120. Para Recuperación se toma del 55 al 65 % de esos 120 y se vuelven a sumar los 60 de reposo. El resultado es 126–138 lpm.'],
@@ -122,7 +122,7 @@ export const guideTopics = {
   },
   units: {
     title: '¿Qué velocidad pongo en la caminadora?',
-    use: 'Si tu plan dice 6:00 min/km y la caminadora usa km/h, elige min/km, escribe 6:00 y busca la fila km/h. Verás 10. Si la máquina usa millas por hora, lee mph.',
+    use: '¿Quieres repetir en la caminadora el paso que llevabas en la calle? Si tardabas 6 minutos por kilómetro, elige min/km y escribe 6:00. En la fila km/h verás 10. Si la máquina usa millas, busca mph.',
     hint: 'Minutos por kilómetro, km/h y millas',
     entries: [
       ['Ritmo y velocidad', 'El ritmo dice cuánto tardas en recorrer una distancia. La velocidad dice qué distancia avanzas en una hora. Al correr más rápido, bajan los minutos por kilómetro y suben los kilómetros por hora.'],
@@ -133,6 +133,18 @@ export const guideTopics = {
     ],
   },
 };
+
+// Read the same rounded value the runner sees on screen.
+const timeParts = new Intl.ListFormat('es-MX');
+export function clockInWords(clock) {
+  if (clock === '—') return clock;
+  const [seconds, minutes, hours] = clock.split(':').reverse().map(Number);
+  const part = (n, unit) => n && n + ' ' + unit + (n === 1 ? '' : 's');
+  return timeParts.format([
+    part(hours, 'hora'), part(minutes, 'minuto'), part(Math.floor(seconds), 'segundo'),
+    part(Math.round((seconds % 1) * 10), 'décima'),
+  ].filter(Boolean)) || '0 segundos';
+}
 
 function normalize(text) {
   return text.toLowerCase().normalize('NFKD').replaceAll('×', 'x').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -166,11 +178,11 @@ export const trainingTerms = {
   easy_runs: 'Un rodaje suave es una salida a baja intensidad. Sirve para pasar más tiempo corriendo sin convertir cada salida en una carrera contra el reloj.',
   long_runs: 'Es una de las salidas más largas de tu semana. Sirve para practicar cómo mantener el esfuerzo durante más tiempo.',
   'steady-state_runs': 'Mantienes un paso uniforme, algo más vivo que el rodaje suave. La idea es evitar cambios bruscos de velocidad.',
-  double: 'Son dos sesiones a un esfuerzo fuerte pero controlado el mismo día. Es una práctica avanzada. La cifra describe el ritmo de los tramos de trabajo.',
+  double: 'El umbral es un esfuerzo fuerte que aún puedes sostener. Doble umbral significa entrenar cerca de ese esfuerzo dos veces el mismo día. Es una práctica avanzada.',
   tempo_runs: 'Es un tramo continuo a un paso exigente pero controlado. Hablar se vuelve más difícil que en un rodaje suave.',
-  tempo_intervals: 'Divides un esfuerzo de tempo en varios tramos con pausas cortas. El ritmo se refiere a los tramos de esfuerzo.',
-  cruise: 'Son tramos a un esfuerzo cercano al umbral, el paso fuerte que aún puedes sostener. Entre los tramos haces pausas breves.',
-  marathon: 'Es el ritmo estimado para una carrera de 42.195 km. En esta tabla se usa como referencia de entrenamiento.',
+  tempo_intervals: 'Alternas tramos exigentes que todavía puedes controlar con pausas cortas. Tempo es el nombre que recibe ese esfuerzo sostenido.',
+  cruise: 'Corres varios tramos a un paso exigente que puedes repetir, con pausas breves entre ellos. Ese paso se acerca a lo que se llama umbral.',
+  marathon: 'Un maratón mide 42.195 km. Esta cifra estima el tiempo medio por kilómetro para completar esa distancia.',
   threshold: 'Es un esfuerzo fuerte que todavía puedes mantener durante un tramo prolongado. A un paso mayor te fatigarías antes.',
   interval: 'Alternas tramos intensos con pausas para recuperar el aliento. La cifra corresponde al ritmo de los tramos intensos.',
   repetition: 'Son tramos cortos y rápidos, separados por descansos amplios para volver a correr con soltura.',
@@ -179,35 +191,35 @@ export const trainingTerms = {
 };
 
 export const fieldUses = {
-  distance: 'Busca en tu reloj o celular la distancia de una carrera reciente. Escríbela aquí y pon la que quieres probar en Meta.',
-  target: 'Úsala para comparar opciones. Prueba 5 y luego 10 para ver cuánto tiempo extra te llevaría correr el doble.',
+  distance: 'Escribe cuántos kilómetros recorriste. Por ejemplo, si diste dos vueltas a un parque de 1 km, escribe 2. En Meta puedes probar otra distancia.',
+  target: '¿Te da tiempo de correr 5 km antes de ir al trabajo? Pon 5 aquí y mira el tiempo estimado. Puedes cambiarlo a 3 para comparar.',
   time: 'Si tu reloj dice que terminaste en 32:15, escribe ese tiempo aquí. La app te dirá cuánto tardaste en promedio por kilómetro.',
   pace: 'Si tu reloj muestra el ritmo medio de la carrera, escríbelo aquí para reconstruir el tiempo total. Usa el promedio de toda la salida.',
 };
 
 export const unitUses = {
   pace: 'Si el reloj muestra minutos por kilómetro, compara esta cifra con el tiempo de tu último kilómetro para saber si fuiste más rápido o más lento.',
-  kmh: 'Usa esta cifra si la caminadora te pide la velocidad en kilómetros por hora y tu plan te da minutos por kilómetro.',
+  kmh: 'Busca las letras km/h en la caminadora. Esta cifra te permite repetir en ella el mismo paso que llevabas en la calle.',
   mile: 'Si tu reloj marca una vuelta cada milla, compara el tiempo de esa vuelta con esta cifra. Una milla es más larga que un kilómetro.',
   mph: 'Busca esta cifra si la pantalla de la caminadora dice mph. Para esa máquina necesitas la velocidad en millas por hora.',
 };
 
 export const trainingUses = {
   easy_runs: 'Úsalo para correr a gusto. Prueba decir una frase completa. Si te falta aire para terminarla, baja el paso aunque ya estés dentro del rango.',
-  recovery_jogs: 'Si tu plan indica trotar entre dos esfuerzos, usa esta fila para distinguir ese trote de los tramos rápidos. El objetivo es recuperar el aliento.',
-  long_runs: 'En una salida larga, revisa el tiempo de tus primeros kilómetros. Si vas más rápido que el rango, quizá estés empezando demasiado deprisa para sostener el paso.',
+  recovery_jogs: 'Después de correr rápido, quizá sigas trotando mientras recuperas el aliento. Esta fila te ayuda a reconocer qué tan despacio sería ese trote.',
+  long_runs: '¿Sueles empezar rápido y terminar caminando? Compara el tiempo de tu primer kilómetro con esta fila. Te ayudará a ver si saliste más rápido de lo que pensabas.',
   'steady-state_runs': 'Para practicar un paso uniforme, compara en el reloj dos kilómetros seguidos en terreno similar. Observa si aceleraste o frenaste sin darte cuenta.',
-  tempo_runs: 'Si tu plan incluye un tramo de tempo, compara con esta fila solo la parte exigente. El calentamiento y el regreso suave cambian el promedio de la salida.',
-  tempo_intervals: 'Si el plan divide el tempo en bloques, marca cada bloque por separado en tu reloj. Así puedes comparar el primero y el último sin contar las pausas.',
-  cruise: 'Si el plan dice “crucero”, busca la distancia de cada tramo en Intervalos. Usa el cronómetro para comprobar si mantuviste un paso parecido en cada repetición.',
-  double: 'Consulta esta fila solo si tu plan ya incluye doble umbral. Si estás empezando, puedes omitirla. Para una salida cómoda, busca Rodaje suave.',
-  marathon: 'Si tu plan pide unos kilómetros a ritmo de maratón, compara ese tramo con esta cifra. Para conocer el tiempo de llegada, busca 42.195 km en Resumen.',
-  threshold: 'Cuando tu plan pida un tramo al umbral, usa este paso como referencia para ese tramo. Compara el ritmo medio del bloque después de terminarlo.',
-  interval: 'Si tu plan alterna minutos rápidos y pausas, marca el inicio y el final de cada tramo rápido en el reloj. Compara su ritmo con esta fila.',
-  repetition: 'Si tu plan pide repeticiones cortas, compara los tiempos de tramos de la misma distancia para ver si mantuviste la velocidad.',
+  tempo_runs: 'Piensa en una salida en la que empezaste despacio, aceleraste durante varios minutos y luego aflojaste. Compara solo la parte exigente con esta fila.',
+  tempo_intervals: '¿Pudiste mantener el mismo esfuerzo después de una pausa? Compara el tiempo de dos tramos de igual distancia. Cuenta solo los minutos que pasaste corriendo en cada uno.',
+  cruise: 'Para ver cuánto tardarías en sostener este paso durante 800 metros, abre Intervalos, luego Crucero y busca 0.8 km. La columna Tiempo te da la respuesta.',
+  double: 'Puedes saltarte esta fila si estás empezando. El nombre describe dos entrenamientos en un día. No tienes que duplicar la velocidad ni la distancia.',
+  marathon: '¿Qué paso llevarías durante un maratón? Aquí ves cuánto tardarías en cada kilómetro. Para ver el tiempo completo, busca 42.195 km en Resumen.',
+  threshold: '¿Por qué un pequeño aumento de velocidad puede sentirse tan pesado? Cerca de este ritmo, acelerar un poco puede acortar mucho el tiempo que aguantas corriendo.',
+  interval: 'Cuando alternas carrera rápida y caminata, el promedio de toda la salida incluye ambas. Para comparar con esta fila, mira solo el ritmo del tramo rápido.',
+  repetition: 'Imagina que corres dos veces entre los mismos dos puntos. Si tardaste 50 segundos la primera vez y 54 la segunda, la segunda te tomó 4 segundos más.',
   speed: 'Para comparar varias repeticiones, revisa el cronómetro al terminar cada tramo. Si tardas más en el último que en el primero, tu paso bajó.',
   sprint: 'En un tramo muy corto, consulta los segundos al terminar. El ritmo instantáneo del reloj puede cambiar mucho antes de llegar al final.',
-  CV: 'Si un plan pide correr a velocidad crítica, compara el ritmo medio del tramo con este valor. Para un día tranquilo consulta Rodaje suave.',
-  vLT: 'Si tu plan dice “al umbral”, usa esta cifra para interpretar el paso que pide. Compara el tramo de esfuerzo por separado del calentamiento.',
-  vVO2: 'Si un plan menciona intervalos a vVO₂ máx., esta fila traduce esa indicación a un ritmo de reloj para los tramos intensos. Puedes omitirla en una carrera suave.',
+  CV: 'Te ayuda a entender por qué puedes mantener un paso durante varios minutos y agotarte pronto al acelerar un poco. Compara esta cifra con el ritmo de un tramo que te costó terminar.',
+  vLT: '¿Recuerdas un tramo en el que cada vez te costaba más seguir al mismo paso? Puedes comparar su ritmo con esta estimación. La app no mide cuánto lactato hay en tu sangre.',
+  vVO2: 'Esta cifra te da una idea de lo rápido que irías en un esfuerzo muy intenso. Para saber a qué paso podrías salir a correr con calma, consulta Rodaje suave.',
 };

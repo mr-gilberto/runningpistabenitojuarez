@@ -697,7 +697,7 @@ function setup() {
 }
 
 const raceTool = defineAsyncComponent({
-  loader: () => import('./race-planner.js?v=picker-guide'),
+  loader: () => import('./race-planner.js?v=guia-practica'),
   loadingComponent: { template: '<p class="panel pace-tool" role="status">Cargando fórmulas…</p>' },
   errorComponent: { template: '<p class="panel pace-tool" role="alert">No se pudieron cargar las fórmulas. Recarga la página.</p>' },
 });

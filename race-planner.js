@@ -2,8 +2,8 @@ import { computed, nextTick, reactive, ref, watch } from './vendor/vue.esm-brows
 import { convert, danielsTraining, heartRate, predict } from './vendor/running-formulas/index.js';
 import { methods, presetMark, racePresets, racePace, raceTime, raceValues } from './race-calculator.js?v=km-table';
 import {
-  fieldUses, guideTopics, markerTerms, pulseFormulas, pulsePercentages, searchGuide, trainingTerms, trainingUses, unitUses,
-} from './race-guide.js';
+  clockInWords, fieldUses, guideTopics, markerTerms, pulseFormulas, pulsePercentages, searchGuide, trainingTerms, trainingUses, unitUses,
+} from './race-guide.js?v=guia-practica';
 import { popular, raceRows, tableOptions, tableViews } from './race-table.js';
 import { paceFields, readField, stepPaceField } from './pace-calculator.js?v=pace-tabs';
 import { loadRaceOptions, persistRaceOptions } from './persistence.js?v=times';
@@ -17,8 +17,8 @@ const labels = {
   vLT: 'Umbral de lactato', vVO2: 'VO₂ máx.',
 };
 const methodHelp = {
-  mcmillan: 'Usa McMillan para estimar tu llegada y elegir un ritmo para entrenar.',
-  daniels: 'Elige Daniels si tu plan usa un nivel llamado VDOT para indicar los ritmos.',
+  mcmillan: 'McMillan estima cuánto tardarías en llegar y a qué ritmo podrías correr con calma.',
+  daniels: 'Daniels te da una puntuación para comparar cómo te fue en carreras de distinta distancia.',
   riegel: 'Usa Riegel para comparar carreras. Para ver ritmos de entrenamiento, elige McMillan o Daniels.',
 };
 const unitNames = { pace: 'Minutos por kilómetro', kmh: 'Kilómetros por hora', mile: 'Minutos por milla', mph: 'Millas por hora' };
@@ -166,11 +166,11 @@ export default {
     });
     function explainField(key) {
       const { distance, time, pace, target, error, targetError } = values.value;
-      const mark = error || (raceTime(time) + ' en ' + distance + ' km equivale a ' + racePace(pace) + ' min/km.');
+      const mark = error || ('Recorrer ' + distance + ' km en ' + raceTime(time) + ' equivale a tardar aproximadamente ' + clockInWords(racePace(pace)) + ' por kilómetro.');
       const descriptions = {
         distance: ['Distancia', 'Los kilómetros de la carrera que usas como punto de partida. Si fueron 5,000 metros, escribe 5.', mark],
         target: ['Meta', 'La distancia para la que quieres estimar un tiempo. Al cambiarla conservas la marca original.',
-          error || targetError || (goal.value?.time ? methods[props.form.method] + ' estima ' + raceTime(goal.value.time) + ' para ' + target + ' km.' : 'El modelo no puede estimar esta meta.')],
+          error || targetError || (goal.value?.time ? methods[props.form.method] + ' estima ' + clockInWords(raceTime(goal.value.time)) + ' para ' + target + ' km.' : 'El modelo no puede estimar esta meta.')],
         time: ['Tiempo', 'Es lo que tardaste de principio a fin. Si conoces el ritmo, multiplícalo por los kilómetros. A 6:00 min/km, 5 km toman 30:00.', mark],
         pace: ['Ritmo', 'Es el tiempo medio por kilómetro. Divide el tiempo total entre los kilómetros. Un ritmo de 5:30 significa 5 minutos y 30 segundos por kilómetro.', mark],
       };
@@ -209,7 +209,7 @@ export default {
         title: 'Carrera de ' + row.distance + ' km', use,
         target: row.time && row.distance !== distance && row.distance !== values.value.target ? row.distance : null,
         entries: [
-          ['Tiempo total', row.time ? explanation + ' El tiempo para completar los ' + row.distance + ' km es ' + raceTime(row.time) + '.' : 'La estimación queda fuera del rango del modelo. Prueba Equivalencias de 5 km.'],
+          ['Tiempo total', row.time ? explanation + ' Para ' + row.distance + ' km, ' + raceTime(row.time) + ' significa ' + clockInWords(raceTime(row.time)) + '.' : 'La estimación queda fuera del rango del modelo. Prueba Equivalencias de 5 km.'],
           ['Ritmo medio', row.time ? 'Divide ' + raceTime(row.time) + ' entre ' + row.distance + ' km. El promedio es ' + racePace(row.pace) + ' min/km.' + (options.imperial ? ' Equivale a ' + showPace(row.pace) + ' min/mi.' : '') : 'Sin tiempo estimado tampoco se puede calcular el ritmo.'],
         ],
       });
@@ -219,16 +219,15 @@ export default {
       const daniels = props.form.method === 'daniels';
       const manualScore = daniels && options.score;
       const fromAverage = usingAverage.value && !manualScore;
-      const base = props.form.detailed ? 'la carrera de referencia más cercana'
-        : values.value.distance === 5 ? 'ese tiempo de 5 km' : 'el tiempo equivalente en 5 km';
+      const base = props.form.detailed ? 'el tiempo ajustado a la distancia más cercana del modelo'
+        : values.value.distance === 5 ? 'el tiempo que ves en Tu marca' : 'el tiempo estimado para 5 km';
       const source = daniels
         ? 'Daniels usa el VDOT de ' + (options.score || result.value?.score.toFixed(1)) + ' para estimar el ritmo de esta sesión.'
-        : 'A partir de ' + raceTime(values.value.time) + ' en ' + values.value.distance + ' km, la app usa ' + base +
-          ' y aplica la fórmula de McMillan para este esfuerzo.';
-      const reading = !bounds ? 'El modelo no puede calcular un rango para esta marca.'
-        : bounds.length === 1 ? 'El ritmo de referencia es ' + showPace(bounds[0]) + ' ' + paceUnit.value + '. Es el tiempo por ' + (options.imperial ? 'milla.' : 'kilómetro.')
-        : 'El rango va de ' + showPace(bounds[0]) + ' a ' + showPace(bounds[1]) + ' ' + paceUnit.value +
-          '. Si tu reloj marca ' + showPace((bounds[0] + bounds[1]) / 2) + ', estás dentro del rango.';
+        : 'La app toma ' + base + ' y aplica la fórmula de McMillan para este tipo de esfuerzo.';
+      const reading = !bounds ? 'Con estos datos la app no puede calcular el ritmo.'
+        : bounds.length === 1 ? 'A este ritmo tardarías ' + clockInWords(showPace(bounds[0])) + ' en recorrer ' + (options.imperial ? 'una milla.' : 'un kilómetro.')
+        : 'Si tardas ' + clockInWords(showPace((bounds[0] + bounds[1]) / 2)) + ' en recorrer ' + (options.imperial ? 'una milla' : 'un kilómetro') +
+          ', estás entre los dos ritmos de la fila (' + range(bounds) + ' ' + paceUnit.value + ').';
       openGuide(marker ? 'markers' : 'training', {
         title: labels[key] + (marker ? ' (' + key + ')' : ''), use: trainingUses[key],
         entries: [
@@ -242,11 +241,15 @@ export default {
       const bounds = interval(type, km);
       openGuide('intervals', {
         title: name + ' · ' + km * 1000 + ' m',
-        use: 'Si tu plan incluye tramos de ' + km * 1000 + ' metros, inicia el cronómetro al salir y marca una vuelta al completar esa distancia. Compara ese tiempo con el rango de abajo.',
+        use: 'Inicia el cronómetro al salir y detenlo cuando completes ' + km * 1000 + ' metros. Si repites el recorrido, compara ambos tiempos para saber si mantuviste el paso.',
         entries: [
-          ['Tiempo de un tramo', bounds ? range(bounds, km) + ' para recorrer ' + km + ' km, sin contar el descanso.' : 'No hay un rango disponible para esta marca.'],
+          [usingAverage.value ? 'Ejemplo con el promedio' : 'Tiempo de un tramo', bounds
+            ? 'El primer tiempo, ' + raceTime(bounds[0] * km) + ', se lee ' + clockInWords(raceTime(bounds[0] * km)) + '. El segundo, ' + raceTime(bounds[1] * km) + ', corresponde al paso más lento.'
+            : 'Con estos datos la app no puede estimar el tiempo del tramo.'],
           ['Qué significa', trainingTerms[type === 'stamina' ? 'cruise' : type]],
-          ['Cómo se calcula', 'Multiplica los segundos por kilómetro por ' + km + '. Se hace la cuenta para el ritmo rápido y para el lento. La app usa los valores antes de redondear.'],
+          ['Cómo se calcula', bounds
+            ? 'Toma el paso más rápido de la fila, unos ' + racePace(bounds[0]) + ' min/km. Multiplica el tiempo por ' + km + ' km y obtienes aproximadamente ' + raceTime(bounds[0] * km) + '. Haz lo mismo con el paso más lento.'
+            : 'La app multiplica el tiempo por kilómetro por la longitud del tramo en kilómetros.'],
         ],
       });
     }
@@ -254,7 +257,7 @@ export default {
       const [max, reserve] = pulsePercentages[key];
       openGuide('heart', {
         title: 'Pulso · ' + labels[key],
-        use: 'Al revisar la sesión en tu reloj, busca el pulso del tramo que te interesa. Usa la columna que coincida con el ajuste de tu reloj. Los rangos son orientativos.',
+        use: 'Por ejemplo, si tu reloj muestra ' + Math.round((zone.max[0] + zone.max[1]) / 2) + ' latidos por minuto, esa cifra cae dentro del intervalo de la columna Máxima. Si tu reloj usa el pulso de reserva, consulta la otra columna.',
         entries: [
           ['Tipo de sesión', trainingTerms[key]],
           ['Máxima · ' + zone.max.join('–') + ' lpm', 'Se toma el ' + max + ' % del pulso máximo de ' + heart.value.max + ' latidos por minuto.'],
