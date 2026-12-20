@@ -74,15 +74,51 @@ Por ejemplo, 200 m en 40 s equivalen a 3:20 min/km. Cuatro repeticiones suman 2:
 
 ### Optimizar la ruta
 
+La caminata depende de cuánto mide una vuelta en tu carril y de dónde terminas respecto a las salidas de referencia. La distancia de la repetición sirve para ubicar la meta. Si agregas una vuelta completa desde el mismo punto, terminas en el mismo lugar y la caminata es idéntica.
+
+Por ejemplo, en el carril medio de 357 m, tanto **100 m** como **457 m** desde la salida inicial te dejan en la marca de 100 m. En ambos casos faltan 78.5 m para llegar al punto opuesto. Con un máximo de 65 m, la siguiente repetición empieza donde terminaste.
+
+#### Cómo elegir la siguiente salida
+
 Al iniciar, cada repetición empieza en la meta anterior. Con dos o más repeticiones puedes activar **Optimizar ruta**. Elige cómo caminar entre repeticiones.
 
 - **Ir a la salida más cercana** compara tu salida inicial con el punto opuesto de la pista. Elige la caminata más corta, hacia adelante o hacia atrás. En caso de empate prefiere la salida inicial.
 - **Volver a la salida inicial** busca el camino más corto para repetir el mismo recorrido.
 - **Caminar solo hacia adelante** usa la primera de las dos referencias que encuentres en el sentido de carrera.
 
-**Máximo por descanso** empieza en 65 m. Si una caminata supera el límite, sales desde la meta anterior y la app recalcula las siguientes repeticiones. Puedes aceptar el límite sugerido. Las caminatas solo se cuentan entre repeticiones. La carrera siempre sigue el sentido antihorario.
+**Máximo por descanso** es el tope que aceptas caminar. Empieza en **65 m**. Si necesitas menos, caminas solo lo necesario. Si lo superas, caminas **0 m** y sales desde la meta anterior. La app sugiere el menor límite en metros enteros que permite la primera caminata bloqueada. Si lo aceptas, recalcula el recorrido. Nunca hay caminata antes de la primera repetición ni después de la última.
 
-Ejemplos con la salida más cercana, el límite de 65 m y el carril medio de 357 m.
+#### Ejemplo de 2 × 1,000 m
+
+Con **Ir a la salida más cercana**, completas dos vueltas y un tramo final. Las marcas se miden desde la salida inicial en sentido antihorario, sin calibración adicional.
+
+| Carril | Marca de meta | Caminata mínima a una referencia | Con el tope de 65 m |
+| --- | ---: | --- | --- |
+| Interior · 350 m | 300 m | Avanza 50 m a la salida inicial | Caminas 50 m |
+| Medio · 357 m | 286 m | Avanza 71 m a la salida inicial | Sales desde la meta |
+| Exterior · 364 m | 272 m | Retrocede 90 m al punto opuesto, en 182 m | Sales desde la meta |
+
+En el exterior, volver a la salida inicial requiere avanzar 92 m. El punto opuesto queda 2 m más cerca. Si eliges **Volver a la salida inicial**, la app calcula los 92 m y vuelve a comprobar tu límite.
+
+#### Cómo se calcula
+
+1. Toma la salida inicial como marca 0. Si la vuelta mide `L`, la repetición empieza en la marca `S` y corres `D` metros, la meta queda en `F = (S + D) mod L`. El resto de la división ubica el punto dentro de la vuelta.
+2. Para cada referencia permitida `R`, calcula los metros al avanzar `(R − F) mod L` y al retroceder `(F − R) mod L`. Los restos siempre quedan entre 0 y `L`, sin incluir `L`. Elige el menor recorrido que permita el modo seleccionado.
+3. Si la caminata cabe en el máximo, la siguiente salida es `R`. Si lo supera, es `F`. Usa esa nueva salida como `S` para calcular la siguiente meta. Las referencias permanecen fijas durante toda la serie.
+
+En **Ir a la salida más cercana**, cuando las referencias están a media vuelta una de otra, el punto más alejado de ambas queda a **un cuarto de vuelta del carril**. Ese valor indica el mayor recorrido que podría hacer falta para llegar a una referencia desde cualquier meta.
+
+| Carril | Mayor caminata mínima posible | Tope entero que cubre cualquier meta |
+| --- | ---: | ---: |
+| Interior · 350 m | 87.5 m | 88 m |
+| Medio · 357 m | 89.25 m | 90 m |
+| Exterior · 364 m | 91 m | 91 m |
+
+Si calibras el carril, el punto opuesto del dibujo puede quedar a una distancia `A` distinta de `L/2`. En ese caso, el mayor recorrido mínimo es `max(A, L − A) / 2`. Si solo avanzas, el máximo del control cubre el arco más largo. Si vuelves siempre a la salida inicial, cubre media vuelta. El control redondea estos límites hacia arriba a metros enteros.
+
+#### Más ejemplos en el carril medio de 357 m
+
+Con la salida más cercana y un límite de 65 m, la distancia total incluye lo que corres y lo que caminas.
 
 | Carrera | Caminata entre repeticiones | Distancia total |
 | --- | --- | --- |
@@ -91,6 +127,8 @@ Ejemplos con la salida más cercana, el límite de 65 m y el carril medio de 357
 | 2 × 200 m | Retrocede 21.5 m hasta la marca de 178.5 m | 421.5 m |
 | 2 × 300 m | Avanza 57 m hasta tu salida | 657 m |
 | 4 × 100 m | Retrocede 21.5 m solo antes de la tercera repetición | 421.5 m |
+
+En **4 × 100 m**, la primera meta queda en la marca de 100 m. Como 78.5 m superan el tope, la segunda salida queda ahí mismo. La segunda meta queda en 200 m y ahora basta con retroceder 21.5 m hasta la marca de 178.5 m. Por eso dos descansos consecutivos pueden tener caminatas distintas.
 
 En el carril interior de 350 m, **3 × 1,000 m** con optimización incluye dos caminatas de 50 m. Corres 3,000 m y caminas 100 m entre repeticiones. El trayecto total suma 3,100 m.
 
