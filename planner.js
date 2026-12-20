@@ -2,7 +2,7 @@ import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
 import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, formatMeters, formatSeconds, formatTime, formatTrackDistance, lapSplits, lookupTarget, mod, stepTarget } from './core.js';
 import { adjacentStation, cornerStations, defaultCalibration, describeTrackPoint, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
-import { calculatePace, paceClock, paceFields, paceFieldError, paceResult, stepPaceField } from './pace-calculator.js';
+import { calculatePace, nextPaceMode, paceClock, paceFields, paceFieldError, paceResult, stepPaceField } from './pace-calculator.js?v=pace-cards';
 import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs } from './preferences.js';
 import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js';
 import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js';
@@ -37,6 +37,11 @@ export function usePlanner(browser, notify) {
   const calculator = computed(() => prefs.value.view === 'pace');
   const onTrack = computed(() => !calculator.value && !paces.value);
   const paceDraft = ref(null);
+  let lastPaceInput;
+  function resetPaceDraft() {
+    lastPaceInput = undefined;
+    paceDraft.value = null;
+  }
   const paceForm = computed(() => paceDraft.value ?? prefs.value.calculation);
   const calculation = computed(() => calculatePace(paceForm.value));
   const calculatorFields = computed(() => {
@@ -44,18 +49,15 @@ export function usePlanner(browser, notify) {
     if (!form) return [];
     return paceFields.map(field => {
       const result = field.id === form.mode;
-      const value = result ? paceResult(calculation.value?.entry) : form[field.id];
+      const value = result ? paceResult(calculation.value?.entry) : String(form[field.id]);
       const unit = field.id === 'time' && !/^\d+:\d\d:/.test(value) ? 'min:seg' : field.unit;
-      const buttons = result ? [] : adjustments(field.steps, change => stepPaceField(field.id, value, change) !== null);
+      const buttons = adjustments(field.steps, change => stepPaceField(field.id, value, change) !== null);
       return { ...field, result, value, unit, adjustments: buttons, error: result ? '' : paceFieldError(field.id, value) };
-    }).sort((a, b) => Number(a.result) - Number(b.result));
+    });
   });
-  const calculationHint = computed(() => {
-    if (!calculation.value) return 'Completa los otros dos campos.';
-    const { mode, distance, time, pace } = calculation.value.entry;
-    if (mode === 'pace') return distance + ' km en ' + time;
-    if (mode === 'time') return distance + ' km a ' + pace + ' min/km';
-    return time + ' a ' + pace + ' min/km';
+  const calculationSummary = computed(() => {
+    const field = calculatorFields.value.find(item => item.result);
+    return field?.value ? field.label + ' ' + field.value + ' ' + field.unit : '';
   });
   const table = computed(() => PACE_TABLES[prefs.value.paceTable ?? 0]);
   const km = computed(() => prefs.value.view === 'km');
@@ -64,11 +66,6 @@ export function usePlanner(browser, notify) {
   const corners = computed(() => cornerStations(state.plan.lane, length.value, anchors.value));
   const corner = computed(() => corners.value.indexOf(state.plan.start));
   const locate = station => describeTrackPoint(state.plan.lane, station, length.value, anchors.value);
-  const startOptions = computed(() => {
-    const options = corners.value.map(station => ({ station, name: locate(station) }));
-    if (corner.value < 0) options.push({ station: state.plan.start, name: locate(state.plan.start) + ' (mapa)' });
-    return options;
-  });
   const opposite = computed(() => mirroredStartOffset(state.plan.start, length.value, anchors.value));
   const walkMode = computed(() => prefs.value.walkMode);
   const walkMax = computed(() => {
@@ -179,7 +176,7 @@ export function usePlanner(browser, notify) {
   function restore(data) {
     lastLaps = undefined;
     Object.assign(state, data);
-    paceDraft.value = null;
+    resetPaceDraft();
     const { distance, distanceCount } = prefs.value;
     Object.assign(draft, { distance, count: distanceCount, editing: '', error: '' });
     meterOffset.value = 0;
@@ -243,7 +240,7 @@ export function usePlanner(browser, notify) {
         notify('El enlace de pace no es válido.');
         return false;
       }
-      paceDraft.value = null;
+      resetPaceDraft();
       Object.assign(prefs.value, { view: 'pace', calculation: result.entry });
       past.value = history.update(result.entry, 'switch');
       return true;
@@ -299,7 +296,7 @@ export function usePlanner(browser, notify) {
 
   function recall(entry) {
     if (entry.view === 'pace') {
-      paceDraft.value = null;
+      resetPaceDraft();
       Object.assign(prefs.value, { view: 'pace', calculation: entry });
       return save('switch');
     }
@@ -464,7 +461,15 @@ export function usePlanner(browser, notify) {
   }
 
   function editCalculation(id, value) {
-    paceDraft.value = { ...paceForm.value, [id]: value };
+    const form = paceForm.value;
+    if (id === 'mode') {
+      lastPaceInput = undefined;
+      paceDraft.value = { ...(calculation.value?.entry ?? form), mode: value };
+      return;
+    }
+    const mode = nextPaceMode(form, id, lastPaceInput);
+    lastPaceInput = id;
+    paceDraft.value = { ...form, mode, [id]: value };
   }
 
   function finishCalculation() {
@@ -480,14 +485,15 @@ export function usePlanner(browser, notify) {
   }
 
   function adjustCalculation(id, change) {
-    if (!calculator.value || paceForm.value.mode === id) return;
-    const next = stepPaceField(id, paceForm.value[id], change);
+    if (!calculator.value) return;
+    const value = paceForm.value.mode === id ? calculation.value?.entry[id] : paceForm.value[id];
+    const next = stepPaceField(id, value, change);
     if (next !== null) setCalculationField(id, next);
   }
 
   function changeView(view, fromTraining = false) {
     if (view === prefs.value.view) return;
-    paceDraft.value = null;
+    resetPaceDraft();
     if (view === 'pace' && (fromTraining || !prefs.value.calculation)) {
       const { distance, seconds } = run.value;
       prefs.value.calculation = calculatePace({
@@ -514,10 +520,10 @@ export function usePlanner(browser, notify) {
 
   return {
     state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS,
-    startOptions, planDistance, planFinish, byLaps, maxLaps: MAX_LAPS, setLapMode, setLaps,
+    planDistance, planFinish, byLaps, maxLaps: MAX_LAPS, setLapMode, setLaps,
     shortcuts, distanceGroups: DISTANCE_GROUPS, presets, custom, recent, meterOffset,
     paces, table, tables: PACE_TABLES, selectTable,
-    calculator, onTrack, paceFields, paceForm, calculatorFields, calculation, calculationHint, repetitionTime,
+    calculator, onTrack, paceForm, calculatorFields, calculation, calculationSummary, repetitionTime,
     editCalculation, finishCalculation, setCalculationField, adjustCalculation,
     walkMode, walkMax, walkLimit, firstWalk, defaultRun, noWalkReason, blockedWalk, requiredLimit,
     toggleOptimization, setWalkMode, limitWalk, allowWalk,

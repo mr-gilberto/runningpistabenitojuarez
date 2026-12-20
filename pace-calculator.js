@@ -1,12 +1,23 @@
 // Durations and pace are in seconds. The distance is always in kilometers.
 export const paceFields = [
-  { id: 'distance', label: 'Distancia', unit: 'km', example: '5', hint: 'Por ejemplo, 0.4 km son 400 m.',
+  { id: 'distance', label: 'Distancia', unit: 'km', example: '5', hint: '0.4 km equivalen a 400 m.',
     steps: [{ amount: 0.1, label: '100 m' }, { amount: 1, label: '1 km' }] },
+  { id: 'pace', label: 'Pace', unit: 'min/km', example: '5:00', hint: 'Escribe 500 para 5:00 min/km.',
+    steps: [{ amount: 1, label: '1 s' }, { amount: 10, label: '10 s' }] },
   { id: 'time', label: 'Tiempo', unit: 'h:mm:ss', example: '25:00', hint: 'Usa 25:00, 2500 o 1:30:00.',
     steps: [{ amount: 1, label: '1 s' }, { amount: 60, label: '1 min' }] },
-  { id: 'pace', label: 'Pace', unit: 'min/km', example: '5:00', hint: 'Usa 5:00 o 500 para cinco minutos por km.',
-    steps: [{ amount: 1, label: '1 s' }, { amount: 10, label: '10 s' }] },
 ];
+
+// When the runner edits the result, keep the most recent input. On the
+// first edit keep the distance, or the pace if the distance itself changes.
+export function nextPaceMode(form, edited, previous) {
+  if (edited !== form.mode) return form.mode;
+  const inputs = paceFields.filter(field => field.id !== edited);
+  const incomplete = inputs.find(field => paceFieldError(field.id, form[field.id]));
+  if (incomplete) return incomplete.id;
+  const keep = previous ?? (edited === 'distance' ? 'pace' : 'distance');
+  return inputs.find(field => field.id !== keep).id;
+}
 
 function readClock(text, hours) {
   // Phone keyboards may have no colon. Read the final two digits as seconds.

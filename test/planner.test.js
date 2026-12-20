@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, formatTime } from '../core.js';
+import { describeTrackPoint } from '../map.js';
 import { usePlanner } from '../planner.js';
 import { favoritesKey, storageKey } from '../persistence.js';
 
@@ -610,7 +611,9 @@ test('quick pace uses one repetition and adjustments leave the workout unchanged
   app.adjustCalculation('time', 60);
   assert.equal(app.calculation.value.entry.pace, '5:00');
   app.adjustCalculation('pace', 1);
-  assert.equal(app.calculation.value.entry.pace, '5:00');
+  assert.equal(app.calculation.value.entry.pace, '5:01');
+  assert.equal(app.calculation.value.entry.time, '2:30');
+  assert.equal(app.calculation.value.entry.mode, 'distance');
   assert.equal(app.secondsValue.value, 90);
   app.changeView('all');
   assert.equal(app.onTrack.value, true);
@@ -621,7 +624,7 @@ test('quick pace uses one repetition and adjustments leave the workout unchanged
   assert.equal(app.state.plan.lane, 2);
   assert.equal(app.state.plan.start, 25);
   app.changeView('pace');
-  assert.equal(app.paceForm.value.distance, '0.5');
+  assert.equal(app.paceForm.value.distance, '0.4983');
   app.changeView('all');
   assert.equal(JSON.parse(app.shareParams().get('session')).preferences.calculation, undefined);
 });
@@ -677,7 +680,9 @@ test('pace adjustments update editable fields, respect drafts and persist the re
   app.adjustCalculation('distance', -1);
   const restored = usePlanner(runtime, assert.fail);
   assert.equal(restored.calculation.value.entry.time, '7:00');
-  assert.equal(restored.calculatorFields.value.find(field => field.result).adjustments.length, 0);
+  assert.ok(restored.calculatorFields.value.every(field => field.adjustments.length === 4));
+  restored.adjustCalculation('time', 60);
+  assert.equal(restored.calculation.value.entry.pace, '4:00');
 });
 
 test('continuous laps keep the corner and lap count across lanes, independent of series', () => {
@@ -717,11 +722,11 @@ test('lap plans survive a reload, favorites and links with a single continuous d
   app.setLaps(5);
   app.setStart(45.5);
   assert.equal(app.planDistance.value, '5 vueltas completas · 1,785 m');
-  assert.equal(app.startOptions.value.at(-1).station, 45.5);
   assert.equal(app.repetitionTime.value, '6:14.9');
   app.toggleFavorite();
   const copy = usePlanner(runtime, assert.fail);
   assert.equal(copy.totalMeters.value, 1785);
+  assert.equal(copy.state.plan.start, 45.5);
   const link = app.shareParams();
   const { preferences } = JSON.parse(link.get('session'));
   assert.equal(preferences.distanceCount, 1);
@@ -737,6 +742,7 @@ test('lap plans survive a reload, favorites and links with a single continuous d
   copy.recall(copy.favorites.value[0].entry);
   assert.equal(copy.byLaps.value, true);
   assert.equal(copy.totalMeters.value, 1785);
+  assert.equal(copy.state.plan.start, 45.5);
   copy.recall(copy.recent.value.find(item => !item.entry.laps).entry);
   assert.equal(copy.byLaps.value, false);
   assert.equal(copy.totalMeters.value, 2000);
@@ -771,9 +777,10 @@ test('a dragged start stays on the same part of the bend when switching lanes', 
   app.setLapMode(true);
   app.setLaps(5);
   app.setStart(320);
-  const point = app.startOptions.value.at(-1).name;
+  const zone = () => describeTrackPoint(app.state.plan.lane, app.state.plan.start, app.length.value, app.anchors.value);
+  const point = zone();
   app.chooseLane(2);
-  assert.equal(app.startOptions.value.at(-1).name, point);
+  assert.equal(zone(), point);
   assert.ok(Math.abs(app.state.plan.start - 332.4) < 0.2);
   assert.equal(app.totalMeters.value, 1820);
   app.chooseLane(0);
@@ -790,4 +797,44 @@ test('a dragged start uses the new lane calibration without changing any referen
   app.chooseLane(2);
   assert.equal(app.state.plan.start, 207);
   assert.equal(JSON.stringify(app.state.calibration), saved);
+});
+
+test('any pair of edits solves the remaining field without moving the cards', () => {
+  const values = { distance: '5', pace: '5:00', time: '25:00' };
+  const order = Object.keys(values);
+  for (const first of order) {
+    for (const second of order.filter(id => id !== first)) {
+      const app = usePlanner(browser(), assert.fail);
+      app.changeView('pace');
+      app.setCalculationField(first, values[first]);
+      app.setCalculationField(second, values[second]);
+      const expected = order.find(id => id !== first && id !== second);
+      const fields = app.calculatorFields.value;
+      assert.deepEqual(fields.map(field => field.id), order);
+      assert.deepEqual(fields.filter(field => field.result).map(field => field.id), [expected]);
+      assert.deepEqual(fields.map(field => field.value), Object.values(values));
+    }
+  }
+});
+
+test('typing in the highlighted card keeps the last input and handles incomplete drafts', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.changeView('pace');
+  app.setCalculationField('distance', '5');
+  app.setCalculationField('pace', '500');
+  assert.equal(app.calculation.value.entry.time, '25:00');
+  app.editCalculation('time', '');
+  assert.equal(app.calculation.value, null);
+  assert.equal(app.calculationSummary.value, '');
+  assert.equal(app.paceForm.value.mode, 'distance');
+  app.editCalculation('time', '3000');
+  app.finishCalculation();
+  assert.equal(app.calculation.value.entry.distance, '6');
+  assert.equal(app.calculation.value.entry.pace, '5:00');
+  app.setCalculationField('distance', 10);
+  assert.equal(app.calculation.value.entry.pace, '3:00');
+  assert.equal(app.calculation.value.entry.time, '30:00');
+  app.setCalculationField('mode', 'time');
+  app.setCalculationField('pace', '530');
+  assert.equal(app.calculation.value.entry.time, '55:00');
 });

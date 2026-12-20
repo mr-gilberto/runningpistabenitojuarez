@@ -1,6 +1,6 @@
 import { formatMeters, formatTime, formatTrackDistance, positionInLap, kilometerStops, mod } from './core.js';
 import { MAP_WIDTH, MAP_HEIGHT, MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, pointAtDistance, describeTrackPoint, routePath } from './map.js';
-import { sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, labelLeader, markerNumber, walkInstruction, checkpointLabel, startTimeLabel, kilometerLabel, runStopLabel, runDistanceText, finishCue, trackMark, completedLaps } from './map-presentation.js';
+import { sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, labelLeader, markerNumber, walkInstruction, checkpointLabel, startTimeLabel, kilometerLabel, runStopLabel, runDistanceText, finishCue, trackMark, completedLaps } from './map-presentation.js?v=lap-labels';
 import { calculatorPosition } from './playback.js';
 
 const $ = id => document.getElementById(id);
@@ -266,10 +266,10 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const compact = bounds.width < 470;
   const labelItems = callouts.map(stop => {
     if (view === 'distance') {
-      const content = checkpointLabel(stop, row, overview, validTime, compact);
-      const width = Math.max(86, textWidth(content.title, true) + 43, textWidth(content.lines[0] || '') + 21);
-      return { ...stop, ...content, ...local(point(stop.station)), width,
-        height: content.lines.length ? (compact ? 48 : 52) : 36, description: stopSummary(stop) };
+      const content = checkpointLabel(stop, row, overview, validTime, session.length);
+      const width = Math.max(86, textWidth(content.title, true) + 43, ...content.lines.map(line => textWidth(line) + 21));
+      const height = content.lines.length ? (compact ? 48 : 52) + (content.lines.length - 1) * 15 : 36;
+      return { ...stop, ...content, ...local(point(stop.station)), width, height, description: stopSummary(stop) };
     }
     const content = stop.kilometers ? kilometerLabel(nextKilometer, session.length, row.pace, validTime) : {
       title: stop.distance !== undefined ? 'Final · ' + formatMeters(stop.distance) + ' m' : formatMeters(relative(stop.station)) + ' m',

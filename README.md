@@ -6,7 +6,7 @@
 
 En **Entrenamiento**, elige **Vueltas seguidas** para correr sin pausas. Toca un carril y usa **−** o **+** para ajustar las vueltas. También puedes tocar el número y elegirlo en la lista. Puedes elegir de 1 a 27 vueltas para mantener el recorrido dentro de 10 km en los tres carriles.
 
-Elige una esquina en **Salida** y toca **Ver salida y meta**. Para salir de otro punto, selecciona **Elegir en el mapa** y toca la pista. Puedes arrastrar la salida verde para afinar su posición. Al cambiar de carril, la salida se ajusta al punto más cercano del nuevo carril. Para una carrera de cinco vueltas, sales y terminas en el mismo lugar. Recorres 1,750 m en el interior, 1,785 m en el medio o 1,820 m en el exterior. **Parciales** muestra la distancia y el tiempo acumulados al final de cada vuelta.
+Toca **Ver salida y meta** y arrastra la etiqueta verde hasta el punto donde quieras salir. Al soltarla, el navegador guarda la posición para la próxima vez que abras la app. Al cambiar de carril, la salida se ajusta al punto más cercano del nuevo carril. Para una carrera de cinco vueltas, sales y terminas en el mismo lugar. Recorres 1,750 m en el interior, 1,785 m en el medio o 1,820 m en el exterior. **Parciales** muestra la distancia y el tiempo acumulados al final de cada vuelta.
 
 Para correr intervalos, toca **Series en metros**. El resumen indica los metros totales de carrera, las vueltas por repetición y la ubicación de la primera meta. **Ver salida y meta** abre la primera repetición. Usa las flechas del mapa para ver las siguientes.
 
@@ -30,7 +30,11 @@ En el interior, estos son los pasos de cada repetición.
 
 ### Calcular el pace
 
-En **Pace**, elige el dato que buscas y completa los otros dos. La distancia se expresa en kilómetros. Por ejemplo, 0.4 km en 1:30 equivalen a 3:45 min/km. Para el tiempo puedes escribir `25:00`, `2500` o `1:30:00`. Los atajos de 21K y 42K corresponden a 21.0975 y 42.195 km.
+En **Pace**, las tarjetas **Distancia**, **Pace** y **Tiempo** mantienen su posición. Edita dos datos y la tarjeta **Resultado** muestra el tercero. También puedes tocar **Calcular** junto al dato que buscas.
+
+Si editas el resultado, la app conserva el último dato que modificaste. Por ejemplo, elige 5 km y escribe un pace de 5:00 para obtener 25:00. Si luego cambias el tiempo a 30:00, la app mantiene el pace y calcula 6 km.
+
+La distancia se expresa en kilómetros. Por ejemplo, 0.4 km en 1:30 equivalen a 3:45 min/km. Para el tiempo puedes escribir `25:00`, `2500` o `1:30:00`. Los atajos de 21K y 42K corresponden a 21.0975 y 42.195 km.
 
 Los botones **−** y **+** ajustan la distancia en pasos de 100 m o 1 km, el tiempo en pasos de 1 s o 1 min y el pace en pasos de 1 o 10 s por kilómetro. Mantén pulsado un botón para repetir el ajuste. Con el teclado, usa las flechas arriba y abajo para el paso corto o combínalas con Mayús para el paso largo.
 
@@ -167,7 +171,7 @@ El plano toma como referencia la [vista satelital del Deportivo Benito Juárez](
 
 El rectángulo de juego mide aproximadamente 90.4 × 59.7 m dentro de la superficie azul de 94 × 63 m. La cancha queda unos 1.1 m al sur del centro de la pista. Las cuatro cubiertas del lado derecho, la cubierta curva al sur, las bancas y las porterías ayudan a ubicar la salida y la meta. Se omiten los árboles para mantener los bordes visibles.
 
-La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. La etiqueta verde indica cuánto tarda cada vuelta. Si la repetición mide una vuelta o menos, indica 0:00 y las marcas visibles muestran el tiempo de paso. La bandera naranja indica el tiempo de meta. Al tocar el mapa no aparece un contorno. El uso con teclado mantiene visible el foco de cada control. **Inicio habitual** recupera la esquina superior izquierda.
+La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. La etiqueta verde indica cuánto tarda cada vuelta. Si la repetición mide una vuelta o menos, indica 0:00 y las marcas visibles muestran el tiempo de paso. La bandera naranja muestra la distancia, las vueltas completas, el tramo final y el tiempo de esa repetición. Por ejemplo, si corres 1,000 m en el exterior a 4:39 min/km, verás **Meta · 1,000 m**, **2 vueltas + 272 m** y **Tiempo 4:39**. Si corres menos de una vuelta, verás la distancia y el tiempo. Al tocar el mapa no aparece un contorno. El uso con teclado mantiene visible el foco de cada control.
 
 La franja **Tiempo acumulado** bajo la pista muestra lo que debe marcar el cronómetro al pasar por cada distancia. A 3:26 min/km, por ejemplo, debes ver 1:12.1 a los 350 m y 2:24.2 a los 700 m. En distancias cortas muestra los pasos cada 100 m. Deslízala para consultar más tiempos. Durante la simulación se resalta el siguiente paso y el reloj se reinicia en cada repetición. Las caminatas quedan fuera del reloj.
 
@@ -175,7 +179,7 @@ Arrastra la etiqueta verde o su punto en cualquier repetición para mover el rec
 
 Cuando hay varias repeticiones, las flechas y el selector sobre el mapa permiten consultar la salida, la llegada y la caminata de cada una. **Todas las repeticiones** muestra el conjunto. Selecciona un círculo para ver su detalle. Si varias repeticiones coinciden, el selector permite abrir cualquiera de ellas. Las marcas opcionales cada 50 m se cuentan desde la salida de la repetición elegida, en sentido antihorario. En la vista general y en **Por kilómetro** se cuentan desde la salida inicial.
 
-**Opciones del mapa** reúne las marcas cada 50 m, el regreso al inicio habitual y la calibración física. La ampliación conserva el tamaño de los círculos y recuadra la pista.
+**Opciones del mapa** reúne las marcas cada 50 m y la calibración física. La ampliación conserva el tamaño de los círculos y recuadra la pista.
 
 ### Explorar kilómetros
 

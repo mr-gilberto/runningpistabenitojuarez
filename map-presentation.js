@@ -1,4 +1,4 @@
-import { formatMeters, formatDuration, formatTime, formatTrackDistance, mod } from './core.js';
+import { formatMeters, formatTime, formatTrackDistance, mod } from './core.js';
 
 export function runDistanceText(meters) {
   return formatMeters(meters) + (meters === 1 ? ' m corrido' : ' m corridos');
@@ -37,19 +37,22 @@ export function runStopLabel(stop, offset, row, oneRun = false) {
   return { title, lines: laps ? [detail, laps] : [detail] };
 }
 
-// The map shows a single repetition by default. Only the overview needs numbers.
-export function checkpointLabel(stop, row, overview, validTime, compact = false) {
+function timedLabel(title, route, seconds, validTime) {
+  const lines = route ? [route] : [];
+  if (validTime) lines.push('Tiempo ' + formatTime(seconds));
+  return { title, lines };
+}
+
+// Use the distance of this repetition, even when several finishes share a point.
+export function checkpointLabel(stop, row, overview, validTime, length) {
   const start = stop.kind === 'start';
   const numbers = start ? stop.starts : stop.finishes;
-  const title = start ? 'Salida' : 'Meta';
   const number = numbers.includes(row.index + 1) ? row.index + 1 : numbers[0];
   const group = numbers.length > 1 ? numbers.length + ' reps.' : 'Rep. ' + number;
-  const suffix = overview ? ' · ' + group : '';
-  const distance = formatMeters(row.distance) + ' m';
-  if (start) return { title: title + suffix, lines: validTime ? ['0:00'] : [] };
-  const showDistance = validTime && !compact && !overview;
-  const target = validTime ? formatDuration(row.seconds) + (compact && !overview ? ' · ' + distance : '') : distance;
-  return { title: title + suffix + (showDistance ? ' · ' + distance : ''), lines: [target] };
+  if (start) return { title: overview ? 'Salida · ' + group : 'Salida', lines: validTime ? ['0:00'] : [] };
+  const title = 'Meta · ' + (overview ? group : formatMeters(row.distance) + ' m');
+  const route = overview || row.distance >= length ? formatTrackDistance(row.distance, length) : '';
+  return timedLabel(title, route, row.seconds, validTime);
 }
 
 export function startTimeLabel(row, length, continuous, validTime) {
@@ -59,9 +62,7 @@ export function startTimeLabel(row, length, continuous, validTime) {
 }
 
 export function kilometerLabel(kilometer, length, pace, validTime) {
-  const lines = [formatTrackDistance(kilometer * 1000, length)];
-  if (validTime) lines.push('Tiempo ' + formatTime(kilometer * pace));
-  return { title: 'Km ' + kilometer, lines };
+  return timedLabel('Km ' + kilometer, formatTrackDistance(kilometer * 1000, length), kilometer * pace, validTime);
 }
 
 export function finishCue(distance, length) {

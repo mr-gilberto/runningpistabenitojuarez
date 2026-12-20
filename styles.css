@@ -296,8 +296,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance:
 .counters label { margin-bottom: 8px; }
 .stepper { display: grid; align-items: center; grid-template-columns: 44px minmax(0, 1fr) 44px; padding: 0; }
 .stepper button { font-size: 1.35rem; border: none; padding: 0; background: none; font-weight: 450; }
-.start-control, .lap-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 14px; }
-.start-control select { font-size: .84rem; text-overflow: ellipsis; }
+.lap-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 14px; }
 .lap-controls .stepper { grid-template-columns: 44px minmax(0,1fr) 44px; }
 #lap-count { border: 0; height: 42px; padding-left: 2px; padding-right: 22px; background-position: right 4px center; text-align: center; font-size: 1rem; font-weight: 650; }
 .plan-preview { margin-top: 14px; font-size: .88rem; line-height: 1.45; }
@@ -481,9 +480,7 @@ td:last-child { font-weight: 700; }
   --series-7: #f1abd1;
   --series-8: #c5e87b;
 }
-.pick-start, .drag-hint { padding: 8px 10px; text-align: center; color: var(--start); font-size: .78rem; font-weight: 550; }
-.pick-start { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; }
-.pick-start button { color: var(--ink); font-size: inherit; }
+.drag-hint { padding: 8px 10px; text-align: center; color: var(--start); font-size: .78rem; font-weight: 550; }
 #map-canvas { background: var(--map); color: #fff; }
 .map-wrapper {
   position: relative;
@@ -645,13 +642,19 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 #anchor-list:empty { display: none; }
 
 .pace-tool { width: min(100%, 560px); padding: var(--pad); margin: clamp(14px, 4vh, 46px) auto; }
-#solve-label { margin: 22px 0 8px; color: var(--label); font-weight: 550; }
-.solve-picker, .race-distances { display: flex; gap: 5px; }
-.solve-picker { padding: 4px; background: var(--inset); border-radius: 12px; }
-.solve-picker button, .race-distances button { flex: 1; padding: 0 4px; background: none; border-color: transparent; color: var(--label); font-size: .82rem; }
-.solve-picker button[aria-pressed="true"] { background: var(--surface); color: var(--emphasis); border-color: var(--control); box-shadow: var(--shadow); }
-.pace-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 22px; }
-.pace-fields p { font-size: .79rem; margin-top: 5px; }
+.pace-intro { margin-top: 7px; }
+.pace-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 18px; }
+.pace-card { padding: 8px 14px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--control); }
+.pace-card-heading { display: flex; align-items: center; justify-content: space-between; }
+.pace-card-heading label { font-size: 1rem; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
+.pace-card-heading button { gap: 5px; font-size: .8rem; padding-inline: 10px; min-height: 36px; border-radius: 9px; color: var(--emphasis); }
+.pace-card-heading svg { width: 16px; height: 16px; }
+.pace-fields p { font-size: .77rem; margin-top: 7px; }
+.pace-card.result { background: var(--tint); border-color: var(--accent); }
+.pace-card.result .pace-card-heading button { background: var(--emphasis); color: var(--surface); border-color: transparent; }
+.pace-card.result .pace-stepper button, .pace-card.result .race-distances button { background: var(--surface); }
+.pace-card.result .unit-input { background: var(--surface); border-color: var(--accent); }
+.pace-card.result .unit-input input { color: var(--emphasis); }
 .pace-stepper {
   --step: clamp(44px, 13%, 62px);
   display: grid;
@@ -695,13 +698,9 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .pace-stepper button span { font-size: 1.35rem; line-height: 1; color: var(--emphasis); }
 .pace-stepper button:is(:hover, :active):not(:disabled) { background: var(--tint); border-color: var(--accent); }
 .pace-stepper button:active:not(:disabled) { opacity: 1; }
-.race-distances { margin-top: 8px; }
-.race-distances button { min-height: 36px; background: var(--inset); }
+.race-distances { display: flex; gap: 5px; margin-top: 8px; }
+.race-distances button { flex: 1; padding: 0 4px; min-height: 36px; background: var(--inset); border-color: transparent; color: var(--label); font-size: .82rem; }
 .race-distances [aria-pressed="true"] { background: var(--tint); border-color: var(--accent); color: var(--emphasis); }
-.pace-fields .result { order: 1; padding: 16px 18px; border-radius: 14px; color: #fff; background: #19232e; }
-.result label, .result p { color: #d3dce6; }
-.pace-fields .result .unit-input input[readonly] { height: 52px; padding: 0 68px 0 0; border: 0; background: transparent; font: 700 clamp(2.2rem, 9vw, 3rem)/1 Barlow, sans-serif; color: #83edc8; }
-.result .unit-input span { right: 0; color: #83edc8; font-weight: 650; }
 .pace-reference { margin: 32px auto; max-width: 1050px; }
 .reference-heading { display: flex; justify-content: space-between; align-items: end; gap: 18px; margin-bottom: 24px; }
 .reference-heading .heading { gap: 16px; }
@@ -870,8 +869,10 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   nav button svg { display: none; }
   .pace-tool { margin: 14px auto; }
   .pace-tool h2 { font-size: 1rem; }
-  #solve-label { margin-top: 14px; }
-  .pace-fields { gap: 14px; margin-top: 16px; }
+  .pace-card { padding: 7px 10px 10px; }
+  .pace-fields { gap: 12px; margin-top: 12px; }
+  .pace-card-heading label { font-size: .93rem; }
+  .pace-card .pace-stepper { margin-top: 6px; }
   .profiles button { display: grid; padding: 10px 4px; }
   .reference-layout .heading { padding-block: 15px; }
   .lanes button { font-size: .765rem; gap: 4px; padding: 8px 2px; }
@@ -895,10 +896,9 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .training .heading h2 { font-size: .9rem; }
   .training .heading h2 svg { width: 17px; height: 17px; }
   .training-mode { margin-top: 0; }
-  .map-options, .start-control, .lap-controls, .plan-preview { margin-top: 12px; }
-  .map-options legend, .start-control label, .lap-controls label { font-size: .78rem; }
-  .start-control, .lap-controls { gap: 7px; }
-  .start-control select { font-size: .8rem; padding-left: 8px; }
+  .map-options, .lap-controls, .plan-preview { margin-top: 12px; }
+  .map-options legend, .lap-controls label { font-size: .78rem; }
+  .lap-controls { gap: 7px; }
   .plan-preview + .targets { margin-top: 16px; }
   .training { padding-block: 12px; }
   .targets { padding-top: 0; margin-top: 12px; border: none; }
@@ -953,7 +953,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .pace-stepper .unit-input input[type="text"]:not(.long) { font-size: 1.05rem; }
   #favorites, #history { font-size: .64rem; }
   .pace-tool h2 { font-size: .9rem; }
-  .solve-picker button { font-size: .76rem; }
+  .pace-card { padding-inline: 7px; }
   .list-picker button { font-size: .77rem; padding-inline: 8px; }
   :root { --pad: 12px; --gap: 12px; }
   .container { width: calc(100% - 18px); }
@@ -980,7 +980,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 }
 @container (width < 19rem) {
   .training-mode button { font-size: .76rem; }
-  .start-control, .lap-controls { grid-template-columns: minmax(0, 1fr); }
+  .lap-controls { grid-template-columns: minmax(0, 1fr); }
 }
 @container (width < 17rem) {
   .presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }

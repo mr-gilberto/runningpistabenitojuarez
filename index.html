@@ -13,8 +13,8 @@
     document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : 'actitu';
   </script>
   <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js?v=ccb627e"></script>
+  <link rel="stylesheet" href="./styles.css?v=pace-cards">
+  <script type="module" src="./app.js?v=pace-cards"></script>
 </head>
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
@@ -91,18 +91,22 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>{{ favorited ? 'Guardado' : 'Guardar' }}
           </button>
         </div>
-        <p id="solve-label">¿Qué quieres calcular?</p>
-        <div class="solve-picker" role="group" aria-labelledby="solve-label">
-          <button v-for="field in paceFields" :key="field.id" :data-solve="field.id" :aria-pressed="paceForm.mode === field.id"
-            @click="setCalculationField('mode', field.id)">{{ field.label }}</button>
-        </div>
+        <p class="pace-intro">Edita dos datos y se calcula el tercero.</p>
         <div class="pace-fields">
-          <div v-for="field in calculatorFields" :key="field.id" :class="{ result: field.result }">
-            <label :for="'calc-' + field.id">{{ field.label }}</label>
-            <div :class="{ 'pace-stepper': !field.result }">
+          <section v-for="field in calculatorFields" :key="field.id" class="pace-card" :class="{ result: field.result }"
+            :aria-labelledby="'calc-label-' + field.id">
+            <div class="pace-card-heading">
+              <label :id="'calc-label-' + field.id" :for="'calc-' + field.id">{{ field.label }}</label>
+              <button :data-solve="field.id" :aria-pressed="field.result" :aria-label="'Calcular ' + field.label"
+                @click="setCalculationField('mode', field.id)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calculator-icon"/></svg>
+                {{ field.result ? 'Resultado' : 'Calcular' }}
+              </button>
+            </div>
+            <div class="pace-stepper">
               <span class="unit-input">
                 <input :id="'calc-' + field.id" type="text" inputmode="decimal" autocomplete="off" maxlength="16"
-                  :placeholder="field.result ? '—' : field.example" :readonly="field.result"
+                  :placeholder="field.result ? '—' : field.example"
                   :value="field.value" :aria-invalid="!!field.error" :class="{ long: field.value.length > 7 }"
                   :aria-describedby="'calc-help-' + field.id" @focus="$event.target.select()"
                   @input="editCalculation(field.id, $event.target.value)" @blur="finishCalculation" @keydown.enter="$event.target.blur()"
@@ -110,19 +114,15 @@
                   @keydown.down.prevent="adjustCalculation(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
                 <span>{{ field.unit }}</span>
               </span>
-              <step-buttons v-if="!field.result" :field="field" :adjust="adjustCalculation"></step-buttons>
+              <step-buttons :field="field" :adjust="adjustCalculation"></step-buttons>
             </div>
-            <template v-if="!field.result">
-              <div v-if="field.id === 'distance'" class="race-distances" role="group" aria-label="Distancias frecuentes en km">
-                <button v-for="n in [1, 5, 10, 21.0975, 42.195]" :key="n" :aria-pressed="Number(paceForm.distance) === n"
-                  @click="setCalculationField('distance', n)">{{ n === 21.0975 ? '21K' : n === 42.195 ? '42K' : n + 'K' }}</button>
-              </div>
-              <p :id="'calc-help-' + field.id" :class="{ error: field.error }">{{ field.error || field.hint }}</p>
-            </template>
-            <p v-else aria-live="polite" :id="'calc-help-' + field.id">
-              {{ calculationHint }}
-            </p>
-          </div>
+            <div v-if="field.id === 'distance'" class="race-distances" role="group" aria-label="Distancias frecuentes en km">
+              <button v-for="n in [1, 5, 10, 21.0975, 42.195]" :key="n" :aria-pressed="Number(field.value) === n"
+                @click="setCalculationField('distance', n)">{{ n === 21.0975 ? '21K' : n === 42.195 ? '42K' : n + 'K' }}</button>
+            </div>
+            <p :id="'calc-help-' + field.id" :class="{ error: field.error }">{{ field.error || field.hint }}</p>
+          </section>
+          <span class="visually-hidden" role="status">{{ calculationSummary }}</span>
         </div>
       </section>
       <section v-if="paces" class="pace-reference" aria-labelledby="reference-title">
@@ -258,13 +258,6 @@
               <span>Otras distancias</span>
               <button v-for="d in custom" :key="d" @click="setDistance(d, 'preset')">{{ formatMeters(d) }} m</button>
             </div>
-          </div>
-          <div class="start-control">
-            <label for="start-point">{{ !km && session.rows.length > 1 ? 'Primera salida' : 'Salida' }}</label>
-            <select id="start-point" :value="state.plan.start" @change="chooseStart($event.target)">
-              <option v-for="point in startOptions" :key="point.station" :value="point.station">{{ point.name }}</option>
-              <option value="map" :disabled="!km && !validRoute">Elegir en el mapa…</option>
-            </select>
           </div>
           <div v-if="!km && validRoute" class="plan-preview">
             <div aria-live="polite">
@@ -465,11 +458,7 @@
             </div>
           </div>
           <div id="map-canvas">
-            <div v-if="mapAction?.type === 'start'" class="pick-start" role="status">
-              Toca la pista donde quieres salir.
-              <button @click="mapAction = null">Cancelar</button>
-            </div>
-            <p v-else-if="(km || validRoute) && !mapAction" class="drag-hint">Arrastra la salida verde para cambiarla.</p>
+            <p v-if="(km || validRoute) && !mapAction" class="drag-hint">Arrastra la salida verde para cambiarla.</p>
             <div class="map-wrapper" :class="{choosing: mapAction, invalid: !km && !validRoute}">
               <div class="map-top-label" :class="{single: !km && !overview}">
                 <span id="map-lane"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="7" transform="skewX(-12) translate(3)"/><rect x="6" y="8" width="12" height="8" rx="4" transform="skewX(-12) translate(3)"/></svg>{{ ['Interior', 'Medio', 'Exterior'][state.plan.lane] }} · {{ length }} m</span>
@@ -594,7 +583,7 @@
                   </g>
                 </g>
               </svg>
-              <div class="map-action" v-if="mapAction?.type === 'calibration'" role="status">
+              <div class="map-action" v-if="mapAction" role="status">
                 Toca la pista en la referencia de {{ formatMeters(mapAction.distance) }} m.
                 <button @click="mapAction = null">Cancelar</button>
               </div>
@@ -668,7 +657,6 @@
               <p>Los tiempos se cuentan desde la salida. La animación es una simulación acelerada.</p>
               <div class="settings-row">
                 <label><input id="show-ticks" type="checkbox" v-model="prefs.showTicks" @change="save">Marcas cada 50 m</label>
-                <button id="usual-start" @click="moveStart(corners[DEFAULT_CORNER])">Inicio habitual</button>
               </div>
               <label>Puntos del mapa<select id="point-picker" :disabled="!km && !validRoute" @change="choosePoint($event.target.value)"></select></label>
               <p id="point-density" hidden></p>

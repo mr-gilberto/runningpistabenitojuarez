@@ -434,16 +434,29 @@ test('labels fit mobile and desktop maps without covering other labels or the dr
   }
 });
 
-test('a finish identifies the target time and uses repetition numbers only on the overview', () => {
-  const { rows } = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, target: { mode: 'pace', pace: '3:30' } }, 1000, 2, true);
+test('training finishes match the kilometer breakdown and show the current repetition time', () => {
+  const finish = { kind: 'finish', finishes: [1] };
+  for (const [lane, length] of LAP_LENGTHS.entries()) {
+    const { rows } = buildDistanceSession({ ...DEFAULT_PLAN, lane, target: { mode: 'pace', pace: '4:39' } }, 1000, 2, true);
+    const lines = ['2 vueltas + ' + (1000 - 2 * length) + ' m', 'Tiempo 4:39'];
+    assert.deepEqual(kilometerLabel(1, length, 279, true).lines, lines);
+    assert.deepEqual(checkpointLabel(finish, rows[0], false, true, length), { title: 'Meta · 1,000 m', lines });
+    assert.deepEqual(checkpointLabel(finish, rows[0], false, false, length).lines, [lines[0]]);
+    assert.deepEqual(checkpointLabel(finish, rows[0], true, true, length), { title: 'Meta · Rep. 1', lines });
+    const shared = { ...finish, finishes: [1, 2] };
+    assert.deepEqual(checkpointLabel(shared, rows[1], true, true, length), { title: 'Meta · 2 reps.', lines });
+  }
+});
+
+test('training labels handle short distances, fractional finishes and whole laps without repeating meters', () => {
   const start = { kind: 'start', starts: [1] };
   const finish = { kind: 'finish', finishes: [1] };
-  assert.deepEqual(checkpointLabel(start, rows[0], false, true), { title: 'Salida', lines: ['0:00'] });
-  assert.deepEqual(checkpointLabel(finish, rows[0], false, true), { title: 'Meta · 1,000 m', lines: ['3:30'] });
-  assert.deepEqual(checkpointLabel(finish, rows[0], false, true, true), { title: 'Meta', lines: ['3:30 · 1,000 m'] });
-  assert.deepEqual(checkpointLabel(finish, rows[0], false, false, true), { title: 'Meta', lines: ['1,000 m'] });
-  assert.equal(checkpointLabel(finish, rows[0], true, true).title, 'Meta · Rep. 1');
-  assert.equal(checkpointLabel({ ...finish, finishes: [1, 2] }, rows[1], true, true).title, 'Meta · 2 reps.');
+  const label = distance => checkpointLabel(finish, { distance, index: 0, seconds: 49.5 }, false, true, 350);
+  assert.deepEqual(checkpointLabel(start, { index: 0 }, false, true, 350), { title: 'Salida', lines: ['0:00'] });
+  assert.deepEqual(label(200), { title: 'Meta · 200 m', lines: ['Tiempo 0:49.5'] });
+  assert.deepEqual(label(350).lines, ['1 vuelta completa', 'Tiempo 0:49.5']);
+  assert.deepEqual(label(400.5).lines, ['1 vuelta + 50.5 m', 'Tiempo 0:49.5']);
+  assert.deepEqual(label(700).lines, ['2 vueltas completas', 'Tiempo 0:49.5']);
 });
 
 test('cues explain the last stretch relative to the start of that repeat', () => {

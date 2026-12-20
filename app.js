@@ -1,10 +1,10 @@
 import { createApp, computed, nextTick, onMounted, onUnmounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
 import { formatMeters, formatDuration, formatTime, formatTrackDistance } from './core.js';
-import { TRACES, DEFAULT_CORNER, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint, initialFromRunStart } from './map.js';
-import { renderTrackMap, renderPreviewPosition } from './map-view.js';
-import { finishCue, walkInstruction } from './map-presentation.js';
+import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint, initialFromRunStart } from './map.js';
+import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=lap-labels';
+import { finishCue, walkInstruction } from './map-presentation.js?v=lap-labels';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
-import { usePlanner } from './planner.js';
+import { usePlanner } from './planner.js?v=pace-cards';
 import { favoritesKey } from './persistence.js';
 import { useAnalytics } from './site-usage.js?v=ccb627e';
 
@@ -142,17 +142,10 @@ function setup() {
     await nextTick();
     showMap();
   }
-  async function showFirstRun(pickStart = false) {
+  async function showFirstRun() {
     chooseRun(!km.value && session.value.rows.length > 1 ? 1 : 0);
-    if (pickStart) mapAction.value = { type: 'start' };
     await nextTick();
     showMap();
-  }
-  function chooseStart(select) {
-    if (select.value !== 'map') return moveStart(+select.value);
-    // Keep the last committed position selected until the runner taps the track.
-    select.value = state.plan.start;
-    showFirstRun(true);
   }
   function showMap() {
     planner.settleWorkout();
@@ -370,7 +363,7 @@ function setup() {
     if (!Number.isFinite(distance) || distance < 0 || distance >= length.value) return notify('Usa una referencia entre 0 y menos de ' + length.value + ' m.');
     if (distance !== 0 && !anchors.value[0].measured) return notify('Primero registra el punto 0 de este carril.');
     pause();
-    mapAction.value = { type: 'calibration', distance };
+    mapAction.value = { distance };
     $('track-map').scrollIntoView({ block: 'center' });
   }
 
@@ -384,10 +377,6 @@ function setup() {
     const { lane } = state.plan;
     const nearest = nearestFraction(TRACES[lane], coordinate);
     if (nearest.distance > 70) return notify('Toca la pista cerca del carril seleccionado.');
-    if (mapAction.value.type === 'start') {
-      moveStart(distanceAtFraction(nearest.fraction, length.value, anchors.value));
-      return;
-    }
     const { distance } = mapAction.value;
     if (distance === 0 && anchors.value.length > 1 && !window.confirm('Cambiar el punto 0 elimina las otras referencias de este carril. ¿Continuar?')) return;
     const point = { distance, fraction: nearest.fraction, measured: true };
@@ -535,9 +524,9 @@ function setup() {
   });
 
   return {
-    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatDuration, formatTime,
+    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatDuration, formatTime,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
-    laneBreakdown, chooseStart, showFirstRun, backToTraining, showMap, showSplits, toggleRoute, showWalk, walkInstruction,
+    laneBreakdown, showFirstRun, backToTraining, showMap, showSplits, toggleRoute, showWalk, walkInstruction,
     overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, previewTime, nextPass, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
     startCalibration, resetCalibration,
