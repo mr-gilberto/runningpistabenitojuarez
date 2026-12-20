@@ -6,6 +6,7 @@ import { finishCue, walkInstruction } from './map-presentation.js';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
 import { usePlanner } from './planner.js';
 import { favoritesKey } from './persistence.js';
+import { useAnalytics } from './site-usage.js';
 
 const $ = id => document.getElementById(id);
 
@@ -76,12 +77,14 @@ function setup() {
 
   const planner = usePlanner(window, notify);
   const { state, prefs, session, km, paces, calculator, onTrack, length, anchors, validRoute, setStart, save } = planner;
+  const trackEvent = useAnalytics(window, () => prefs.value.view);
   const shareUrl = ref('');
   async function share() {
     const url = new URL(location.href);
     url.hash = planner.shareParams();
     try {
       await navigator.clipboard.writeText(url.href);
+      trackEvent('share');
       shareUrl.value = '';
       notify(paces.value ? 'Enlace a la tabla de ritmos copiado.' : calculator.value
         ? 'Enlace al cálculo de pace copiado.' : 'Enlace copiado. Incluye el recorrido y el ritmo.');
@@ -117,6 +120,7 @@ function setup() {
   }
   function showSplits() {
     planner.settleWorkout();
+    trackEvent('view_splits');
     $('splits-title').focus({ preventScroll: true });
     $('splits-title').scrollIntoView({ block: 'start' });
   }
@@ -152,6 +156,7 @@ function setup() {
   }
   function showMap() {
     planner.settleWorkout();
+    trackEvent('view_map');
     trainingOffset = Math.max(0, -$('training').getBoundingClientRect().top);
     const metrics = $('metrics');
     const inset = getComputedStyle(metrics).position === 'sticky' ? metrics.offsetHeight + 8 : 8;
@@ -324,6 +329,7 @@ function setup() {
     if (playing.value) return pause();
     planner.settleWorkout();
     if (progress.value >= limit.value) progress.value = 0;
+    if (progress.value === 0) trackEvent('start_simulation');
     mapAction.value = null;
     activePoint.value = '';
     if (!km.value) selection.value = calculatorPosition(session.value, progress.value).row.index + 1;

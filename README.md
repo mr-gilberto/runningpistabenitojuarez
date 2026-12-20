@@ -191,6 +191,7 @@ La app usa una separación básica de modelo, vista y modelo de vista.
 
 - `route-optimizer.js` compara patrones de caminata sin depender de Vue ni del navegador. `core.js` construye la sesión y calcula los parciales. `map.js` y `playback.js` calculan posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
+- `site-usage.js` conecta las vistas y acciones de la interfaz con Google Analytics 4 (GA4).
 - `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.
 - `index.html` y `styles.css` definen la vista y los temas. `map-presentation.js` y `map-view.js` distribuyen y dibujan las referencias del SVG.
 - `vendor/` incluye la distribución de navegador de Vue 3.5.48. `fonts/` incluye Inter y Barlow Condensed. Las licencias se distribuyen junto a los archivos.
@@ -234,6 +235,14 @@ Publica estos archivos en la rama main del repositorio. En **Settings → Pages*
 Repositorio: https://github.com/mr-gilberto/runningpistabenitojuarez
 
 Sitio: https://mr-gilberto.github.io/runningpistabenitojuarez/
+
+### Google Analytics 4
+
+La propiedad [Pista BJ](https://analytics.google.com/analytics/web/#/a8107511p571005576/reports/intelligenthome) usa el flujo web `G-BTNKDZF30F`. La etiqueta solo se carga en el sitio de GitHub Pages indicado arriba. Para desactivar la medición, deja vacío `MEASUREMENT_ID` en `site-usage.js` y publica los cambios.
+
+La app envía un evento `page_view` al abrirse y otro al cambiar de pestaña. En GA4, usa el título de página para distinguir Entrenamiento, Por kilómetro, Ritmos y Pace. La medición mejorada está desactivada para evitar [vistas duplicadas](https://developers.google.com/analytics/devguides/collection/ga4/views) cuando la app actualiza el historial del navegador.
+
+Los eventos `view_map` y `view_splits` registran el uso de los accesos al mapa y los parciales. `start_simulation` cuenta cada inicio desde cero y `share` registra una copia exitosa al portapapeles. La app envía la URL base del sitio y omite los parámetros y el fragmento que contiene el entrenamiento compartido.
 
 ## Verificación
 
