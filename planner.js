@@ -339,11 +339,13 @@ export function usePlanner(browser, notify) {
   }
 
   function setLapMode(enabled) {
-    if (byLaps.value === enabled) return;
-    if (enabled) {
+    if (!km.value && byLaps.value === enabled) return;
+    // Leave the kilometer view and select the requested workout in one history entry.
+    prefs.value.view = 'all';
+    if (enabled && !prefs.value.laps) {
       const exact = prefs.value.distance / length.value;
       prefs.value.laps = lastLaps ?? (Number.isInteger(exact) && exact <= MAX_LAPS ? exact : 1);
-    } else {
+    } else if (!enabled && prefs.value.laps) {
       lastLaps = prefs.value.laps;
       delete prefs.value.laps;
     }

@@ -858,3 +858,32 @@ test('switching tabs with an incomplete input clears the stale result and allows
   app.setCalculationField('pace', '530');
   assert.equal(app.calculation.value.entry.time, '27:30');
 });
+
+test('the kilometer mode can switch directly to laps or series without losing either plan', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.setCount(6);
+  app.setDistance(400);
+  app.setLapMode(true);
+  app.setLaps(5);
+  app.changeView('km');
+  app.prefs.value.kilometers = 3000;
+  app.save('preset');
+  const restored = usePlanner(runtime, assert.fail);
+  assert.equal(restored.km.value, true);
+  assert.equal(restored.totalMeters.value, 3000);
+  restored.setLapMode(true);
+  assert.equal(restored.km.value, false);
+  assert.equal(restored.prefs.value.laps, 5);
+  assert.equal(restored.totalMeters.value, 1750);
+  restored.changeView('km');
+  restored.setLapMode(false);
+  assert.equal(restored.km.value, false);
+  assert.equal(restored.byLaps.value, false);
+  assert.equal(restored.totalMeters.value, 2400);
+  assert.equal(restored.recent.value[0].entry.view, 'km');
+  restored.changeView('km');
+  assert.equal(restored.totalMeters.value, 3000);
+  restored.setLapMode(true);
+  assert.equal(restored.prefs.value.laps, 5);
+});

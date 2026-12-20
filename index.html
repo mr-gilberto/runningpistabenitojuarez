@@ -13,17 +13,19 @@
     document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : 'actitu';
   </script>
   <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=picker">
-  <script type="module" src="./app.js?v=picker"></script>
+  <link rel="stylesheet" href="./styles.css?v=training-km">
+  <script type="module" src="./app.js?v=training-km"></script>
 </head>
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
   <template id="number-wheel">
-    <div class="wheel">
+    <div class="wheel" @wheel="onWheel">
       <span class="wheel-label">{{ column.label }}</span>
       <div ref="scroller" class="wheel-scroll" tabindex="0" role="spinbutton" :aria-label="column.label"
         :aria-valuenow="column.part" :aria-valuemin="column.min" :aria-valuemax="Math.max(column.max, column.part)"
-        @scroll.passive="onScroll" @keydown="onKey">
+        @scroll.passive="onScroll" @keydown="onKey"
+        @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="stopDrag"
+        @pointercancel="stopDrag" @lostpointercapture="stopDrag">
         <div v-for="index in column.max - column.min + 1" :key="index" aria-hidden="true"
           :class="{ selected: selected === index - 1 + column.min }"
           @click="choose(index - 1 + column.min)">{{ optionText(index - 1 + column.min) }}</div>
@@ -31,7 +33,7 @@
     </div>
   </template>
   <template id="step-buttons">
-    <button v-for="step in field.adjustments" :key="step.change" :disabled="step.disabled"
+    <button type="button" v-for="step in field.adjustments" :key="step.change" :disabled="step.disabled"
       :aria-label="(step.change < 0 ? 'Restar ' : 'Sumar ') + step.label + ' en ' + field.label"
       @pointerdown="startAdjustment($event, step.change)" @lostpointercapture="stopAdjustment"
       @pointerup="stopAdjustment" @pointercancel="stopAdjustment" @contextmenu.prevent
@@ -51,13 +53,9 @@
           <span class="brand-track">Pista Benito Juárez</span>
         </a>
         <nav aria-label="Modo de cálculo">
-          <button data-view="all" :aria-pressed="onTrack && !km" @click="changeView('all')">
+          <button data-view="all" :aria-pressed="onTrack" @click="changeView(trainingView)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></svg>
             Entrenamiento
-          </button>
-          <button data-view="km" :aria-pressed="km" @click="changeView('km')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M9 18h9a3 3 0 1 0 0-6H6a3 3 0 1 1 0-6h9"/></svg>
-            <span class="long-km">Por kilómetro</span><span class="short-km">Por km</span>
           </button>
           <button data-view="paces" :aria-pressed="paces" @click="changeView('paces')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>
@@ -188,7 +186,7 @@
           <div class="heading">
             <h2 id="training-title" tabindex="-1">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
-              {{ km ? 'Por kilómetro' : 'Entrenamiento' }}
+              Entrenamiento
             </h2>
             <button class="text-button favorite-toggle" :aria-pressed="favorited" :disabled="!validTime" :title="favorited ? 'Quitar de Favoritos' : 'Guardar en Favoritos'" @click="changeFavorite()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg><span>{{ favorited ? 'Guardado' : 'Guardar' }}</span>
@@ -200,9 +198,10 @@
               Mapa<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg>
             </button>
           </div>
-          <div v-if="!km" class="training-mode" role="group" aria-label="Tipo de entrenamiento">
-            <button :aria-pressed="!byLaps" @click="setLapMode(false)">Series en metros</button>
+          <div class="training-mode" role="group" aria-label="Tipo de entrenamiento">
+            <button :aria-pressed="!km && !byLaps" @click="setLapMode(false)">Series en metros</button>
             <button id="lap-mode" :aria-pressed="byLaps" @click="setLapMode(true)">Vueltas seguidas</button>
+            <button data-view="km" :aria-pressed="km" @click="changeView('km')">Por km</button>
           </div>
           <fieldset class="map-options">
             <legend>Elige tu carril · metros por vuelta</legend>
@@ -376,7 +375,7 @@
               </div>
             </template>
           </div>
-          <p v-if="km" class="km-hint">Usas el mismo ritmo que en Entrenamiento. Toca una marca en la pista para ver dónde termina ese kilómetro.</p>
+          <p v-if="km" class="km-hint">Toca una marca en la pista para ver dónde termina cada kilómetro y cuánto tiempo llevas.</p>
           <section v-if="recent.length" class="recent-bar" aria-label="Cálculos anteriores">
             <button class="previous" @click="useRecent(recent[0])" :title="recent[0].details">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>
@@ -728,10 +727,16 @@
             <span>{{ pickerUnit }}</span>
           </div>
           <div v-if="manual" class="picker-manual">
-            <label for="picker-number">{{ picker.label }} ({{ pickerUnit }})</label>
-            <input id="picker-number" type="text" :inputmode="picker.kind === 'count' ? 'numeric' : 'decimal'"
-              maxlength="24" autocomplete="off" enterkeyhint="done" aria-describedby="picker-hint" :aria-invalid="!preview"
-              :value="pickerText" @input="pickerText = $event.target.value">
+            <div class="pace-stepper" :class="{ single: manualField.adjustments.length === 2 }">
+              <span class="unit-input">
+                <input id="picker-number" type="text" :inputmode="picker.kind === 'count' ? 'numeric' : 'decimal'"
+                  maxlength="24" autocomplete="off" enterkeyhint="done" aria-describedby="picker-hint" :aria-invalid="!preview"
+                  :aria-label="picker.label + ' (' + pickerUnit + ')'" :class="{ long: pickerText.length > 7 }"
+                  :value="pickerText" @input="pickerText = $event.target.value">
+                <span>{{ pickerUnit }}</span>
+              </span>
+              <step-buttons :field="manualField" :adjust="adjustManual"></step-buttons>
+            </div>
           </div>
           <div v-else class="picker-wheels">
             <number-wheel v-for="column in columns" :key="column.label" :column="column" @pick="pick(column, $event)"></number-wheel>

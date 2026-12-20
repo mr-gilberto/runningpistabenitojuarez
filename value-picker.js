@@ -1,5 +1,5 @@
-import { lookupTarget, parsePace } from './core.js';
-import { paceClock, readField } from './pace-calculator.js?v=picker';
+import { lookupTarget, parsePace, stepTarget } from './core.js';
+import { paceClock, readField, stepPaceField } from './pace-calculator.js?v=picker';
 
 // Wheel values use meters, seconds or whole repetitions. Manual entry keeps
 // the same units and shortcuts as the field that opened the dialog.
@@ -28,6 +28,21 @@ export function pickerText(kind, value) {
   if (kind === 'distance') return String(+(value / 1000).toFixed(4));
   if (['count', 'meters', 'seconds'].includes(kind)) return String(value);
   return paceClock(value, kind === 'time');
+}
+
+// Keep adjustments local to the dialog until the runner confirms.
+export function stepPicker(kind, raw, change) {
+  if (['distance', 'time', 'pace'].includes(kind)) return stepPaceField(kind, raw, change);
+  const value = pickerValue(kind, raw);
+  if (!Number.isFinite(value)) return null;
+  if (kind === 'count' || kind === 'meters') {
+    const max = kind === 'count' ? 50 : 10000;
+    const next = Math.max(1, Math.min(max, +(value + change).toFixed(1)));
+    return next === value ? null : String(next);
+  }
+  const target = stepTarget(kind === 'rhythm' ? 'pace' : 'seconds', value, change);
+  if (!target) return null;
+  return kind === 'rhythm' ? target.pace : pickerText(kind, target.seconds);
 }
 
 export function pickerColumns(kind, value) {

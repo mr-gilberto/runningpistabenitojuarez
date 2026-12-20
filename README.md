@@ -4,7 +4,9 @@
 
 ## Planear vueltas en el celular
 
-En **Entrenamiento**, elige **Vueltas seguidas** para correr sin pausas. Toca un carril y usa **−** o **+** para ajustar las vueltas. También puedes tocar el número y elegirlo en la lista. Puedes elegir de 1 a 27 vueltas para mantener el recorrido dentro de 10 km en los tres carriles.
+En **Entrenamiento**, elige entre **Series en metros**, **Vueltas seguidas** y **Por km**.
+
+Usa **Vueltas seguidas** para correr sin pausas. Toca un carril y usa **−** o **+** para ajustar las vueltas. También puedes tocar el número y elegirlo en la lista. Puedes elegir de 1 a 27 vueltas para mantener el recorrido dentro de 10 km en los tres carriles.
 
 Toca **Ver salida y meta** y arrastra la etiqueta verde hasta el punto donde quieras salir. Al soltarla, el navegador guarda la posición para la próxima vez que abras la app. Al cambiar de carril, la salida se ajusta al punto más cercano del nuevo carril. Para una carrera de cinco vueltas, sales y terminas en el mismo lugar. Recorres 1,750 m en el interior, 1,785 m en el medio o 1,820 m en el exterior. **Parciales** muestra la distancia y el tiempo acumulados al final de cada vuelta.
 
@@ -12,7 +14,7 @@ Para correr intervalos, toca **Series en metros**. El resumen indica los metros 
 
 ### Ingresar valores en el celular
 
-En **Entrenamiento**, **Por km** y **Pace**, toca un número editable para abrir el selector. En **Ruedas** puedes deslizar cada columna o tocar un número. En **Manual** escribe con el teclado. Por ejemplo, para un ritmo de 5:30 min/km escribe `530`.
+En **Entrenamiento** y **Pace**, toca un número editable para abrir el selector. En **Ruedas** puedes deslizar cada columna o tocar un número. Con el mouse puedes girar la rueda sobre una columna o arrastrar los números. En **Manual** escribe con el teclado o ajusta el valor con **−** y **+**. Mantén pulsado el botón para repetir el ajuste. Por ejemplo, para un ritmo de 5:30 min/km escribe `530`.
 
 Puedes cambiar de modo antes de confirmar y ver el valor que se aplicará. **Aceptar** actualiza el cálculo y recuerda el modo elegido hasta que recargues la página. **Cancelar** descarta los cambios. En la calculadora, usa **Manual** para distancias desde 100 km, tiempos desde 100 horas o ritmos desde 100 min/km.
 
@@ -52,7 +54,7 @@ La calculadora muestra los resultados de tiempo y ritmo al segundo más cercano.
 
 ### Otras vistas
 
-**Por kilómetro** usa el mismo ritmo para una carrera continua. La tabla se calcula desde la salida hasta el final de la distancia elegida.
+En **Entrenamiento**, elige **Por km** para planear una carrera continua al mismo ritmo. La tabla se calcula desde la salida hasta el final de la distancia elegida.
 
 **Ritmos** ofrece dos tablas de referencia según tu marca de 10 km, de 40 o de 52–53 minutos. Cada una conserva los tiempos, los ritmos y las zonas de frecuencia cardiaca de su ficha. Consultarla deja intactos tus datos de la calculadora. Al compartir desde esta pestaña, el enlace lleva solo la referencia elegida.
 
@@ -185,13 +187,13 @@ La franja **Tiempo acumulado** bajo la pista muestra lo que debe marcar el cron�
 
 Arrastra la etiqueta verde o su punto en cualquier repetición para mover el recorrido completo. Al soltar se conserva la nueva salida. Cancelar el arrastre recupera la anterior. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
 
-Cuando hay varias repeticiones, las flechas y el selector sobre el mapa permiten consultar la salida, la llegada y la caminata de cada una. **Todas las repeticiones** muestra el conjunto. Selecciona un círculo para ver su detalle. Si varias repeticiones coinciden, el selector permite abrir cualquiera de ellas. Las marcas opcionales cada 50 m se cuentan desde la salida de la repetición elegida, en sentido antihorario. En la vista general y en **Por kilómetro** se cuentan desde la salida inicial.
+Cuando hay varias repeticiones, las flechas y el selector sobre el mapa permiten consultar la salida, la llegada y la caminata de cada una. **Todas las repeticiones** muestra el conjunto. Selecciona un círculo para ver su detalle. Si varias repeticiones coinciden, el selector permite abrir cualquiera de ellas. Las marcas opcionales cada 50 m se cuentan desde la salida de la repetición elegida, en sentido antihorario. En la vista general y en **Por km** se cuentan desde la salida inicial.
 
 **Opciones del mapa** reúne las marcas cada 50 m y la calibración física. La ampliación conserva el tamaño de los círculos y recuadra la pista.
 
 ### Explorar kilómetros
 
-**Por kilómetro** muestra un recorrido continuo desde la salida elegida. El deslizador permite inspeccionar cualquier metro. La etiqueta indica dónde termina el kilómetro en curso, cuántas vueltas habrás dado y el tiempo acumulado. Toca una marca para saltar a ese kilómetro.
+**Por km** muestra un recorrido continuo desde la salida elegida. El deslizador permite inspeccionar cualquier metro. La etiqueta indica dónde termina el kilómetro en curso, cuántas vueltas habrás dado y el tiempo acumulado. Toca una marca para saltar a ese kilómetro.
 
 La reproducción es una simulación acelerada de 1 km cada 5 segundos, con pausa y repetición. No usa GPS ni representa la posición real del corredor.
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickerColumns, pickerText, pickerValue, wheelText } from '../value-picker.js';
+import { pickerColumns, pickerText, pickerValue, stepPicker, wheelText } from '../value-picker.js';
 
 test('manual entry shares clock shortcuts, units and decimal separators with the original fields', () => {
   for (const [kind, raw, value, display] of [
@@ -47,4 +47,20 @@ test('the picker rejects invalid values and respects training limits', () => {
   assert.equal(pickerValue('meters', '10000'), 10000);
   assert.equal(pickerValue('clock', '600:00'), 36000);
   assert.equal(pickerValue('count', '50'), 50);
+});
+
+test('manual adjustments use the existing field units, shortcuts and limits', () => {
+  assert.equal(stepPicker('rhythm', '530', -10), '5:20');
+  assert.equal(stepPicker('pace', '5:59', 1), '6:00');
+  assert.equal(stepPicker('clock', '130', 60), '2:30');
+  assert.equal(stepPicker('seconds', '130', 60), '190');
+  assert.equal(stepPicker('time', '59:59', 1), '1:00:00');
+  assert.equal(stepPicker('distance', '21,0975', -0.1), '20.9975');
+  assert.equal(stepPicker('meters', '9999.5', 50), '10000');
+  assert.equal(stepPicker('count', '2', -1), '1');
+  assert.equal(stepPicker('count', '50', 1), null);
+  assert.equal(stepPicker('meters', '1', -50), null);
+  assert.equal(stepPicker('seconds', '36000', 1), null);
+  assert.equal(stepPicker('rhythm', '99:59', 1), null);
+  assert.equal(stepPicker('time', '', 60), null);
 });

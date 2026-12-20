@@ -4,8 +4,8 @@ import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFra
 import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=time-units';
 import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=time-units';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
-import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints } from './value-picker.js';
-import { usePlanner } from './planner.js?v=pace-tabs';
+import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints, stepPicker } from './value-picker.js?v=mouse';
+import { usePlanner } from './planner.js?v=training-km';
 import { favoritesKey } from './persistence.js?v=pace-tabs';
 import { useAnalytics } from './site-usage.js?v=ccb627e';
 
@@ -82,6 +82,44 @@ function useNumberWheel(props, { emit }) {
     const index = Math.round(el.scrollTop / el.firstElementChild.offsetHeight) + min;
     if (index !== selected.value && index >= min && index <= max) emit('pick', index);
   }
+  let lastWheel = 0;
+  let direction = 0;
+  let pending = 0;
+  function onWheel(event) {
+    if (!event.deltaY || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const sign = Math.sign(event.deltaY);
+    const row = scroller.value.firstElementChild.offsetHeight;
+    // Respond to the first mouse tick immediately. Accumulate smaller trackpad
+    // deltas within a gesture so each pixel doesn't advance a whole row.
+    if (event.deltaMode || sign !== direction || event.timeStamp - lastWheel > 120) pending = row;
+    else pending += Math.abs(event.deltaY);
+    lastWheel = event.timeStamp;
+    direction = sign;
+    if (pending >= row) {
+      pending %= row;
+      choose(selected.value + sign);
+    }
+  }
+  let drag;
+  function startDrag(event) {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    drag = { y: event.clientY, start: selected.value };
+  }
+  function moveDrag(event) {
+    if (!drag || event.pointerType !== 'mouse' || !(event.buttons & 1)) return;
+    const dy = drag.y - event.clientY;
+    const el = scroller.value;
+    if (!el.hasPointerCapture(event.pointerId)) {
+      if (Math.abs(dy) < 5) return;
+      // Capture on the column only after moving so a plain click still picks a row.
+      el.setPointerCapture(event.pointerId);
+    }
+    choose(drag.start + Math.round(dy / el.firstElementChild.offsetHeight));
+  }
+  function stopDrag() {
+    drag = null;
+  }
   function onKey(event) {
     const { min, max } = props.column;
     const steps = { ArrowUp: -1, ArrowDown: 1, PageUp: -10, PageDown: 10 };
@@ -96,7 +134,7 @@ function useNumberWheel(props, { emit }) {
     return index === selected.value && !Number.isInteger(part) ? String(part) : String(index).padStart(digits, '0');
   }
   onMounted(() => nextTick(() => choose(selected.value)));
-  return { scroller, selected, choose, onScroll, onKey, optionText };
+  return { scroller, selected, choose, onScroll, onWheel, startDrag, moveDrag, stopDrag, onKey, optionText };
 }
 
 function useValuePicker(planner) {
@@ -111,10 +149,25 @@ function useValuePicker(planner) {
     ? (preview.value.split(':').length === 3 ? 'h:mm:ss' : 'min:seg') : picker.value.unit);
   const canScroll = computed(() => pickerColumns(picker.value.kind, value.value)
     .every(col => Math.floor(col.part) <= col.max));
+  const manualField = computed(() => {
+    const { kind, label, adjustments } = picker.value;
+    return {
+      id: kind, label,
+      adjustments: adjustments.map(({ change, label }) => ({
+        change, label, disabled: stepPicker(kind, text.value, change) === null,
+      })),
+    };
+  });
+  function adjustManual(kind, change) {
+    const next = stepPicker(kind, text.value, change);
+    if (next !== null) text.value = next;
+  }
   const pickerHint = computed(() => {
     if (!preview.value) return 'Revisa el valor. ' + pickerHints[picker.value.kind];
     if (manual.value && !canScroll.value) return 'Para este valor, usa la entrada manual.';
-    return manual.value ? pickerHints[picker.value.kind] : 'Desliza o toca un número.';
+    if (manual.value) return pickerHints[picker.value.kind];
+    return window.matchMedia('(pointer: fine)').matches
+      ? 'Usa la rueda del mouse o arrastra los números.' : 'Desliza o toca un número.';
   });
 
   function prepareWheels() {
@@ -138,7 +191,9 @@ function useValuePicker(planner) {
   }
   async function openPicker(kind, field) {
     if (field.result) return;
-    picker.value = { kind, label: field.label, unit: field.unit, original: String(field.value) };
+    const adjustments = field.adjustments ?? [-1, 1].map(sign => kind === 'meters'
+      ? { change: sign * 50, label: '50 m' } : { change: sign, label: '1' });
+    picker.value = { kind, label: field.label, unit: field.unit, original: String(field.value), adjustments };
     text.value = picker.value.original;
     prepareWheels();
     manual.value = preferManual || !canScroll.value || !(value.value > 0);
@@ -164,7 +219,7 @@ function useValuePicker(planner) {
     $('value-dialog').close();
   }
   return { picker, manual, pickerText: text, columns, preview, canScroll, pickerHint, pickerUnit,
-    pick, setManual, openPicker, acceptPicker };
+    pick, setManual, manualField, adjustManual, openPicker, acceptPicker };
 }
 
 function setup() {
@@ -178,6 +233,10 @@ function setup() {
 
   const planner = usePlanner(window, notify);
   const { state, prefs, session, km, paces, calculator, onTrack, length, anchors, validRoute, setStart, save } = planner;
+  const trainingView = ref('all');
+  watch([onTrack, km], () => {
+    if (onTrack.value) trainingView.value = km.value ? 'km' : 'all';
+  }, { immediate: true });
   const trackEvent = useAnalytics(window, () => prefs.value.view);
   const shareUrl = ref('');
   async function share() {
@@ -625,7 +684,7 @@ function setup() {
   });
 
   return {
-    ...planner, ...useValuePicker(planner), ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatTime, formatElapsed,
+    ...planner, trainingView, ...useValuePicker(planner), ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatTime, formatElapsed,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
     laneBreakdown, showFirstRun, backToTraining, showMap, showSplits, toggleRoute, showWalk, walkInstruction,
     overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
