@@ -1,42 +1,43 @@
 import { watch } from './vendor/vue.esm-browser.prod.js';
 
-const MEASUREMENT_ID = 'G-BTNKDZF30F';
+const TAG_ID = 'GTM-MV5QHGDF'; // Google tag for the Pista BJ web stream (G-BTNKDZF30F).
 const SITE = 'https://mr-gilberto.github.io/runningpistabenitojuarez/';
 const titles = { km: 'Por kilómetro', paces: 'Ritmos', pace: 'Pace' };
 
-export function useAnalytics(browser, currentView, id = MEASUREMENT_ID) {
+export function useAnalytics(browser, currentView, id = TAG_ID) {
   const { location, document } = browser;
   const page = location.origin + location.pathname;
-  if (!/^G-[A-Z0-9]+$/.test(id) || (page !== SITE && page !== SITE + 'index.html')) return () => {};
+  if (!/^GTM-[A-Z0-9]+$/.test(id) || (page !== SITE && page !== SITE + 'index.html')) return () => {};
 
   browser.dataLayer ??= [];
   function gtag() { browser.dataLayer.push(arguments); }
   browser.gtag = gtag;
-  gtag('js', new Date());
-  gtag('config', id, {
-    send_page_view: false,
+  const title = () => (titles[currentView()] ?? 'Entrenamiento') + ' · Pista BJ';
+  // The Google tag sends the first page_view on startup.
+  gtag('set', {
+    page_title: title(),
     // Shared links include a workout snapshot. Only report the public site URL.
     page_location: SITE,
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
   });
+  gtag('js', new Date());
 
   let blocked = false;
   try {
     const script = document.createElement('script');
     script.async = true;
-    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    script.src = 'https://www.googletagmanager.com/gtm.js?id=' + id;
     script.onerror = () => { blocked = true; };
     document.head.append(script);
   } catch { return () => {}; }
 
-  const title = () => titles[currentView()] ?? 'Entrenamiento';
   function track(name) {
     if (blocked) return;
-    const params = { page_title: title() + ' · Pista BJ' };
+    const params = { page_title: title() };
     if (name === 'share') params.method = 'clipboard';
     gtag('event', name, params);
   }
-  watch(title, () => track('page_view'), { immediate: true });
+  watch(title, () => track('page_view'));
   return track;
 }

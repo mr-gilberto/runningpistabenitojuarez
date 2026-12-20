@@ -238,7 +238,7 @@ Sitio: https://mr-gilberto.github.io/runningpistabenitojuarez/
 
 ### Google Analytics 4
 
-La propiedad [Pista BJ](https://analytics.google.com/analytics/web/#/a8107511p571005576/reports/intelligenthome) usa el flujo web `G-BTNKDZF30F`. La etiqueta solo se carga en el sitio de GitHub Pages indicado arriba. Para desactivar la medición, deja vacío `MEASUREMENT_ID` en `site-usage.js` y publica los cambios.
+La propiedad [Pista BJ](https://analytics.google.com/analytics/web/#/a8107511p571005576/reports/intelligenthome) usa el flujo web `G-BTNKDZF30F`. La etiqueta de Google `GTM-MV5QHGDF` solo se carga en el sitio de GitHub Pages indicado arriba. Para desactivar la medición, deja vacío `TAG_ID` en `site-usage.js` y publica los cambios.
 
 La app envía un evento `page_view` al abrirse y otro al cambiar de pestaña. En GA4, usa el título de página para distinguir Entrenamiento, Por kilómetro, Ritmos y Pace. La medición mejorada está desactivada para evitar [vistas duplicadas](https://developers.google.com/analytics/devguides/collection/ga4/views) cuando la app actualiza el historial del navegador.
 

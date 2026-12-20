@@ -4,7 +4,7 @@ import { nextTick, ref } from '../vendor/vue.esm-browser.prod.js';
 import { useAnalytics } from '../site-usage.js';
 
 const site = 'https://mr-gilberto.github.io/runningpistabenitojuarez/';
-const id = 'G-TEST123456';
+const id = 'GTM-TEST1234';
 
 function browser(url = site) {
   const scripts = [];
@@ -30,27 +30,26 @@ test('local development, other projects and missing or invalid IDs never load Go
   }
 });
 
-test('GA4 queues one view per tab and excludes shared workout details', async () => {
+test('GA4 handles the first view automatically and only queues tab changes without workout details', async () => {
   const runtime = browser(site + '?test=private#session=private');
   const view = ref('distance');
   const track = useAnalytics(runtime, () => view.value, id);
   assert.equal(runtime.scripts.length, 1);
-  assert.equal(runtime.scripts[0].src, 'https://www.googletagmanager.com/gtag/js?id=' + id);
+  assert.equal(runtime.scripts[0].src, 'https://www.googletagmanager.com/gtm.js?id=' + id);
   assert.equal(runtime.scripts[0].async, true);
-  const [, config] = runtime.dataLayer;
-  assert.equal(config[0], 'config');
-  assert.equal(config[1], id);
-  assert.equal(config[2].send_page_view, false);
-  assert.equal(config[2].page_location, site);
+  assert.deepEqual(runtime.dataLayer.map(command => command[0]), ['set', 'js']);
+  const settings = runtime.dataLayer[0][1];
+  assert.equal(settings.page_title, 'Entrenamiento · Pista BJ');
+  assert.equal(settings.page_location, site);
   for (const tab of ['all', 'km', 'paces', 'pace', 'pace']) {
     view.value = tab;
     await nextTick();
   }
   track('share');
   const events = runtime.dataLayer.filter(command => command[0] === 'event');
-  assert.deepEqual(events.map(event => event[1]), ['page_view', 'page_view', 'page_view', 'page_view', 'share']);
-  assert.deepEqual(events.slice(0, 4).map(event => event[2].page_title),
-    ['Entrenamiento · Pista BJ', 'Por kilómetro · Pista BJ', 'Ritmos · Pista BJ', 'Pace · Pista BJ']);
+  assert.deepEqual(events.map(event => event[1]), ['page_view', 'page_view', 'page_view', 'share']);
+  assert.deepEqual(events.slice(0, 3).map(event => event[2].page_title),
+    ['Por kilómetro · Pista BJ', 'Ritmos · Pista BJ', 'Pace · Pista BJ']);
   assert.equal(events.at(-1)[2].method, 'clipboard');
   assert.doesNotMatch(JSON.stringify(runtime.dataLayer), /private/);
 });
