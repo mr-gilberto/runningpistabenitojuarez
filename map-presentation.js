@@ -143,9 +143,8 @@ export function layoutStart(anchor, normal, width, height, labelWidth, protected
     icon: { x: x + (iconLeft ? inset : labelWidth - inset), y: y + inset } };
 }
 
-export function layoutLabels(items, width, height, blockers = [], trackAreas = [], centered = false) {
+export function layoutLabels(items, width, height, blockers = [], trackAreas = [], centered = false, top = 53) {
   const margin = 8;
-  const top = 53;
   const bottom = height - 47;
   const placed = [];
   for (const item of items) {

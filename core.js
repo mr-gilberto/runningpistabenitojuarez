@@ -159,6 +159,20 @@ export function buildDistanceSession(plan, distance, count, optimize = false, { 
   return { ...session, reference };
 }
 
+// Each repetition starts its own clock. Derive every pass from the unrounded
+// target, so rounding a lap for display cannot accumulate over a long run.
+export function lapSplits({ distance, seconds }, length) {
+  return Array.from({ length: Math.ceil(distance / length) }, (_, index) => {
+    const at = Math.min(distance, (index + 1) * length);
+    const meters = at - index * length;
+    return {
+      at, meters,
+      seconds: seconds * meters / distance,
+      elapsed: at === distance ? seconds : seconds * at / distance,
+    };
+  });
+}
+
 const formatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
 export const formatMeters = value => formatter.format(Math.abs(value) < 1e-8 ? 0 : value);
 export function formatTrackDistance(distance, length) {

@@ -33,6 +33,8 @@ function renderVenue(lane) {
   if (!plan.hasAttribute('transform')) {
     const { centerX, centerY } = TRACK_SHAPE;
     plan.setAttribute('transform', `translate(${centerX} ${centerY}) rotate(${rotationDegrees}) scale(${MAP_SCALE})`);
+    ring($('apron'), outerRadius + 2.65);
+    ring($('apron-line'), outerRadius + 4.9);
     ring($('outer-curb'), outerRadius);
     ring($('track-surface'), radii.at(-1) + laneWidth / 2);
     ring($('track-infield'), innerRadius);
@@ -58,14 +60,14 @@ export function renderPreviewPosition({ plan, session, calibration, distance, ca
   $('runner-marker').setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ') scale(' + ($('runner-marker').dataset.iconScale || 1) + ')');
   if (calculator) {
     const current = progress.row.index + 1;
-    const lap = 'Vuelta ' + current + '/' + session.rows.length;
+    const lap = session.rows.length > 1 ? ' · Rep. ' + current + '/' + session.rows.length : '';
     if (progress.walking) {
-      $('calculator-progress').textContent = (progress.row.walkDirection < 0 ? 'Retrocede' : 'Avanza') + ' · ' + formatMeters(progress.walked) + ' / ' + formatMeters(progress.row.walkDistance) + ' m · ' + lap;
-      $('map-title').textContent = walkInstruction(progress.row) + ' a pie hasta el inicio de la vuelta ' + current + '.';
+      $('calculator-progress').textContent = (progress.row.walkDirection < 0 ? 'Retrocede' : 'Avanza') + ' · ' + formatMeters(progress.walked) + ' / ' + formatMeters(progress.row.walkDistance) + ' m' + lap;
+      $('map-title').textContent = walkInstruction(progress.row) + ' a pie hasta el inicio de la repetición ' + current + '.';
       return;
     }
-    $('calculator-progress').textContent = formatMeters(progress.runDistance) + ' / ' + formatMeters(session.workDistance) + ' m · ' + lap;
-    $('map-title').textContent = 'Carrera simulada de ' + formatMeters(progress.runDistance) + ' de ' + formatMeters(session.workDistance) + ' metros. Vuelta ' + current + ' de ' + session.rows.length + '.';
+    $('calculator-progress').textContent = formatMeters(progress.runDistance) + ' / ' + formatMeters(session.workDistance) + ' m' + lap;
+    $('map-title').textContent = 'Carrera simulada de ' + formatMeters(progress.runDistance) + ' de ' + formatMeters(session.workDistance) + ' metros. Repetición ' + current + ' de ' + session.rows.length + '.';
     return;
   }
   $('selected-start').textContent = '0 m';
@@ -128,7 +130,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const singleLap = view === 'distance' && session.rows.length > 1 && !overview;
   const hasWalk = overview ? !!session.walk : !!row.walkDistance;
   const runStart = stop => row.walkDistance && stop.starts.includes(selected + 1);
-  const unit = view === 'distance' ? 'vuelta' : 'serie';
+  const unit = 'serie';
   const describeStop = stop => stopLines(stop, unit);
   const anchors = calibration[plan.lane];
   const point = station => pointAtDistance(plan.lane, station, session.length, anchors);
@@ -145,6 +147,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const tracePath = (start, distance) => routePath(plan.lane, start, distance, plan.direction, session.length, anchors);
   const svg = $('track-map');
   svg.closest('.map-stage').style.setProperty('--route-color', view === 'km' ? 'var(--start)' : seriesColorToken(selected + 1));
+  svg.style.setProperty('--run-line', view === 'distance' && selected === 0 ? 'var(--first-run)' : 'var(--route-color)');
   const bounds = svg.getBoundingClientRect();
   const matrix = svg.getScreenCTM();
   const scale = Math.max(.1, matrix ? Math.abs(matrix.a) : Math.min(bounds.width / MAP_WIDTH, bounds.height / MAP_HEIGHT));
@@ -185,9 +188,9 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   $('origin-legend').textContent = caption === 'Inicio' ? 'Punto inicial' : 'Salida';
   $('finish-legend').textContent = view === 'km' ? 'Kilómetro' : 'Llegada';
   $('start-legend').hidden = view === 'km' || startsAtOrigin;
-  $('start-legend-text').textContent = view === 'distance' ? 'Salida de vuelta' : 'Salida de serie';
+  $('start-legend-text').textContent = 'Salida de repetición';
   $('marker-unit').hidden = detailed || view === 'km';
-  $('marker-unit').textContent = view === 'distance' ? 'Número de vuelta' : 'Número de serie';
+  $('marker-unit').textContent = 'Número de repetición';
   const showPreview = view === 'km' || (view === 'distance' && previewActive);
   $('runner-legend').hidden = !showPreview;
   $('runner-marker').toggleAttribute('hidden', !showPreview);
@@ -225,9 +228,13 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     const mark = local(item);
     return { x: mark.x - trackMargin, y: mark.y - trackMargin, width: 2 * trackMargin, height: 2 * trackMargin };
   });
-  for (const landmark of svg.parentElement.querySelectorAll('.map-top-label span, #south-roof, #shelters use, #training-frames use')) {
+  for (const landmark of svg.parentElement.querySelectorAll('.map-top-label span, #expand-map, .north, #south-roof, #shelters use, #training-frames use')) {
     const rect = landmark.getBoundingClientRect();
     protectedAreas.push({ x: rect.left - bounds.left - 3, y: rect.top - bounds.top - 3, width: rect.width + 6, height: rect.height + 6 });
+  }
+  if (bounds.width >= 520) {
+    const court = $('court-reference').getBoundingClientRect();
+    protectedAreas.push({ x: court.left - bounds.left, y: court.top - bounds.top, width: court.width, height: court.height });
   }
   const references = renderStart({
     initial, before: point(plan.start - .5), after: point(plan.start + .5),
@@ -245,11 +252,15 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
         : stop.kilometers ? 'Km ' + stop.kilometers.join(', ') : formatMeters(relative(stop.station)) + ' m',
       lines: describeStop(stop),
     };
+    if (oneRun && stop.kind === 'finish') {
+      return { ...stop, ...local(point(stop.station)), title: content.title, lines: [formatMeters(row.distance) + ' m'],
+        width: 92, height: 46, description: stopSummary(stop) };
+    }
     return { ...stop, ...content, ...local(point(stop.station)),
       width: content.lines.length > 1 ? 146 : bounds.width < 450 ? 128 : 134,
       height: 46 + Math.max(0, content.lines.length - 1) * 15 };
   });
-  const labels = layoutLabels(labelItems, bounds.width, bounds.height, blockers, protectedAreas);
+  const labels = layoutLabels(labelItems, bounds.width, bounds.height, blockers, protectedAreas, false, oneRun ? 12 : 53);
   const leaders = [];
   $('stop-markers').innerHTML = markers.map(marker => {
     const mark = point(marker.station);
@@ -272,17 +283,18 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     const mark = point(label.station);
     const box = natural(label);
     const { title, lines } = label;
-    const text = title + '. ' + lines.join('. ');
+    const text = [title, ...lines].join(' ');
     const edge = natural({
       x: Math.max(label.x, Math.min(label.x + label.width, local(mark).x)),
       y: Math.max(label.y, Math.min(label.y + label.height, local(mark).y)),
     });
-    return '<g class="stop-label active' + (label.kind === 'start' ? ' is-start' : '') + '" style="--series-color:' + colorFor(label) + '" data-point="' + label.key
-      + '" role="button" tabindex="0" aria-label="' + text + '"><path class="stop-leader" d="M' + mark.x + ',' + mark.y + 'L' + edge.x + ',' + edge.y + '"/>'
+    return '<path class="stop-leader" style="--series-color:' + colorFor(label) + '" d="M' + mark.x + ',' + mark.y + 'L' + edge.x + ',' + edge.y + '"/>'
+      + '<g class="stop-label active' + (label.kind === 'start' ? ' is-start' : '') + '" style="--series-color:' + colorFor(label) + '" data-point="' + label.key
+      + '" role="button" tabindex="0" aria-label="' + text + '" aria-description="' + (label.description || '') + '">'
       + '<rect x="' + box.x + '" y="' + box.y + '" width="' + label.width / scale + '" height="' + label.height / scale + '" rx="' + 7 / scale + '"/>'
-      + '<text x="' + (box.x + 10 / scale) + '" y="' + (box.y + 18 / scale) + '" font-size="' + 13 / scale + '" class="stop-distance">' + title + '</text>'
+      + '<text x="' + (box.x + 10 / scale) + '" y="' + (box.y + 18 / scale) + '" font-size="' + 13 / scale + '" class="stop-distance">' + title + '</text> '
       + lines.map((line, index) => '<text x="' + (box.x + 10 / scale) + '" y="' + (box.y + (35 + index * 15) / scale)
-        + '" font-size="' + 12 / scale + '" class="stop-description">' + line + '</text>').join('') + '</g>';
+        + '" font-size="' + 12 / scale + '" class="stop-description">' + line + '</text>').join(' ') + '</g>';
   }).join('');
 
   $('direction-arrows').innerHTML = [.1, .42, .76].map(portion => {
@@ -302,13 +314,13 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     const norm = Math.hypot(dx, dy);
     let nx = -dy / norm; let ny = dx / norm;
     if (nx * (a.x - TRACK_SHAPE.centerX) + ny * (a.y - TRACK_SHAPE.centerY) < 0) { nx = -nx; ny = -ny; }
-    const tag = { x: a.x + nx * 21 / scale, y: a.y + ny * 21 / scale };
+    const tag = { x: a.x + nx * 29 / scale, y: a.y + ny * 29 / scale };
     const tagLocal = local(tag);
     const clear = tagLocal.y >= 53 && tagLocal.y <= bounds.height - 47 && tagLocal.x >= 20 && tagLocal.x <= bounds.width - 20
       && ![...labels, ...markers, ...references].some(label => tagLocal.x > label.x - 20 && tagLocal.x < label.x + label.width + 20 && tagLocal.y > label.y - 12 && tagLocal.y < label.y + label.height + 12)
       && !visible.some(stop => Math.hypot(local(point(stop.station)).x - tagLocal.x, local(point(stop.station)).y - tagLocal.y) < 38);
     return '<path class="reference-tick" d="M' + (a.x - nx * 6 / scale) + ',' + (a.y - ny * 6 / scale) + 'L' + (a.x + nx * 6 / scale) + ',' + (a.y + ny * 6 / scale) + '"/>'
-      + (clear ? '<text class="reference-number" x="' + tag.x + '" y="' + tag.y + '" font-size="' + 10 / scale + '" text-anchor="middle">' + offset + ' m</text>' : '');
+      + (clear ? '<text class="reference-number" x="' + tag.x + '" y="' + tag.y + '" font-size="' + 11 / scale + '" text-anchor="middle">' + offset + ' m</text>' : '');
   }).join('') : '';
   $('physical-marks').innerHTML = anchors.filter(anchor => anchor.measured).map(anchor => {
     const mark = point(anchor.distance);
@@ -356,13 +368,13 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     $('point-summary').textContent = descriptions.join(' ');
     const series = [...new Set([...active.starts, ...active.finishes])].sort((a, b) => a - b);
     $('point-series-field').hidden = !series.length;
-    $('point-series-label').textContent = 'Abrir una ' + unit + ' de este punto';
-    $('point-series').innerHTML = '<option value="">Elige la ' + unit + '</option>' + series.map(number => '<option value="' + (number - 1) + '">' + (view === 'distance' ? 'Vuelta ' : 'Serie ') + number + (active.starts.includes(number) ? ' · empieza aquí' : '') + (active.finishes.includes(number) ? ' · termina aquí' : '') + '</option>').join('');
+    $('point-series-label').textContent = 'Abrir una repetición de este punto';
+    $('point-series').innerHTML = '<option value="">Todas las repeticiones</option>' + series.map(number => '<option value="' + number + '">Repetición ' + number + (active.starts.includes(number) ? ' · empieza aquí' : '') + (active.finishes.includes(number) ? ' · termina aquí' : '') + '</option>').join('');
   }
   if (showPreview) renderPreviewPosition({ plan, session, calibration, distance: previewDistance, calculator: view === 'distance' });
   else $('map-title').textContent = view === 'distance'
-    ? session.rows.length + (session.rows.length === 1 ? ' vuelta de ' : ' vueltas de ') + formatMeters(row.distance) + ' metros. Carrera de ' + formatMeters(session.workDistance) + ' metros. '
-      + (overview ? 'Todas las vueltas.' : 'Vuelta ' + (selected + 1) + '. ' + (hasWalk ? walkInstruction(row) + ' a pie. ' : '') + trackMark(relative(row.start)) + '. Llegada tras ' + runDistanceText(row.distance) + '. ' + finishLocation(relative(row.finish), session.length) + '.')
+    ? session.rows.length + (session.rows.length === 1 ? ' repetición de ' : ' repeticiones de ') + formatMeters(row.distance) + ' metros. Carrera de ' + formatMeters(session.workDistance) + ' metros. '
+      + (overview ? 'Todas las repeticiones.' : 'Repetición ' + (selected + 1) + '. ' + (hasWalk ? walkInstruction(row) + ' a pie. ' : '') + trackMark(relative(row.start)) + '. Llegada tras ' + runDistanceText(row.distance) + '. ' + finishLocation(relative(row.finish), session.length) + '.')
     : 'Series sobre la pista. Los metros se cuentan dentro de una vuelta desde tu salida. Serie seleccionada ' + (selected + 1) + '. Inicio ' + formatMeters(relative(row.start)) + ' metros. Final ' + formatMeters(relative(row.finish)) + ' metros.';
   return stops;
 }

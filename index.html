@@ -1,327 +1,424 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-MX">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#163c2d">
-  <meta name="description" content="Calcula vueltas y metros en la pista Benito Juárez. Elige carril y distancia para ver dónde terminas.">
-  <title>Pista BJ · Calculadora de vueltas</title>
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#f5f6f8">
+  <meta name="description" content="Calcula tu ritmo y los parciales de cada vuelta en la pista Benito Juárez, CDMX. Planea tus repeticiones y ubica la meta.">
+  <title>Pista BJ · Calculadora de ritmo y parciales</title>
+  <link rel="icon" href="./icon.svg">
+  <script>
+    let theme;
+    try { theme = localStorage.getItem('pista-bj-theme'); } catch {}
+    document.documentElement.dataset.theme = theme === 'light' || theme === 'dark'
+      ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  </script>
+  <link rel="preload" href="./fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="./" aria-label="Pista BJ, inicio"><span class="brand-mark">BJ</span><span>Pista BJ<small>BENITO JUÁREZ · CDMX</small></span></a>
-    <button id="share" class="button secondary icon-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 12H3v8h18v-8h-2"/></svg>Compartir vista</button>
-  </header>
-  <main>
-    <h1 class="visually-hidden">Calculadora de la pista Benito Juárez</h1>
-    <div id="message" class="notice" role="status" hidden></div>
-    <label id="share-fallback" class="share-fallback" hidden>Enlace de esta vista<input id="share-url" readonly></label>
-    <div class="workspace">
-
-      <section class="panel map-panel" aria-labelledby="map-heading">
-        <div class="map-heading"><h2 id="map-heading">Recorrer 100 m</h2></div>
-        <div class="map-toolbar"><div class="map-view-buttons" role="group" aria-label="Vista del mapa"><button type="button" data-view="all" aria-pressed="true">Calculadora</button><button type="button" data-view="km" aria-pressed="false">Por kilómetro</button></div><button id="expand-map" class="button secondary expand-map" type="button" aria-pressed="false" aria-controls="track-map" aria-label="Ampliar mapa" title="Ampliar mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Ampliar mapa</span></button></div>
-        <div class="planning-layout">
-          <div class="map-options">
-            <label><span id="lane-label">Carril <small id="lane-description">Medio</small></span><select id="map-lane-select" aria-labelledby="lane-label"><option value="0">1 · 350 m</option><option value="1" selected>2 · 357 m</option><option value="2">3 · 364 m</option></select></label>
+  <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
+  <div id="app" v-cloak>
+    <header>
+      <div class="container topbar">
+        <a class="brand" href="./" aria-label="Pista BJ, inicio">
+          <img src="./icon.svg" width="44" height="38" alt="">
+          <span>Pista <b>BJ</b></span>
+        </a>
+        <span class="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>Benito Juárez, CDMX</span>
+        <nav aria-label="Modo de cálculo">
+          <button data-view="all" :aria-pressed="!km" @click="changeView('all')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h.1m4 0h.1m4 0h.1M8 17h.1m4 0h.1m4 0h.1"/></svg>
+            Calculadora
+          </button>
+          <button data-view="km" :aria-pressed="km" @click="changeView('km')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M9 18h9a3 3 0 1 0 0-6H6a3 3 0 1 1 0-6h9"/></svg>
+            Por kilómetro
+          </button>
+        </nav>
+        <div class="actions">
+          <button id="theme-toggle" class="square" aria-label="Modo oscuro" :title="dark ? 'Usar modo claro' : 'Usar modo oscuro'" :aria-pressed="dark" @click="toggleTheme">
+            <svg v-if="dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19m0-14-1.4 1.4M6.4 17.6 5 19"/></svg>
+            <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9.1 9.1 0 0 1 10 3.3 9.1 9.1 0 1 0 20.7 14Z"/></svg>
+          </button>
+          <button id="share" :disabled="!validTime" @click="share">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="12" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg>Compartir
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="container">
+      <h1 class="visually-hidden">Calculadora de ritmo y parciales de la pista Benito Juárez</h1>
+      <div role="status" id="message" class="notice" v-show="message">{{ message }}</div>
+      <label class="share-fallback" v-if="shareUrl">Copia este enlace para compartir tu recorrido<input id="share-url" :value="shareUrl" readonly></label>
+      <div class="workspace" :class="{ 'map-expanded': expanded }">
+        <section class="panel training" aria-labelledby="training-title">
+          <div class="heading">
+            <h2 id="training-title">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
+              {{ km ? 'Por kilómetro' : 'Entrenamiento' }}
+            </h2>
+            <button v-if="!km" class="text-button" @click="resetPlan" title="Restablecer el ejemplo de 1 km sin borrar tus referencias">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2.1 8"/></svg>Restablecer
+            </button>
+          </div>
+          <div class="pair map-options">
+            <label>Carril
+              <select id="map-lane-select" :value="state.plan.lane" @change="chooseLane(+$event.target.value)">
+                <option value="0">Interior · 350 m</option>
+                <option value="1">Medio · 357 m</option>
+                <option value="2">Exterior · 364 m</option>
+              </select>
+            </label>
             <label>Salida
-              <select id="corner-select">
+              <select id="corner-select" :value="corner" @change="moveStart(corners[$event.target.value])">
                 <option value="-1" disabled>Personalizada</option>
                 <option value="0">Superior derecha</option>
-                <option value="1" selected>Superior izquierda</option>
+                <option value="1">Superior izquierda</option>
                 <option value="2">Inferior izquierda</option>
                 <option value="3">Inferior derecha</option>
               </select>
             </label>
-            <label id="marker-filter-field">Marcas<select id="marker-filter"><option value="finishes" selected>Llegadas</option><option value="starts">Salidas</option><option value="both">Todas</option></select></label>
           </div>
-        <div id="distance-controls" class="distance-controls">
-          <div class="distance-fields">
-            <div class="distance-counter">
-              <label for="distance-count">Vueltas</label>
-              <div class="range-row">
-                <div class="range-track">
-                  <span aria-hidden="true">1</span>
-                  <input id="count-slider" type="range" min="1" max="50" value="1" step="1" aria-label="Ajustar vueltas">
-                  <span aria-hidden="true">50</span>
-                </div>
-                <input id="distance-count" type="number" min="1" max="50" step="1" value="1" inputmode="numeric" aria-describedby="distance-count-error" required>
-              </div>
-            </div>
-            <div class="distance-counter">
-              <label for="explore-distance">Metros por vuelta</label>
-              <div class="range-row">
-                <div class="range-track">
-                  <span aria-hidden="true">−100</span>
-                  <input id="meters-slider" type="range" min="-100" max="100" value="0" step="1" aria-label="Ajustar metros por vuelta" aria-describedby="meters-help">
-                  <span aria-hidden="true">+100</span>
-                </div>
-                <div class="unit-input">
-                  <input id="explore-distance" type="number" min="1" max="10000" step="0.1" value="100" inputmode="decimal" aria-describedby="distance-error" required>
-                  <span aria-hidden="true">m</span>
-                </div>
-              </div>
-              <span class="visually-hidden" id="meters-help">Arrastra para restar o sumar hasta 100 metros. Al soltar, el control vuelve al centro y conserva la distancia.</span>
-            </div>
-          </div>
-          <p id="distance-count-error" class="error" role="alert" hidden></p>
-          <p id="distance-error" class="error" role="alert" hidden></p>
-          <div id="distance-presets" class="distance-presets" role="group" aria-label="Metros por vuelta"></div>
-          <div id="recent-controls" class="recent-controls" hidden><span>Recientes</span><div id="recent-distances" class="distance-presets" role="group" aria-label="Tus últimas distancias personalizadas"></div></div>
-          <section class="pace-lookup" aria-label="Consulta de tiempo y ritmo">
-            <div class="lookup-fields">
+          <div v-if="!km" id="distance-controls">
+            <div class="pair counters">
               <div>
-                <label for="lookup-seconds">Tiempo por vuelta</label>
-                <div class="unit-input">
-                  <input id="lookup-seconds" type="number" min="0.1" max="36000" step="any" inputmode="decimal" placeholder="40" aria-describedby="lookup-hint lookup-error">
-                  <span aria-hidden="true">s</span>
+                <label for="distance-count">Repeticiones</label>
+                <div class="stepper">
+                  <button aria-label="Quitar una repetición" :disabled="prefs.distanceCount === 1" @click="setCount(prefs.distanceCount - 1)">−</button>
+                  <input id="distance-count" type="number" inputmode="numeric" min="1" max="50" required :value="draft.count"
+                    @input="setCount($event.target.value)" :aria-invalid="!countValid" aria-describedby="count-error">
+                  <button aria-label="Agregar una repetición" :disabled="prefs.distanceCount === 50" @click="setCount(prefs.distanceCount + 1)">+</button>
                 </div>
+                <input id="count-slider" type="range" min="1" max="50" :value="prefs.distanceCount" @input="setCount($event.target.value)"
+                  :style="{ '--progress': (prefs.distanceCount - 1) / 49 * 100 + '%' }" aria-label="Ajustar repeticiones">
               </div>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-4-4m5 12H4l4 4"/></svg>
               <div>
-                <label for="lookup-pace">Ritmo por km</label>
+                <label for="explore-distance">Distancia por rep.</label>
                 <div class="unit-input">
-                  <input id="lookup-pace" type="text" inputmode="decimal" maxlength="8" placeholder="5:00" autocomplete="off" aria-describedby="lookup-hint lookup-error">
-                  <span aria-hidden="true">min/km</span>
+                  <input id="explore-distance" type="number" inputmode="decimal" min="1" max="10000" step="0.1" required :value="draft.distance"
+                    @input="setDistance($event.target.value)" @change="rememberDistance" @keydown.up.prevent="stepDistance(1, $event.shiftKey)"
+                    @keydown.down.prevent="stepDistance(-1, $event.shiftKey)" :aria-invalid="!distanceValid" aria-describedby="distance-error">
+                  <span>m</span>
                 </div>
+                <input id="meters-slider" type="range" min="-100" max="100" :value="meterOffset"
+                  @input="slideMeters(+$event.target.value)" @change="finishSlide" aria-label="Restar o sumar hasta 100 metros"
+                  :aria-valuetext="formatMeters(prefs.distance) + ' metros por repetición'">
               </div>
             </div>
-            <span id="lookup-hint" class="visually-hidden">Edita los segundos por vuelta o el ritmo por kilómetro. Al cambiar los metros se conserva el último dato editado. Escribe 5:30 o 530 para indicar cinco minutos y medio.</span>
-            <p id="lookup-error" class="error" role="alert" hidden></p>
-            <output id="lookup-total" for="lookup-pace lookup-seconds distance-count explore-distance"></output>
-          </section>
-          <div class="distance-result">
-            <div class="result-heading">
-              <h3 id="result-title">Llegada</h3>
-              <button id="optimize" class="button icon-button" type="button" aria-controls="route-summary track-map" title="Calcular la posición de cada salida y las caminatas entre vueltas">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8A9 9 0 1 0 21 14M20 3v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>
-                <span>Optimizar</span>
+            <p id="count-error" class="error" role="alert" v-show="!countValid">Escribe entre 1 y 50 repeticiones enteras.</p>
+            <p id="distance-error" class="error" role="alert" v-show="!distanceValid">Escribe entre 1 y 10,000 m con hasta un decimal.</p>
+            <div id="distance-presets" class="presets" role="group" aria-label="Distancias rápidas">
+              <button v-for="d in presets" :key="d" :id="d === length ? 'lane-distance' : null" :data-distance="d" :aria-pressed="distanceValid && prefs.distance === d"
+                @click="setDistance(d, true)" :title="d === length ? 'Una vuelta completa al carril' : null">
+                <svg v-if="d === length" viewBox="0 0 24 24" aria-label="Una vuelta"><path d="M20 9A8.5 8.5 0 1 0 20 15M20 4v5h-5"/></svg>
+                {{ formatMeters(d) }} m
               </button>
             </div>
-            <div id="route-summary" aria-live="polite" aria-atomic="true">
-              <div class="leg"><strong id="distance-laps"></strong></div>
-              <small id="run-breakdown" hidden></small>
-              <div class="leg"><small id="distance-zone"></small></div>
-              <p id="route-total" hidden></p>
+            <div v-if="recent.length" class="recent"><span>Recientes</span><button v-for="d in recent" :key="d" @click="setDistance(d, true)">{{ formatMeters(d) }} m</button></div>
+            <div class="optimization" v-if="prefs.distanceCount > 1 || prefs.optimize">
+              <button id="optimize" class="text-button" :aria-pressed="prefs.optimize" @click="prefs.optimize = !prefs.optimize; save()">
+                <span class="switch"></span>Optimizar salidas
+              </button>
+              <small>Permite caminar hasta {{ prefs.walkLimit }} m entre repeticiones.</small>
             </div>
           </div>
-          <div class="calculator-playback">
-            <button id="play-calculator" class="button primary icon-button" type="button" aria-controls="track-map" aria-pressed="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play-icon" d="M6 4v16l13-8Z"/><path class="pause-icon" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
-              <span>Animar recorrido</span>
-            </button>
-            <output id="calculator-progress" aria-live="off">0 / 100 m</output>
-            <p id="calculator-play-status" role="status">Simulación visual acelerada.</p>
+          <div class="pair pace" :id="km ? 'km-controls' : null">
+            <label v-if="km">Distancia total
+              <select id="km-distance" v-model.number="prefs.kilometers" @change="save">
+                <option v-for="n in [1,2,3,5,10]" :key="n" :value="n * 1000">{{ n }} km</option>
+              </select>
+            </label>
+            <label>Ritmo por km
+              <span class="unit-input">
+                <input id="lookup-pace" type="text" inputmode="decimal" maxlength="8" placeholder="5:00" autocomplete="off"
+                  :value="paceValue" @focus="$event.target.select()" @input="editTarget('pace', $event.target.value)" @blur="finishTarget" @keydown.enter="$event.target.blur()"
+                  :aria-invalid="!!draft.error && draft.editing === 'pace'" aria-describedby="lookup-hint lookup-error">
+                <span>min/km</span>
+              </span>
+            </label>
+            <svg v-if="!km" class="exchange" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-4-4m5 12H4l4 4"/></svg>
+            <label v-if="!km">Tiempo por rep.
+              <span class="unit-input">
+                <input id="lookup-seconds" type="number" min="0.1" max="36000" step="any" inputmode="decimal" placeholder="210"
+                  :value="secondsValue" @focus="$event.target.select()" @input="editTarget('seconds', $event.target.value)" @blur="finishTarget" @keydown.enter="$event.target.blur()"
+                  :aria-invalid="!!draft.error && draft.editing === 'seconds'" aria-describedby="lookup-hint lookup-error">
+                <span>s</span>
+              </span>
+            </label>
           </div>
-        </div>
-        <div id="session-overview" class="session-overview" hidden>
-          <div class="session-overview-heading">
-            <div id="series-counter" class="series-counter" data-field hidden><label for="series-count">Series</label><div class="series-stepper"><button id="series-minus" type="button" aria-label="Quitar una serie">−</button><input id="series-count" type="number" min="1" max="50" step="1" inputmode="numeric" required><button id="series-plus" type="button" aria-label="Agregar una serie">+</button></div></div>
-            <p id="workout-summary" class="workout-summary" role="status" aria-atomic="true"></p><button id="edit-session" class="button text-button" type="button" aria-controls="workout-editor">Opciones</button>
-          </div>
-          <div id="series-quick-controls" class="series-quick-controls" hidden><p id="series-distance-label">Metros por serie</p><div id="series-presets" class="distance-presets" role="group" aria-labelledby="series-distance-label"></div><div id="series-custom-distance" class="custom-distance" hidden><label>Metros por serie<input id="series-distance" type="number" min="1" max="10000" step="0.1" inputmode="decimal" required></label></div></div>
-          <div id="mixed-series-controls" hidden><div id="blocks"></div></div><button id="add-block" class="button secondary" type="button">+ Añadir otra distancia</button>
-          <div id="workout-laps" class="workout-laps"></div>
-        </div>
-        <div id="km-controls" class="km-controls" hidden>
-          <div class="playback-heading"><button id="play-preview" class="button primary" type="button" aria-controls="track-map">Animar recorrido</button><label>Distancia total<select id="km-distance"><option value="1000">1 km</option><option value="2000">2 km</option><option value="3000">3 km</option><option value="5000" selected>5 km</option><option value="10000">10 km</option></select></label></div>
-          <label class="progress-label" for="distance-progress">Distancia recorrida <output id="progress-value">0 m</output></label><input id="distance-progress" type="range" min="0" max="5000" value="0" step="1" list="km-ticks"><datalist id="km-ticks"></datalist>
-          <p id="play-status" role="status">Simulación acelerada · arrastra el deslizador para explorar.</p>
-        </div>
-        <div class="map-stage">
-        <section id="lap-guide" class="lap-guide" aria-label="Recorrido por vuelta" hidden>
-          <div id="map-navigation" class="map-navigation" role="group" aria-label="Elegir vuelta">
-            <button id="previous" class="button icon-button" type="button" aria-label="Vuelta anterior" aria-controls="lap-picker track-map">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
-            </button>
-            <select id="lap-picker" aria-label="Vuelta en el mapa" aria-controls="lap-stops track-map"></select>
-            <button id="next" class="button icon-button" type="button" aria-label="Vuelta siguiente" aria-controls="lap-picker track-map">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
-            </button>
-          </div>
-          <div id="lap-stops" class="lap-stops" aria-live="polite" aria-atomic="true">
-            <span id="lap-name" class="visually-hidden"></span>
-            <div><span>Salida</span><strong id="lap-start"></strong></div>
-            <div><span id="lap-finish-label">Llegada</span><strong id="lap-finish"></strong><small id="lap-circuits" hidden></small></div>
-          </div>
-          <p class="lap-instructions"><span id="lap-connection"></span> <span id="lap-location"></span></p>
+          <span id="lookup-hint" class="visually-hidden">El último dato que edites se conserva al cambiar la distancia. Escribe 5:30 o 530 para cinco minutos y medio.</span>
+          <p class="error" role="alert" id="lookup-error" v-show="draft.error">{{ draft.error }}</p>
+          <p v-if="km" class="km-hint">El ritmo se comparte con la calculadora. Toca una marca en la pista para ver dónde termina ese kilómetro.</p>
         </section>
-        <div class="map-wrapper">
-          <svg id="track-map" viewBox="0 0 1148 1393" role="group" tabindex="-1" aria-labelledby="map-title map-description">
-            <title id="map-title">Salida y llegada de tu serie</title>
-            <desc id="map-description">Una barda continua separa la pista de la cancha azul. En la curva superior izquierda la barda se mete hacia la cancha y los tres carriles siguen la curva. Hay cuatro cubiertas a la derecha y una cubierta curva al sur. Cada vuelta mide 350, 357 o 364 metros según el carril. El plano es aproximado y se ajusta con referencias físicas.</desc>
-            <defs>
-              <symbol id="runner-person" viewBox="0 0 24 24"><circle cx="15" cy="4" r="2" fill="currentColor"></circle><path d="m12 8 4 3 4 1M8 21l3-7-3-3 3-4 3 1-1 5 4 3-1 5M4 12l4-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
-              <pattern id="turf" width="63" height="15.07" patternUnits="userSpaceOnUse">
-                <rect width="63" height="7.535" fill="#9dcfff" opacity=".055"></rect>
-              </pattern>
-              <pattern id="net" width=".48" height=".48" patternUnits="userSpaceOnUse">
-                <path d="M.48 0H0V.48" fill="none" stroke="#dee9eb" stroke-width=".12"></path>
-              </pattern>
-              <g id="side-shelter">
-                <rect x="-1.9" y="-3" width="3.6" height="7.3" rx=".3" fill="#102d26" opacity=".8"></rect>
-                <rect x="-1.55" y="-3.4" width="3.1" height="6.8" rx=".15" fill="#b5bdb4" stroke="#ecede0" stroke-width=".17"></rect>
-                <path d="M-1.5-3.36H1.5L0-2.25V2.25L-1.5 3.36Z" fill="#e1e2d4"></path>
-                <path d="M-1.5-3.36 0-2.25 1.5-3.36M0-2.25V2.25M-1.5 3.36 0 2.25 1.5 3.36" fill="none" stroke="#ffffed" stroke-width=".2"></path>
-              </g>
-              <g id="training-frame" stroke="#e0e5dc" fill="none">
-                <rect x="-2.5" y="-.95" width="5" height="1.9" stroke-width=".18"></rect>
-                <path d="M-2.5.95H2.5" stroke-width=".35"></path>
-              </g>
-              <g id="bench">
-                <rect x="-.7" y="-2.65" width="1.4" height="5.3" fill="#163632" stroke="#8e9e8b" stroke-width=".18"></rect>
-                <path d="M.4-2.6V2.6" stroke="#aab5a2" stroke-width=".26"></path>
-              </g>
-            </defs>
-            <!-- Site coordinates in metres, relative to the track centre. -->
-            <g id="site-plan" aria-hidden="true" pointer-events="none">
-              <g id="track-rings">
-                <rect id="outer-curb"></rect>
-                <rect id="track-surface"></rect>
-                <rect class="lane-divider"></rect>
-                <rect class="lane-divider"></rect>
-                <rect id="active-lane"></rect>
-                <rect id="track-infield"></rect>
-                <g id="boundary-wall" stroke-linejoin="round" stroke-width=".32">
-                  <path id="infield-wall"></path>
-                  <use href="#infield-wall" fill="none" stroke="#f3efdf" stroke-width=".25"></use>
-                </g>
-              </g>
-              <g id="court-reference" transform="translate(.1 1.1)">
-                <!-- Coordinates follow the blue surface in the 1148 × 1393 reference photo. -->
-                <rect class="court-surface" x="-31.5" y="-47" width="63" height="94" rx=".8"></rect>
-                <rect x="-29.83" y="-45.22" width="59.66" height="90.44" fill="url(#turf)"></rect>
-                <g class="field-lines">
-                  <rect x="-29.83" y="-45.22" width="59.66" height="90.44"></rect>
-                  <path d="M-29.83 0H29.83"></path>
-                  <circle r="9.1"></circle>
-                  <circle r=".31" fill="currentColor"></circle>
-                  <g id="field-end">
-                    <path d="M-29.83-21.25H29.83" opacity=".28"></path>
-                    <path d="M-20.1-45.22V-28.82H20.1V-45.22 M-9.15-45.22V-39.72H9.15V-45.22"></path>
-                    <path d="M-7.325-28.82A9.1 9.1 0 0 0 7.325-28.82"></path>
-                    <circle cy="-34.22" r=".24" fill="currentColor"></circle>
-                    <path d="M-28.83-45.22A1 1 0 0 1-29.83-44.22 M28.83-45.22A1 1 0 0 0 29.83-44.22"></path>
-                    <rect x="-3.7" y="-47.22" width="7.4" height="2" fill="#162f43" stroke="none"></rect>
-                    <rect x="-3.7" y="-47.22" width="7.4" height="2" fill="url(#net)" stroke="#f4f7ec" stroke-width=".28"></rect>
-                    <path d="M-3.7-45.22H3.7" stroke="#fff" stroke-width=".47"></path>
-                  </g>
-                  <use href="#field-end" transform="rotate(180)"></use>
-                </g>
-              </g>
-              <g id="shelters">
-                <path d="M35.6-15H39.5V6H35.6ZM35.85 15 39.6 15.9 39.5 24 38.2 32.7 34.9 32Z" fill="#879382" opacity=".45"></path>
-                <use href="#side-shelter" transform="translate(37.7 -10.5)"></use>
-                <use href="#side-shelter" transform="translate(37.7 1.45)"></use>
-                <use href="#side-shelter" transform="translate(37.25 19.6) rotate(14)"></use>
-                <use href="#side-shelter" transform="translate(37.35 29.25) rotate(14) scale(.84 .85)"></use>
-                <use href="#bench" transform="translate(-35.1 -13.2)"></use>
-                <use href="#bench" transform="translate(-35.65 16.2)"></use>
-              </g>
-              <g id="south-roof">
-                <path d="M-8.7 56.3A33.8 33.8 0 0 0 11.6 55.36L13.5 60.75A39.5 39.5 0 0 1-10.2 61.8Z" fill="#aa563d" stroke="#713e30" stroke-width=".32"></path>
-                <path d="M-9.45 59A36.65 36.65 0 0 0 12.55 58L11.6 55.36A33.8 33.8 0 0 1-8.7 56.3Z" fill="#ce7751"></path>
-                <path d="M-9.45 59A36.65 36.65 0 0 0 12.55 58M-5.4 57  -6.25 62.6M-2 57.35 -2.35 63M1.5 57.4 1.75 63M5 57 5.85 62.65M8.35 56.4 9.75 61.9" fill="none" stroke="#f1b083" stroke-width=".17"></path>
-                <rect x=".6" y="57.2" width="1.8" height="1.1" fill="#e9e6db"></rect>
-              </g>
-              <g id="training-frames">
-                <use href="#training-frame" transform="translate(-38.6 -4.2) rotate(-90)"></use>
-                <use href="#training-frame" transform="translate(36.15 -34.48) rotate(73)"></use>
-                <use href="#training-frame" transform="translate(37.75 -19.9) rotate(90)"></use>
-                <use href="#training-frame" transform="translate(-22 -54.2) rotate(-31)"></use>
-                <use href="#training-frame" transform="translate(-18.7 56.3) rotate(210)"></use>
-                <use href="#training-frame" transform="translate(-14.1 59.5) rotate(205)"></use>
-                <rect x="-1.1" y="-.72" width="2.2" height="1.44" transform="translate(16.5 58.8) rotate(-24)" fill="#cbcebd"></rect>
-              </g>
-            </g>
-            <g id="route-group">
-              <path id="full-work" class="full-work"></path><path id="work-path" class="work-path"></path>
-              <path id="full-jog" class="jog-path full-jog"></path><path id="jog-path" class="jog-path"></path>
-              <path id="walk-path" class="walk-path"></path>
-              <g id="walk-arrows"></g>
-              <g id="direction-arrows"></g><g id="reference-ticks"></g>
-              <g id="other-finishes"></g><g id="physical-marks"></g><g id="zero-mark"></g>
-              <g id="stop-labels"></g><g id="stop-markers"></g>
-              <g id="runner-marker" class="runner-marker" hidden><circle r="17" class="runner-halo"></circle><use href="#runner-person" x="-12" y="-13" width="24" height="26"></use></g>
-              <g id="initial-start-handle" class="initial-start-handle" role="slider" tabindex="0" aria-label="Punto de salida" aria-description="Arrastra al corredor o usa las flechas para mover la salida." aria-valuemin="0" aria-valuemax="356.9" aria-valuenow="0">
-                <path id="start-line-shadow"></path>
-                <path id="start-line"></path>
-                <circle id="start-grip" class="start-grip"></circle>
-                <circle id="start-target" fill="transparent"></circle>
-                <g id="start-tag">
-                  <rect id="start-hit" y="-4" height="44" fill="transparent"></rect>
-                  <rect id="start-tag-bg" height="36" rx="18"></rect>
-                  <use id="start-person" href="#runner-person" y="7" width="21" height="21"></use>
-                  <text id="start-caption" class="start-caption" y="22">Salida</text>
-                </g>
-              </g>
-            </g>
-          </svg>
-          <div class="map-top-label"><span id="map-lane">Carril 2 · 357 m</span></div>
-          <div id="map-action" class="map-action" role="status" hidden><span id="map-action-text"></span><button id="cancel-map-action" type="button">Cancelar</button></div>
-          <div class="map-legend"><span><svg class="legend-person" viewBox="0 0 24 24" aria-hidden="true"><use href="#runner-person"></use></svg><span id="origin-legend">Salida inicial</span></span><span id="walk-legend" hidden><i class="legend-walk"></i>Caminata</span><span id="start-legend"><i class="legend-series-start"></i><span id="start-legend-text">Inicio de vuelta</span></span><span><i class="legend-finish"></i><span id="finish-legend">Fin de vuelta</span></span><span id="marker-unit" hidden>Número de vuelta</span><span id="shared-legend" hidden>+ = varias</span><span id="jog-legend" hidden><i class="legend-jog"></i>Trote</span><span id="runner-legend" hidden><i class="legend-runner"></i>Simulación</span></div>
-        </div>
-        <div class="map-explanation"><p id="map-context">Arrastra al corredor para cambiar la salida.</p></div>
-        <div id="point-detail" class="point-detail" hidden><strong id="point-title" tabindex="-1"></strong><p id="point-summary"></p><label id="point-series-field"><span id="point-series-label">Abrir una vuelta de este punto</span><select id="point-series"></select></label></div>
-        <div class="selected-guide" id="selected-guide" aria-live="polite">
-          <div><span id="guide-start-label">SALE LA SERIE 1 EN</span><strong id="selected-start">0 m</strong></div><div class="guide-middle"><span id="selected-route">0 vueltas + 100 m</span><small id="next-start">Siguiente salida: 100 m</small></div><div><span id="guide-finish-label">LLEGA LA SERIE 1 EN</span><strong id="selected-finish">100 m</strong></div>
-        </div>
-        <p id="position-caption" class="position-caption">Posiciones dentro de la vuelta, desde tu salida inicial.</p>
-        <p class="map-precision">Carriles medidos a mano. Bordes y cancha estimados con la vista satelital.</p>
-        <details id="map-settings" class="map-settings"><summary>Referencias y opciones del mapa</summary>
-        <p class="remember-note">Tu distancia, carril y salida se recuerdan en este navegador.</p>
 
-        <div class="map-settings-actions">
-          <button id="usual-start" class="button secondary" type="button" aria-label="Volver al inicio habitual en la esquina superior izquierda">Inicio habitual</button>
-        </div>
-        <div class="walk-limit">
-          <label for="walk-limit">Máximo a pie entre vueltas <output id="walk-limit-value" for="walk-limit"></output></label>
-          <div class="range-track"><span>0 m</span><input type="range" id="walk-limit" min="0" max="91" step="1" value="65" aria-describedby="walk-limit-help"><span>91 m</span></div>
-          <p id="walk-limit-help">Puedes volver a tu salida o empezar al otro lado de la pista, a media vuelta. Si ambas quedan demasiado lejos, sigues desde tu llegada.</p>
-        </div>
-        <div class="map-point-controls"><label id="point-picker-field">Puntos del mapa<select id="point-picker"><option value="">Elige una referencia para ver sus series</option></select></label><label class="tick-toggle"><input id="show-ticks" type="checkbox" checked>Marcas cada 50 m</label><p id="point-density" hidden></p></div>
-        <div class="calibration-note"><span class="status-dot warning"></span><p id="calibration-status">Esquema orientativo. Registra referencias físicas para ajustar las ubicaciones.</p></div>
-        <details class="calibration"><summary>Ajustar referencias físicas del carril</summary><div class="details-content">
-          <p>Ubica primero tu punto 0. Después registra puntos que hayas medido desde allí, en sentido antihorario.</p>
-          <div class="calibration-controls"><label>Metros desde el punto 0<input id="anchor-distance" type="number" min="0" value="0" step="0.1"></label><button id="place-anchor" class="button secondary" type="button">Ubicar referencia</button></div>
-          <div id="anchor-list" class="anchor-list"></div>
-          <button id="reset-anchors" class="button text-button" type="button">Restablecer mapa aproximado del carril</button>
-        </div></details>
-        </details>
-        </div>
-        <div id="workout-controls" class="workout-controls" hidden>
-          <div class="workout-feedback"><p id="workout-status" role="status">Los cambios se guardan en este navegador.</p><button id="review-fields" class="button secondary" type="button" hidden>Revisar dato</button></div>
-          <details id="workout-editor"><summary>Ritmo, recuperación y opciones</summary>
-        <form id="plan-form" novalidate>
-          <p class="builder-help">Combina distancias o ajusta la recuperación y el tiempo. El carril se elige arriba.</p>
-          <label>Empezar con un ejemplo<select id="preset"><option value="custom">Mi sesión</option><option value="100">8 series de 100 m</option><option value="200">10 series de 200 m</option><option value="400">6 series de 400 m</option><option value="800">4 series de 800 m</option><option value="1000">3 series de 1,000 m</option><option value="ladder">Escalera · 100, 200, 300, 400 m y regreso</option></select></label>
-          <datalist id="distances"><option value="100"></option><option value="200"></option><option value="300"></option><option value="400"></option><option value="600"></option><option value="800"></option><option value="1000"></option><option value="1200"></option><option value="1600"></option></datalist>
-          <div class="recovery-options"><label>¿Dónde empieza la siguiente serie?<select id="recovery-mode" aria-describedby="recovery-help"><option value="stay">Donde termino la anterior</option><option value="fixed">En la salida inicial</option><option value="jog">Después de un trote</option></select></label><p id="recovery-help" class="builder-help"></p>
-            <label id="recovery-field" hidden><span id="recovery-distance-label">Metros de trote entre series</span><input id="recovery-distance" type="number" value="100" min="0" max="10000" step="0.1" inputmode="decimal" aria-labelledby="recovery-distance-label" aria-describedby="recovery-distance-help"><small id="recovery-distance-help">En el mismo carril y sentido de carrera.</small></label>
+        <section class="panel metrics" aria-label="Resumen del entrenamiento" aria-live="polite">
+          <div>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 1 0 0-6H6a3 3 0 1 1 0-6h10"/></svg>Distancia total</span>
+            <strong>{{ km || validRoute ? formatMeters(totalMeters) : '—' }} <small>m</small></strong>
           </div>
-          <details class="form-optional"><summary>Ritmo o tiempo objetivo</summary><p class="builder-help">Solo estima los tiempos. Las marcas de llegada dependen de los metros.</p>
-          <div class="target-fields">
-            <label>Calcular tiempos con<select id="target-mode"><option value="pace">Ritmo por kilómetro</option><option value="seconds">Segundos por serie</option></select></label>
-            <label id="pace-field"><span id="pace-label">Ritmo (min:seg/km)</span><input id="pace" type="text" inputmode="text" value="5:00" placeholder="5:00" maxlength="5" autocomplete="off" aria-labelledby="pace-label" aria-describedby="pace-help"><small id="pace-help">Ejemplo: 5:00 significa cinco minutos por km.</small></label>
-            <label id="seconds-field" hidden><span id="seconds-label">Segundos por serie</span><input id="seconds" type="number" value="30" min="0.1" max="36000" step="0.1" inputmode="decimal" aria-labelledby="seconds-label"></label>
+          <div>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Tiempo de carrera</span>
+            <strong id="lookup-total">{{ validTime ? formatTime(totalSeconds) : '—' }}</strong>
           </div>
-          <div id="target-badge" class="target-badge"><span id="target-badge-label">Tiempo objetivo · serie 1</span><strong id="selected-time">0:30</strong><small id="selected-pace">5:00 /km</small></div>
+          <div class="lap-time">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.2 9a8.5 8.5 0 1 1-.1 6M12 8v4l3 1.5"/></svg>Vuelta de {{ length }} m</span>
+            <strong id="lap-time">{{ validTime ? formatTime(lapSeconds) : '—' }}</strong>
+          </div>
+        </section>
+
+        <section class="panel splits" aria-labelledby="splits-title">
+          <div class="heading">
+            <h2 id="splits-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></svg>Parciales por vuelta</h2>
+            <span v-if="km" class="rep-distance">{{ formatMeters(totalMeters) }} m</span>
+            <span v-else-if="validRoute" class="rep-distance">{{ prefs.distanceCount }} × {{ formatMeters(row.distance) }} m</span>
+          </div>
+          <p v-if="!validTime" class="empty">Revisa los datos para ver tus parciales.</p>
+          <template v-else>
+            <div class="table-wrap" :key="km + '-' + length + '-' + splits.length" :tabindex="splits.length >= 6 ? 0 : null">
+              <table>
+                <caption class="visually-hidden">Parciales y tiempo acumulado en cada repetición</caption>
+                <thead><tr><th>Paso</th><th>Tramo</th><th>Parcial</th><th>Acumulado</th></tr></thead>
+                <tbody>
+                  <tr v-for="(part,i) in splits" :key="part.at">
+                    <th scope="row">
+                      <svg v-if="i === splits.length-1" class="flag" viewBox="0 0 24 24" aria-label="Meta"><path d="M5 21V4c5-5 9 5 15 0v11c-6 5-10-5-15 0"/></svg>
+                      <i v-else></i>{{ formatMeters(part.at) }} m
+                    </th>
+                    <td>{{ formatMeters(part.meters) }} m</td>
+                    <td>{{ formatTime(part.seconds) }}</td>
+                    <td>{{ formatTime(part.elapsed) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="split-note" v-if="!km && prefs.distanceCount > 1">Reinicia el cronómetro en cada repetición.</p>
+            <p class="split-note" v-if="!km && row.distance < length">El tiempo de vuelta es una referencia. Tu repetición termina antes de completar la vuelta.</p>
+          </template>
+        </section>
+
+        <section class="panel map-stage" id="pista" aria-label="Mapa de la pista">
+          <div id="map-canvas">
+            <div class="map-wrapper" :class="{choosing: mapAction, invalid: !km && !validRoute}">
+              <div class="map-top-label" :class="{single: !km && prefs.distanceCount === 1}">
+                <span id="map-lane"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="7" transform="skewX(-12) translate(3)"/><path d="M6 12h12"/></svg>Carril {{ state.plan.lane + 1 }} · {{ length }} m</span>
+                <button id="expand-map" class="square" :aria-label="expanded ? 'Reducir mapa' : 'Ampliar mapa'" :aria-pressed="expanded" @click="toggleExpanded">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="expanded ? 'M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5' : 'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5'"/></svg>
+                </button>
+              </div>
+              <div class="north" aria-hidden="true">N<svg viewBox="0 0 20 24"><path d="m10 1 9 21-9-5-9 5Z" fill="currentColor"/><path d="M10 1v16l9 5Z" fill="#8591a3"/></svg></div>
+              <svg v-pre id="track-map" viewBox="0 0 1148 1393" role="group" tabindex="-1" aria-labelledby="map-title map-description">
+                <title id="map-title">Salida y llegada de tu serie</title>
+                <desc id="map-description">Una barda continua separa la pista de la cancha azul. En la curva superior izquierda la barda se mete hacia la cancha y los tres carriles siguen la curva. Hay cuatro cubiertas a la derecha y una cubierta curva al sur. Cada vuelta mide 350, 357 o 364 metros según el carril. El plano es aproximado y se ajusta con referencias físicas.</desc>
+                <defs>
+                  <symbol id="runner-person" viewBox="0 0 24 24"><circle cx="15" cy="4" r="2" fill="currentColor"></circle><path d="m12 8 4 3 4 1M8 21l3-7-3-3 3-4 3 1-1 5 4 3-1 5M4 12l4-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+                  <pattern id="turf" width="63" height="15.07" patternUnits="userSpaceOnUse">
+                    <rect width="63" height="7.535" fill="#9dcfff" opacity=".055"></rect>
+                  </pattern>
+                  <pattern id="net" width=".48" height=".48" patternUnits="userSpaceOnUse">
+                    <path d="M.48 0H0V.48" fill="none" stroke="#dee9eb" stroke-width=".12"></path>
+                  </pattern>
+                  <g id="side-shelter">
+                    <rect x="-1.9" y="-3" width="3.6" height="7.3" rx=".3" fill="#102d26" opacity=".8"></rect>
+                    <rect x="-1.55" y="-3.4" width="3.1" height="6.8" rx=".15" fill="#b5bdb4" stroke="#ecede0" stroke-width=".17"></rect>
+                    <path d="M-1.5-3.36H1.5L0-2.25V2.25L-1.5 3.36Z" fill="#e1e2d4"></path>
+                    <path d="M-1.5-3.36 0-2.25 1.5-3.36M0-2.25V2.25M-1.5 3.36 0 2.25 1.5 3.36" fill="none" stroke="#ffffed" stroke-width=".2"></path>
+                  </g>
+                  <g id="training-frame" stroke="#e0e5dc" fill="none">
+                    <rect x="-2.5" y="-.95" width="5" height="1.9" stroke-width=".18"></rect>
+                    <path d="M-2.5.95H2.5" stroke-width=".35"></path>
+                  </g>
+                  <g id="bench">
+                    <rect x="-.7" y="-2.65" width="1.4" height="5.3" fill="#163632" stroke="#8e9e8b" stroke-width=".18"></rect>
+                    <path d="M.4-2.6V2.6" stroke="#aab5a2" stroke-width=".26"></path>
+                  </g>
+                </defs>
+                <!-- Site coordinates in metres, relative to the track centre. -->
+                <g id="site-plan" aria-hidden="true" pointer-events="none">
+                  <g id="track-rings">
+                    <rect id="apron"></rect>
+                    <rect id="apron-line"></rect>
+                    <rect id="outer-curb"></rect>
+                    <rect id="track-surface"></rect>
+                    <rect class="lane-divider"></rect>
+                    <rect class="lane-divider"></rect>
+                    <rect id="active-lane"></rect>
+                    <rect id="track-infield"></rect>
+                    <g id="boundary-wall" stroke-linejoin="round" stroke-width=".32">
+                      <path id="infield-wall"></path>
+                      <use href="#infield-wall" fill="none" stroke="#f3efdf" stroke-width=".25"></use>
+                    </g>
+                  </g>
+                  <g id="court-reference" transform="translate(.1 1.1)">
+                    <!-- Coordinates follow the blue surface in the 1148 × 1393 reference photo. -->
+                    <rect class="court-surface" x="-31.5" y="-47" width="63" height="94" rx=".8"></rect>
+                    <rect x="-29.83" y="-45.22" width="59.66" height="90.44" fill="url(#turf)"></rect>
+                    <g class="field-lines">
+                      <rect x="-29.83" y="-45.22" width="59.66" height="90.44"></rect>
+                      <path d="M-29.83 0H29.83"></path>
+                      <circle r="9.1"></circle>
+                      <circle r=".31" fill="currentColor"></circle>
+                      <g id="field-end">
+                        <path d="M-29.83-21.25H29.83" opacity=".28"></path>
+                        <path d="M-20.1-45.22V-28.82H20.1V-45.22 M-9.15-45.22V-39.72H9.15V-45.22"></path>
+                        <path d="M-7.325-28.82A9.1 9.1 0 0 0 7.325-28.82"></path>
+                        <circle cy="-34.22" r=".24" fill="currentColor"></circle>
+                        <path d="M-28.83-45.22A1 1 0 0 1-29.83-44.22 M28.83-45.22A1 1 0 0 0 29.83-44.22"></path>
+                        <rect x="-3.7" y="-47.22" width="7.4" height="2" fill="#162f43" stroke="none"></rect>
+                        <rect x="-3.7" y="-47.22" width="7.4" height="2" fill="url(#net)" stroke="#f4f7ec" stroke-width=".28"></rect>
+                        <path d="M-3.7-45.22H3.7" stroke="#fff" stroke-width=".47"></path>
+                      </g>
+                      <use href="#field-end" transform="rotate(180)"></use>
+                    </g>
+                  </g>
+                  <g id="shelters">
+                    <path d="M35.6-15H39.5V6H35.6ZM35.85 15 39.6 15.9 39.5 24 38.2 32.7 34.9 32Z" fill="#879382" opacity=".45"></path>
+                    <use href="#side-shelter" transform="translate(37.7 -10.5)"></use>
+                    <use href="#side-shelter" transform="translate(37.7 1.45)"></use>
+                    <use href="#side-shelter" transform="translate(37.25 19.6) rotate(14)"></use>
+                    <use href="#side-shelter" transform="translate(37.35 29.25) rotate(14) scale(.84 .85)"></use>
+                    <use href="#bench" transform="translate(-35.1 -13.2)"></use>
+                    <use href="#bench" transform="translate(-35.65 16.2)"></use>
+                  </g>
+                  <g id="south-roof">
+                    <path d="M-8.7 56.3A33.8 33.8 0 0 0 11.6 55.36L13.5 60.75A39.5 39.5 0 0 1-10.2 61.8Z" fill="#aa563d" stroke="#713e30" stroke-width=".32"></path>
+                    <path d="M-9.45 59A36.65 36.65 0 0 0 12.55 58L11.6 55.36A33.8 33.8 0 0 1-8.7 56.3Z" fill="#ce7751"></path>
+                    <path d="M-9.45 59A36.65 36.65 0 0 0 12.55 58M-5.4 57  -6.25 62.6M-2 57.35 -2.35 63M1.5 57.4 1.75 63M5 57 5.85 62.65M8.35 56.4 9.75 61.9" fill="none" stroke="#f1b083" stroke-width=".17"></path>
+                    <rect x=".6" y="57.2" width="1.8" height="1.1" fill="#e9e6db"></rect>
+                  </g>
+                  <g id="training-frames">
+                    <use href="#training-frame" transform="translate(-38.6 -4.2) rotate(-90)"></use>
+                    <use href="#training-frame" transform="translate(36.15 -34.48) rotate(73)"></use>
+                    <use href="#training-frame" transform="translate(37.75 -19.9) rotate(90)"></use>
+                    <use href="#training-frame" transform="translate(-22 -54.2) rotate(-31)"></use>
+                    <use href="#training-frame" transform="translate(-18.7 56.3) rotate(210)"></use>
+                    <use href="#training-frame" transform="translate(-14.1 59.5) rotate(205)"></use>
+                    <rect x="-1.1" y="-.72" width="2.2" height="1.44" transform="translate(16.5 58.8) rotate(-24)" fill="#cbcebd"></rect>
+                  </g>
+                </g>
+                <g id="route-group">
+                  <path id="full-work" class="full-work"></path><path id="work-path" class="work-path"></path>
+                  <path id="full-jog" class="jog-path full-jog"></path><path id="jog-path" class="jog-path"></path>
+                  <path id="walk-path" class="walk-path"></path>
+                  <g id="walk-arrows"></g>
+                  <g id="direction-arrows"></g><g id="reference-ticks"></g>
+                  <g id="other-finishes"></g><g id="physical-marks"></g><g id="zero-mark"></g>
+                  <g id="stop-labels"></g><g id="stop-markers"></g>
+                  <g id="runner-marker" class="runner-marker" hidden><circle r="17" class="runner-halo"></circle><use href="#runner-person" x="-12" y="-13" width="24" height="26"></use></g>
+                  <g id="initial-start-handle" class="initial-start-handle" role="slider" tabindex="0" aria-label="Punto de salida" aria-description="Arrastra al corredor o usa las flechas para mover la salida." aria-valuemin="0" aria-valuemax="356.9" aria-valuenow="0">
+                    <path id="start-line-shadow"></path>
+                    <path id="start-line"></path>
+                    <circle id="start-grip" class="start-grip"></circle>
+                    <circle id="start-target" fill="transparent"></circle>
+                    <g id="start-tag">
+                      <rect id="start-hit" y="-4" height="44" fill="transparent"></rect>
+                      <rect id="start-tag-bg" height="36" rx="18"></rect>
+                      <use id="start-person" href="#runner-person" y="7" width="21" height="21"></use>
+                      <text id="start-caption" class="start-caption" y="22">Salida</text>
+                    </g>
+                  </g>
+                </g>
+              </svg>
+              <div class="map-action" v-if="mapAction" role="status">
+                Toca la pista en la referencia de {{ formatMeters(mapAction.distance) }} m.
+                <button @click="mapAction = null">Cancelar</button>
+              </div>
+            </div>
+            <div v-show="km || prefs.distanceCount > 1" class="map-legend">
+              <span><span id="origin-legend">Salida</span></span>
+              <span id="walk-legend" hidden><i class="walk"></i>Caminata</span>
+              <span id="start-legend"><i></i><span id="start-legend-text">Salida</span></span>
+              <span><i class="finish"></i><span id="finish-legend">Llegada</span></span>
+              <span id="marker-unit" hidden></span><span id="shared-legend" hidden>+ varias</span>
+              <span id="jog-legend" hidden>Trote</span><span id="runner-legend" hidden>Simulación</span>
+            </div>
+            <div class="playback">
+              <button :id="km ? 'play-preview' : 'play-calculator'" class="play" :disabled="!km && !validRoute" @click="togglePlayback" :aria-pressed="playing" aria-controls="track-map">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="playing ? 'M5 4h5v16H5zM14 4h5v16h-5z' : 'M6 4v16l13-8Z'"/></svg>
+                {{ playLabel }}
+              </button>
+              <div class="play-position" v-if="km">
+                <input id="distance-progress" type="range" min="0" :max="limit" :value="progress" @input="seek(+$event.target.value)" aria-label="Distancia recorrida">
+                <output id="progress-value" for="distance-progress">0 m</output>
+              </div>
+              <div class="play-position" v-else>
+                <progress :value="progress" :max="limit" aria-label="Avance de la simulación"></progress>
+                <output v-show="progress > 0" id="calculator-progress" aria-live="off"></output>
+                <span v-if="progress === 0">0 / {{ validRoute ? formatMeters(totalMeters) : '—' }} m</span>
+              </div>
+            </div>
+          </div>
+          <section id="lap-guide" class="lap-guide" aria-label="Repetición en el mapa" v-if="!km && prefs.distanceCount > 1 && validRoute">
+            <div class="navigation">
+              <button class="square" aria-label="Repetición anterior" :disabled="!selection" @click="chooseRun(selection - 1)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+              </button>
+              <select id="lap-picker" :value="selection" @change="chooseRun(+$event.target.value)" aria-label="Repetición en el mapa">
+                <option value="0">Todas las repeticiones</option>
+                <option v-for="n in prefs.distanceCount" :value="n" :key="n">Repetición {{ n }} de {{ prefs.distanceCount }}</option>
+              </select>
+              <button class="square" aria-label="Repetición siguiente" :disabled="selection === prefs.distanceCount" @click="chooseRun(selection + 1)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+            <p v-if="selection">
+              <span v-if="current.walkDistance">{{ walkInstruction(current) }} a pie. </span>
+              Salida en {{ trackMark(relative(current.start)).toLowerCase() }} · Llegada en {{ trackMark(relative(current.finish)).toLowerCase() }}.
+            </p>
+            <p v-else>Elige una repetición para ver dónde empieza y termina.</p>
+          </section>
+          <div id="selected-guide" class="selected-guide" aria-live="polite" v-show="km">
+            <div><span id="guide-start-label"></span><strong id="selected-start"></strong></div>
+            <div><strong id="selected-route"></strong><span id="next-start"></span></div>
+            <div><span id="guide-finish-label"></span><strong id="selected-finish"></strong></div>
+          </div>
+          <div id="point-detail" hidden>
+            <strong id="point-title" tabindex="-1"></strong>
+            <p id="point-summary"></p>
+            <label id="point-series-field"><span id="point-series-label"></span><select id="point-series" @change="chooseRun(+$event.target.value)"></select></label>
+          </div>
+          <div id="route-summary" class="route-summary" v-if="validRoute && !km">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4c5-5 9 5 15 0v11c-6 5-10-5-15 0"/></svg>
+            <div>
+              <strong>{{ arrival }}</strong>
+              <p>{{ prefs.distanceCount > 1 ? 'Por repetición · ' : '' }}{{ formatTrackDistance(row.distance, length) }} · {{ zone }}</p>
+              <p v-if="session.walk">{{ formatMeters(session.walk.distance) }} m a pie · {{ formatMeters(session.workDistance + session.walk.distance) }} m en total. El tiempo excluye la caminata.</p>
+              <p v-else-if="prefs.distanceCount > 1">Cada repetición empieza donde termina la anterior.</p>
+            </div>
+          </div>
+          <details id="map-settings">
+            <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.6 2.2.9 2.3-1.3 2.7 3-1.4 2.1.8 2.3 1.3.4-.5 4-2.3.2-1.6 2 .5 2-3.5 1.7-1.7-1.9h-2.8l-1.7 1.9-3.5-1.7.5-2-1.6-2L2 16l-.5-4 1.3-.4.8-2.3-1.4-2.1 2.7-3 2.3 1.3 2.2-.9Z"/></svg>Opciones del mapa</summary>
+            <div class="settings-body">
+              <p>Arrastra al corredor para cambiar la salida. La animación es una simulación acelerada.</p>
+              <div class="settings-row">
+                <label><input id="show-ticks" type="checkbox" v-model="prefs.showTicks" @change="save">Marcas cada 50 m</label>
+                <button id="usual-start" @click="moveStart(corners[DEFAULT_CORNER])">Inicio habitual</button>
+              </div>
+              <label v-if="!km">Máximo a pie entre repeticiones · {{ prefs.walkLimit }} m
+                <input id="walk-limit" type="range" min="0" max="91" v-model.number="prefs.walkLimit" @change="save"
+                  :style="{ '--progress': prefs.walkLimit / 91 * 100 + '%' }">
+              </label>
+              <label>Puntos del mapa<select id="point-picker" :disabled="!km && !validRoute" @change="choosePoint($event.target.value)"></select></label>
+              <p id="point-density" hidden></p>
+              <details>
+                <summary>Ajustar referencias físicas del carril</summary>
+                <div class="settings-body">
+                  <p id="calibration-status"></p>
+                  <p>Carriles medidos a mano. Bordes y cancha estimados. Ubica primero el punto 0 y después las marcas medidas en sentido antihorario.</p>
+                  <div class="settings-row">
+                    <label>Metros desde el punto 0<input id="anchor-distance" type="number" min="0" :max="length - .1" v-model.number="anchorDistance" step="0.1"></label>
+                    <button @click="startCalibration">Ubicar referencia</button>
+                  </div>
+                  <div id="anchor-list"></div>
+                  <button @click="resetCalibration">Restablecer mapa aproximado del carril</button>
+                </div>
+              </details>
+            </div>
           </details>
-          <details class="advanced form-optional"><summary>Ajustar salida</summary><div class="details-content">
-            <label><span id="start-label">Salida desde la referencia 0 (m)</span><input id="start" type="number" value="0" min="0" max="349.9" step="0.1" inputmode="decimal" aria-labelledby="start-label" aria-describedby="start-help"><small id="start-help">También puedes mover al corredor en la pista. Esta referencia crece en sentido antihorario.</small></label>
-            <button id="choose-start" class="button secondary" type="button" aria-pressed="false">Elegir salida en el mapa</button>
-          </div></details>
-          <span id="form-error" class="error" role="alert" hidden></span>
-          <button id="show-session" class="button primary" type="submit">Ver en la pista</button>
-        </form>
-          </details>
-        </div>
-        </div>
-      </section>
-    </div>
-  </main>
+        </section>
+      </div>
+    </main>
+  </div>
 </body>
 </html>
