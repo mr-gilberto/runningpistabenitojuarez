@@ -258,7 +258,7 @@ h2 svg { width: 22px; height: 22px; color: var(--accent); stroke-width: 2; }
 }
 :is(.training-mode, .solve-picker, .picker-modes) button { padding: 0 5px; background: transparent; border-color: transparent; font-size: .82rem; color: var(--muted); }
 :is(.training-mode, .solve-picker, .picker-modes) [aria-pressed="true"] { background: var(--surface); border-color: var(--control); color: var(--emphasis); box-shadow: var(--shadow); }
-.training-mode { grid-template-columns: 1fr 1fr max(22%, 64px); }
+.training-mode { grid-template-columns: 1fr max(22%, 64px) 1fr; }
 .training-mode button { text-wrap: balance; }
 .map-options { padding: 0; min-width: 0; margin: 20px 0 0; border: none; }
 .map-options legend { color: var(--label); font-size: .8125rem; font-weight: 550; margin-bottom: 8px; padding: 0; }
@@ -302,6 +302,24 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance:
 #lap-count { border: 0; height: 42px; padding-left: 2px; padding-right: 22px; background-position: right 4px center; text-align: center; font-size: 1rem; font-weight: 650; }
 .plan-preview { margin-top: 14px; font-size: .88rem; line-height: 1.45; }
 .plan-preview p { font-size: .8rem; }
+.km-wheels { color: var(--emphasis); min-height: 32px; padding: 0 6px; }
+#km-controls .unit-input:has(#km-distance:focus) { outline: 2px solid var(--emphasis); }
+#km-controls .unit-input:has(#km-distance[aria-invalid="true"]) { outline: 2px solid var(--error); }
+#km-distance:is(:focus, [aria-invalid="true"]) { outline: none; }
+.km-lap-summary {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--tint);
+  color: var(--ink);
+}
+.km-lap-count { font: 700 clamp(1.25rem, 6.5cqw, 1.5rem)/1.1 Barlow, sans-serif; }
+.km-lap-count span { white-space: nowrap; color: var(--emphasis); }
+.km-lap-detail { color: var(--label); font-size: .75rem; font-weight: 550; line-height: 1.35; }
+.km-lap-total { white-space: nowrap; }
 .route-link { display: none; background: var(--emphasis); border: 0; color: var(--surface); width: 100%; margin-top: 10px; }
 .route-link:hover:not(:disabled) { background: var(--emphasis); }
 .stepper input[type="number"] { border: 0; padding: 0; height: 42px; text-align: center; font-size: 1.125rem; font-weight: 650; }
@@ -332,7 +350,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 2px s
 .custom-distances { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: .78rem; color: var(--muted); }
 .custom-distances button { color: var(--ink); font-size: inherit; padding: 4px 8px; min-height: 34px; }
 .targets { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 18px; }
-.target + .target, #km-controls .target { margin-top: 12px; }
+.target + .target { margin-top: 12px; }
 .target-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .time-format { display: flex; flex: none; gap: 2px; border-radius: 9px; background: var(--inset); padding: 2px; }
 .time-format button { min-height: 34px; padding: 0 10px; font-size: .765rem; color: var(--muted); background: transparent; border: 0; border-radius: 7px; }
@@ -1130,16 +1148,6 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 }
 
 /* Contextual explanations share the app's native dialog and theme. */
-.race-tool .guide-open {
-  width: 100%;
-  text-align: left;
-  justify-content: flex-start;
-  gap: 9px;
-  padding: 8px 10px;
-  line-height: 1.4;
-  color: var(--emphasis);
-  background: var(--tint);
-}
 .info-label { display: flex; align-items: center; gap: 3px; }
 .race-distance { display: grid; gap: 8px; min-width: 0; }
 .race-tool .race-info {
@@ -1151,7 +1159,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   border-radius: 50%;
 }
 .race-tool .race-info:hover { background: var(--tint); }
-.race-tool :is(.race-info, .guide-open) svg { width: 19px; height: 19px; color: inherit; }
+.race-tool .race-info svg { width: 19px; height: 19px; color: inherit; }
 .race-tool h2 { gap: 3px; }
 .race-tool h2 > svg { margin-right: 6px; }
 .race-results .info-label { gap: 0; }

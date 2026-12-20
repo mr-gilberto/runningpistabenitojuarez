@@ -3,10 +3,10 @@ import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, fo
 import { adjacentStation, cornerStations, defaultCalibration, describeTrackPoint, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
 import { exampleRace, methods, readRace } from './race-calculator.js?v=km-table';
-import { calculatePace, paceClock, paceFields, paceFieldError, paceResult, stepPaceField } from './pace-calculator.js?v=pace-tabs';
-import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs } from './preferences.js?v=times';
-import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js?v=times';
-import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js?v=times';
+import { calculatePace, paceClock, paceFields, paceFieldError, paceResult, readField, stepPaceField } from './pace-calculator.js?v=pace-tabs';
+import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs, validRunMeters } from './preferences.js?v=km-laps';
+import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js?v=km-laps';
+import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js?v=km-laps';
 
 const countSliderMax = 30;
 
@@ -136,7 +136,25 @@ export function usePlanner(browser, notify) {
   const sliderCount = computed(() => Math.min(prefs.value.distanceCount, countSliderMax));
   const distanceValid = computed(() => byLaps.value || (+draft.distance >= 1 && +draft.distance <= 10000 && Number.isInteger(+draft.distance * 10)));
   const validRoute = computed(() => byLaps.value || (countValid.value && distanceValid.value));
-  const validTime = computed(() => (km.value || validRoute.value) && !draft.error);
+  const kmDraft = ref(null);
+  const kmDistance = computed(() => kmDraft.value ?? String(+(prefs.value.kilometers / 1000).toFixed(4)));
+  const kmError = computed(() => kilometerError(kmDistance.value));
+  const validTime = computed(() => (km.value ? !kmError.value : validRoute.value) && !draft.error);
+  const kmLapSummary = computed(() => {
+    if (kmError.value) return null;
+    const meters = prefs.value.kilometers;
+    const laps = Math.floor(meters / length.value);
+    const extra = mod(meters, length.value);
+    return {
+      laps, extra, total: formatMeters(meters) + ' m',
+      lane: ['Interior', 'Medio', 'Exterior'][state.plan.lane],
+    };
+  });
+  const kmField = computed(() => {
+    const field = paceFields.find(item => item.id === 'distance');
+    return { ...field, label: 'Distancia total', inline: true, value: kmDistance.value,
+      adjustments: adjustments(field.steps, delta => nextKilometers(delta) !== null) };
+  });
   const run = computed(() => {
     if (!km.value) return row.value;
     const distance = prefs.value.kilometers;
@@ -194,6 +212,7 @@ export function usePlanner(browser, notify) {
   let lastLaps;
   function restore(data) {
     lastLaps = undefined;
+    kmDraft.value = null;
     Object.assign(state, data);
     raceDraft.value = null;
     resetPaceDraft();
@@ -395,6 +414,7 @@ export function usePlanner(browser, notify) {
   function setLapMode(enabled) {
     if (!km.value && byLaps.value === enabled) return;
     // Leave the kilometer view and select the requested workout in one history entry.
+    kmDraft.value = null;
     prefs.value.view = 'all';
     if (enabled && !prefs.value.laps) {
       const exact = prefs.value.distance / length.value;
@@ -410,6 +430,40 @@ export function usePlanner(browser, notify) {
     if (!byLaps.value || !Number.isInteger(laps) || laps < 1 || laps > MAX_LAPS) return;
     prefs.value.laps = laps;
     save('count');
+  }
+
+  function runMetersFromKm(text) {
+    return +(readField('distance', text) * 1000).toFixed(1);
+  }
+
+  function kilometerError(text) {
+    return validRunMeters(runMetersFromKm(text)) ? '' : 'Escribe de 0.001 a 100 km con hasta 4 decimales.';
+  }
+
+  function setKilometers(text, action = 'preset') {
+    if (action === 'draft') kmDraft.value = text;
+    const meters = runMetersFromKm(text);
+    if (!validRunMeters(meters)) return;
+    if (action !== 'draft') kmDraft.value = null;
+    prefs.value.kilometers = meters;
+    save(action);
+  }
+
+  function finishKilometers() {
+    if (kmDraft.value === null || kmError.value) return;
+    kmDraft.value = null;
+    save();
+    history.settle();
+  }
+
+  function nextKilometers(delta) {
+    const next = stepPaceField('distance', kmDistance.value, delta);
+    return next !== null && !kilometerError(next) ? next : null;
+  }
+
+  function adjustKilometers(id, delta) {
+    const next = nextKilometers(delta);
+    if (next !== null) setKilometers(next, 'step');
   }
 
   function setCount(value, editing = false) {
@@ -548,6 +602,7 @@ export function usePlanner(browser, notify) {
 
   function changeView(view, fromTraining = false) {
     if (view === prefs.value.view) return;
+    kmDraft.value = null;
     resetPaceDraft();
     raceDraft.value = null;
     if (view === 'times') prefs.value.race ??= { ...exampleRace };
@@ -575,6 +630,7 @@ export function usePlanner(browser, notify) {
   return {
     state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS,
     planDistance, planFinish, byLaps, maxLaps: MAX_LAPS, setLapMode, setLaps,
+    kmField, kmLapSummary, kmError, kilometerError, setKilometers, finishKilometers, adjustKilometers,
     shortcuts, distanceGroups: DISTANCE_GROUPS, presets, custom, recent, meterOffset,
     times, raceForm, editRace, finishRace, adjustments,
     paces, table, tables: PACE_TABLES, selectTable,

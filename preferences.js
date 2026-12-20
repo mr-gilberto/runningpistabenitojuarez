@@ -13,6 +13,9 @@ const QUICK_DISTANCES = new Set(DISTANCE_GROUPS.flatMap(group => group.meters));
 
 const validDistance = value => typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 10000;
 
+// Kilometer workouts use meters in storage, with the same 0.1 m precision as Pace.
+export const validRunMeters = meters => Number.isFinite(meters) && meters >= 1 && meters <= 100000 && Number.isInteger(meters * 10);
+
 // Keep a continuous run within the 10 km interval limit even when switching lanes.
 export const MAX_LAPS = Math.floor(10000 / Math.max(...LAP_LENGTHS));
 
@@ -52,6 +55,6 @@ export function readPreferences(raw, fallbackDistance = 100) {
     customDistances: [...new Set([distance, ...recent].filter(value => validDistance(value) && !QUICK_DISTANCES.has(value)))].slice(0, 3),
     showTicks: typeof data.showTicks === 'boolean' ? data.showTicks : true,
     markerFilter: ['finishes', 'starts', 'both'].includes(data.markerFilter) ? data.markerFilter : 'finishes',
-    kilometers: [1000, 2000, 3000, 5000, 10000].includes(data.kilometers) ? data.kilometers : 5000,
+    kilometers: validRunMeters(data.kilometers) ? data.kilometers : 5000,
   };
 }

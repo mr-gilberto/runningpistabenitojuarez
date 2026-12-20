@@ -1,6 +1,6 @@
-import { formatMeters, formatTime, formatTrackDistance, positionInLap, kilometerStops, mod } from './core.js';
+import { formatMeters, formatTime, formatTrackDistance, positionInLap, kilometerStops, mod } from './core.js?v=km-input';
 import { MAP_WIDTH, MAP_HEIGHT, MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, pointAtDistance, describeTrackPoint, routePath } from './map.js';
-import { formatElapsed, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, labelLeader, markerNumber, walkInstruction, checkpointLabel, startTimeLabel, kilometerLabel, runStopLabel, runDistanceText, finishCue, trackMark, completedLaps } from './map-presentation.js?v=time-units';
+import { formatElapsed, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, labelLeader, markerNumber, walkInstruction, checkpointLabel, startTimeLabel, kilometerLabel, runStopLabel, runDistanceText, finishCue, trackMark, completedLaps } from './map-presentation.js?v=km-input';
 import { calculatorPosition } from './playback.js';
 
 const $ = id => document.getElementById(id);
@@ -195,7 +195,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
   const start = detailed ? row.start : plan.start;
   const time = startTimeLabel(row, session.length, view === 'km', validTime);
   $('origin-legend').textContent = 'Salida';
-  $('finish-legend').textContent = view === 'km' ? 'Kilómetro' : 'Meta';
+  $('finish-legend').textContent = view === 'km' ? (previewMax % 1000 ? 'Km · M = meta' : 'Kilómetro') : 'Meta';
   $('marker-unit').hidden = !overview;
   $('marker-unit').textContent = 'Los números indican cada repetición';
   const showPreview = view === 'km' || (view === 'distance' && previewActive);
@@ -225,7 +225,10 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
     || (filter === 'starts' ? stops.find(stop => stop.starts.includes(selected + 1)) : stops.find(stop => stop.finishes.includes(selected + 1)))
     || stops.find(stop => stop.finishes.includes(selected + 1))
     || stops.find(stop => stop.starts.includes(selected + 1)) || stops[0];
-  const rank = stop => Number(stop.key === focused?.key) * 4 + Number(stop.finishes.includes(selected + 1) || stop.starts.includes(selected + 1));
+  const finishKm = view === 'km' ? +(previewMax / 1000).toFixed(4) : null;
+  const rank = stop => Number(stop.key === focused?.key) * 4
+    + Number(stop.finishes.includes(selected + 1) || stop.starts.includes(selected + 1))
+    + Number(stop.kilometers?.at(-1) === finishKm);
   // On a single run the draggable runner already marks the start.
   const rowStops = singleLap ? sessionMarkerStops([row], 'both', selected) : stops;
   const displayed = detailed ? rowStops.filter(stop => stop.kind !== 'start') : rowStops;
@@ -384,7 +387,7 @@ export function renderTrackMap({ plan, session, selected, calibration, view, fil
       : view === 'distance' && active.kind === 'finish' ? [runDistanceText(row.distance), completedLaps(row)].filter(Boolean).join(' · ')
       : view === 'distance' ? trackMark(relative(active.station))
       : active.distance !== undefined ? 'Aquí completas ' + formatMeters(active.distance) + ' m'
-      : active.kilometers ? 'Aquí terminas el kilómetro ' + active.kilometers.join(', ') : formatMeters(relative(active.station)) + ' m dentro de la vuelta desde tu salida';
+      : active.kilometers ? 'Aquí completas ' + active.kilometers.join(', ') + ' km' : formatMeters(relative(active.station)) + ' m dentro de la vuelta desde tu salida';
     const descriptions = [describeTrackPoint(plan.lane, active.station, session.length, anchors) + '.'];
     if (view === 'distance' && active.kind === 'finish') {
       descriptions.push(finishCue(row.distance, session.length));

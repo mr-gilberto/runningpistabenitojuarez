@@ -4,9 +4,11 @@
 
 ## Planear vueltas en el celular
 
-En **Entrenamiento**, elige entre **Series en metros**, **Vueltas seguidas** y **Por km**.
+En **Entrenamiento**, elige **Series en metros** para repetir una distancia, **Por km** para indicar una distancia total o **Vueltas seguidas** para correr vueltas completas sin pausas.
 
-Usa **Vueltas seguidas** para correr sin pausas. Toca un carril y usa **−** o **+** para ajustar las vueltas. También puedes tocar el número y elegirlo en la lista. Puedes elegir de 1 a 27 vueltas para mantener el recorrido dentro de 10 km en los tres carriles.
+En **Vueltas seguidas**, elige el carril y ajusta la cantidad con **−** y **+** o toca el número para elegir de 1 a 27 vueltas. Si cambias de carril, se mantiene la cantidad de vueltas y se actualizan los metros.
+
+En **Por km**, toca un atajo de 1, 2, 3, 5 o 10 km y edita el número en **Distancia total**. También puedes escribir directamente, elegir **Ruedas** o ajustar la distancia con **−** y **+** en pasos de 100 m o 1 km. Puedes ingresar de 0.001 a 100 km con hasta cuatro decimales. Debajo verás cuántas vueltas completas y cuántos metros adicionales necesitas recorrer en el carril elegido.
 
 Toca **Ver salida y meta** y arrastra la etiqueta verde hasta el punto donde quieras salir. Al soltarla, el navegador guarda la posición para la próxima vez que abras la app. Al cambiar de carril, la salida se ajusta al punto más cercano del nuevo carril. Para una carrera de cinco vueltas, sales y terminas en el mismo lugar. Recorres 1,750 m en el interior, 1,785 m en el medio o 1,820 m en el exterior. **Parciales** muestra la distancia y el tiempo acumulados al final de cada vuelta.
 
@@ -56,7 +58,7 @@ La calculadora muestra los resultados de tiempo y ritmo al segundo más cercano.
 
 ### Proyectar tiempos de carrera
 
-Toca la **ⓘ** de un campo o fila para ver qué significa, cómo se calcula y cómo leer el resultado con los datos en pantalla. La ayuda se abre sin cambiar la marca, la meta ni las distancias fijadas. Toca el aviso de arriba o **Todos los temas** para buscar un término en la guía. Cierra con la cruz o con Escape para volver a la misma fila.
+Toca la **ⓘ** de un campo o fila para ver qué significa, cómo se calcula y cómo leer el resultado con los datos en pantalla. La ayuda se abre sin cambiar la marca, la meta ni las distancias fijadas. Dentro de la ayuda, toca **Todos los temas** para buscar un término en la guía. Cierra con la cruz o con Escape para volver a la misma fila.
 
 En **Tiempos**, toca **Distancia**, **Meta**, **Tiempo** o **Ritmo** para abrir el selector. Elige **Ruedas** o **Manual** y pulsa **Aceptar** para actualizar la proyección y la tabla. Los botones **−** y **+** de la pantalla principal aplican el cambio al instante. Por ejemplo, 5 km en 25:00 equivalen a 5:00 min/km. Para 10 km, McMillan estima 51:55, Daniels 51:53 y Riegel 52:07.
 
@@ -235,7 +237,7 @@ Cuando hay varias repeticiones, las flechas y el selector sobre el mapa permiten
 
 ### Explorar kilómetros
 
-**Por km** muestra un recorrido continuo desde la salida elegida. El deslizador permite inspeccionar cualquier metro. La etiqueta indica dónde termina el kilómetro en curso, cuántas vueltas habrás dado y el tiempo acumulado. Toca una marca para saltar a ese kilómetro.
+**Por km** muestra un recorrido continuo desde la salida elegida. El deslizador permite inspeccionar cualquier metro. La etiqueta indica dónde termina el kilómetro en curso, cuántas vueltas habrás dado y el tiempo acumulado. Toca una marca para saltar a ese kilómetro. Si terminas entre dos kilómetros, la M señala la meta. Cuando coinciden varias marcas, toca el mismo punto para recorrerlas.
 
 La reproducción es una simulación acelerada de 1 km cada 5 segundos, con pausa y repetición. No usa GPS ni representa la posición real del corredor.
 

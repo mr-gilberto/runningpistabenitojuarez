@@ -6,7 +6,7 @@ import {
 } from './race-guide.js?v=guia-practica';
 import { popular, raceRows, tableOptions, tableViews } from './race-table.js';
 import { paceFields, readField, stepPaceField } from './pace-calculator.js?v=pace-tabs';
-import { loadRaceOptions, persistRaceOptions } from './persistence.js?v=times';
+import { loadRaceOptions, persistRaceOptions } from './persistence.js?v=km-input';
 
 const labels = {
   recovery_jogs: 'Recuperación', easy_runs: 'Rodaje suave', long_runs: 'Fondo',

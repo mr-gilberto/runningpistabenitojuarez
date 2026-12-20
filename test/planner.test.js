@@ -782,6 +782,69 @@ test('continuous laps ignore invalid hidden drafts and respect the distance limi
   assert.equal(app.validRoute.value, false);
 });
 
+test('custom kilometers preserve a partial finish, history, favorites and links', () => {
+  const runtime = browser();
+  const app = openTraining(runtime);
+  app.changeView('km');
+  app.setKilometers('21,0975', 'draft');
+  assert.equal(app.totalMeters.value, 21097.5);
+  app.finishKilometers();
+  assert.equal(app.kmField.value.value, '21.0975');
+  assert.equal(app.splits.value.at(-1).at, 21097.5);
+  assert.equal(app.totalSeconds.value, 21097.5 * 210 / 1000);
+  app.toggleFavorite();
+  const shared = usePlanner(browser(null, '#' + app.shareParams()), () => {});
+  assert.equal(shared.totalMeters.value, 21097.5);
+  app.setKilometers(5);
+  const copy = usePlanner(runtime, assert.fail);
+  assert.equal(copy.recent.value[0].entry.kilometers, 21097.5);
+  copy.recall(copy.favorites.value[0].entry);
+  assert.equal(copy.totalMeters.value, 21097.5);
+  copy.changeView('pace', true);
+  assert.equal(copy.paceForm.value.distance, '21.0975');
+});
+
+test('kilometer summary follows the selected lane and includes the exact total', () => {
+  const app = openTraining();
+  app.changeView('km');
+  app.setKilometers('6.069');
+  app.chooseLane(1);
+  assert.deepEqual(app.kmLapSummary.value, { laps: 17, extra: 0, total: '6,069 m', lane: 'Medio' });
+  app.chooseLane(0);
+  assert.deepEqual(app.kmLapSummary.value, { laps: 17, extra: 119, total: '6,069 m', lane: 'Interior' });
+  app.setKilometers('0.35');
+  assert.equal(app.kmLapSummary.value.laps, 1);
+  app.setKilometers('0.2');
+  assert.equal(app.kmLapSummary.value.laps, 0);
+  assert.equal(app.kmLapSummary.value.extra, 200);
+  app.setKilometers('21.0975');
+  assert.equal(app.kmLapSummary.value.extra, 97.5);
+  assert.equal(app.kmLapSummary.value.total, '21,097.5 m');
+  app.setKilometers('', 'draft');
+  assert.equal(app.kmLapSummary.value, null);
+});
+
+test('kilometer edits validate drafts and adjust by 100 m or 1 km without rounding', () => {
+  const app = openTraining();
+  app.changeView('km');
+  app.setKilometers('3.4567');
+  app.adjustKilometers('distance', 0.1);
+  app.adjustKilometers('distance', 1);
+  assert.equal(app.totalMeters.value, 4556.7);
+  for (const value of ['', '0', '0.0001', '100.1', '-3', '3.12345', 'foo']) {
+    app.setKilometers(value, 'draft');
+    assert.equal(app.validTime.value, false);
+    assert.equal(app.totalMeters.value, 4556.7);
+    assert.equal(app.currentFavorite.value, null);
+  }
+  app.setKilometers(100);
+  assert.equal(app.validTime.value, true);
+  assert.ok(app.kmField.value.adjustments.slice(2).every(step => step.disabled));
+  app.setKilometers('0.4');
+  assert.equal(app.totalMeters.value, 400);
+  assert.equal(app.splits.value.at(-1).at, 400);
+});
+
 test('series preview locates the first finish and shows laps per repetition', () => {
   const app = openTraining();
   assert.equal(app.planDistance.value, '2 vueltas + 300 m por repetición');
@@ -887,11 +950,10 @@ test('the kilometer mode can switch directly to laps or series without losing ei
   app.setLapMode(true);
   app.setLaps(5);
   app.changeView('km');
-  app.prefs.value.kilometers = 3000;
-  app.save('preset');
+  app.setKilometers('7.5');
   const restored = usePlanner(runtime, assert.fail);
   assert.equal(restored.km.value, true);
-  assert.equal(restored.totalMeters.value, 3000);
+  assert.equal(restored.totalMeters.value, 7500);
   restored.setLapMode(true);
   assert.equal(restored.km.value, false);
   assert.equal(restored.prefs.value.laps, 5);
@@ -903,7 +965,7 @@ test('the kilometer mode can switch directly to laps or series without losing ei
   assert.equal(restored.totalMeters.value, 2400);
   assert.equal(restored.recent.value[0].entry.view, 'km');
   restored.changeView('km');
-  assert.equal(restored.totalMeters.value, 3000);
+  assert.equal(restored.totalMeters.value, 7500);
   restored.setLapMode(true);
   assert.equal(restored.prefs.value.laps, 5);
 });

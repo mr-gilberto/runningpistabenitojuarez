@@ -1,5 +1,5 @@
 import { LAP_LENGTHS, formatMeters, formatDuration, formatTime, parsePace, validateTarget } from './core.js';
-import { readPreferences, trainingInputs } from './preferences.js?v=times';
+import { readPreferences, trainingInputs } from './preferences.js?v=km-laps';
 import { methods, racePace, raceTime, raceValues, readRace } from './race-calculator.js';
 import { calculatePace, paceResult } from './pace-calculator.js?v=pace-tabs';
 
@@ -75,7 +75,7 @@ export function describeWorkout(entry) {
   const pace = lookup.mode === 'pace' ? parsePace(lookup.pace) : lookup.seconds * 1000 / distance;
   const seconds = view === 'km' ? kilometers * pace / 1000
     : lookup.mode === 'seconds' ? lookup.seconds : distance * pace / 1000;
-  const title = view === 'km' ? kilometers / 1000 + ' km'
+  const title = view === 'km' ? +(kilometers / 1000).toFixed(4) + ' km'
     : entry.laps ? entry.laps + (entry.laps === 1 ? ' vuelta' : ' vueltas') + ' · ' + formatMeters(distance) + ' m'
     : distanceCount + ' × ' + formatMeters(distance) + ' m';
   const paceText = formatTime(Math.round(pace)) + '/km';

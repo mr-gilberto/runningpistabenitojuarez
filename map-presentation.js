@@ -71,7 +71,8 @@ export function startTimeLabel(row, length, continuous, validTime) {
 }
 
 export function kilometerLabel(kilometer, length, pace, validTime) {
-  return timedLabel('Km ' + kilometer, formatTrackDistance(kilometer * 1000, length), kilometer * pace, validTime);
+  const title = Number.isInteger(kilometer) ? 'Km ' + kilometer : 'Meta · ' + kilometer + ' km';
+  return timedLabel(title, formatTrackDistance(+(kilometer * 1000).toFixed(1), length), kilometer * pace, validTime);
 }
 
 export function finishCue(distance, length) {
@@ -131,7 +132,8 @@ export function markerNumber(stop, selectedSeries, lapLength) {
   if (stop.distance !== undefined) return String(Math.ceil(stop.distance / lapLength));
   const numbers = stop.kilometers || [...new Set([...stop.finishes, ...stop.starts])].sort((a, b) => a - b);
   const number = !stop.kilometers && numbers.includes(selectedSeries) ? selectedSeries : numbers[0];
-  return String(number) + (numbers.length > 1 ? '+' : '');
+  const label = stop.kilometers && !Number.isInteger(numbers.at(-1)) ? 'M' : String(number);
+  return label + (numbers.length > 1 ? '+' : '');
 }
 
 export function groupKilometerStops(stops, lapLength) {

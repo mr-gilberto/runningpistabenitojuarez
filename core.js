@@ -141,11 +141,11 @@ function calculateSession(plan, { walkAt, walkLimit = 0 } = {}) {
 }
 
 export function kilometerStops(start, length, direction, totalDistance) {
-  return Array.from({ length: Math.floor(totalDistance / 1000) }, (_, index) => ({
-    kilometer: index + 1,
-    travel: (index + 1) * 1000,
-    station: mod(start + direction * (index + 1) * 1000, length),
-  }));
+  // Always include the finish, even when the last kilometer is incomplete.
+  return Array.from({ length: Math.ceil(totalDistance / 1000) }, (_, index) => {
+    const travel = Math.min(totalDistance, (index + 1) * 1000);
+    return { kilometer: +(travel / 1000).toFixed(4), travel, station: mod(start + direction * travel, length) };
+  });
 }
 
 function signedGap(distance, length) {

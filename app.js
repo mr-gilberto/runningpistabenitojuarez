@@ -1,12 +1,12 @@
 import { createApp, defineAsyncComponent, computed, nextTick, onMounted, onUnmounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
 import { formatMeters, formatTime, formatTrackDistance } from './core.js';
 import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint, initialFromRunStart } from './map.js';
-import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=time-units';
-import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=time-units';
+import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=km-input';
+import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=km-input';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
 import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints, stepPicker } from './value-picker.js?v=shared-picker';
-import { usePlanner } from './planner.js?v=km-table';
-import { favoritesKey } from './persistence.js?v=times';
+import { usePlanner } from './planner.js?v=km-edit';
+import { favoritesKey } from './persistence.js?v=km-laps';
 import { useAnalytics } from './site-usage.js?v=times';
 
 const $ = id => document.getElementById(id);
@@ -191,14 +191,14 @@ function useValuePicker(planner) {
       $('picker-number').select();
     }
   }
-  async function openPicker(kind, field, { apply, validate, list } = {}) {
+  async function openPicker(kind, field, { apply, validate, list, wheelsFirst = false } = {}) {
     if (field.result) return;
     const adjustments = field.adjustments ?? [-1, 1].map(sign => kind === 'meters'
       ? { change: sign * 50, label: '50 m' } : { change: sign, label: '1' });
     picker.value = { kind, label: field.label, unit: field.unit, original: String(field.value), adjustments, apply, validate, list };
     text.value = picker.value.original;
     prepareWheels();
-    manual.value = preferManual || !canScroll.value || !(value.value > 0);
+    manual.value = (!wheelsFirst && preferManual) || !canScroll.value || !(value.value > 0);
     await nextTick();
     $('value-dialog').showModal();
     if (manual.value) {
@@ -418,7 +418,13 @@ function setup() {
       chooseRun(runs.includes(selected.value + 1) ? selected.value + 1 : runs[0]);
     } else if (stop.travel !== undefined) {
       pause();
-      progress.value = stop.kilometers?.includes(nextKilometer.value) ? nextKilometer.value * 1000 : stop.travel;
+      const points = stop.kilometers;
+      const last = points.at(-1);
+      // A partial finish can coincide with an earlier kilometer on the same lane.
+      const current = points.indexOf(nextKilometer.value);
+      const target = activePoint.value === key && current >= 0 ? points[(current + 1) % points.length]
+        : !Number.isInteger(last) ? last : points[Math.max(0, current)];
+      progress.value = +(target * 1000).toFixed(1);
     }
     activePoint.value = key;
     nextTick(() => {
@@ -438,7 +444,11 @@ function setup() {
 
   const progress = ref(0);
   const playing = ref(false);
-  const nextKilometer = computed(() => km.value ? Math.max(1, Math.ceil(progress.value / 1000)) : 0);
+  const nextKilometer = computed(() => {
+    if (!km.value) return 0;
+    const next = Math.max(1, Math.ceil(progress.value / 1000));
+    return Math.min(+(prefs.value.kilometers / 1000).toFixed(4), next);
+  });
   const previewMeters = computed(() => {
     if (!progress.value || !planner.validTime.value) return null;
     if (km.value) return progress.value;
@@ -697,7 +707,7 @@ function setup() {
 }
 
 const raceTool = defineAsyncComponent({
-  loader: () => import('./race-planner.js?v=guia-practica'),
+  loader: () => import('./race-planner.js?v=km-input'),
   loadingComponent: { template: '<p class="panel pace-tool" role="status">Cargando fórmulas…</p>' },
   errorComponent: { template: '<p class="panel pace-tool" role="alert">No se pudieron cargar las fórmulas. Recarga la página.</p>' },
 });

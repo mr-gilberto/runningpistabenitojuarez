@@ -1,7 +1,7 @@
 import { DEFAULT_PLAN, LAP_LENGTHS, validatePlan } from './core.js';
 import { defaultCalibration, upgradeDefaultAnchors, upgradeOffsetStart, validateAnchors } from './map.js';
-import { readPreferences } from './preferences.js?v=times';
-import { readWorkout, workoutKey } from './recent-workouts.js?v=times';
+import { readPreferences } from './preferences.js?v=km-laps';
+import { readWorkout, workoutKey } from './recent-workouts.js?v=km-laps';
 import { PACE_TABLES } from './pace-tables.js';
 
 export const storageKey = 'pista-bj-session-v1';

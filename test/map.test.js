@@ -351,7 +351,19 @@ test('kilometer endpoints account for lane, start and direction', () => {
   assert.deepEqual(kilometerStops(0, 357, 1, 5000).map(stop => stop.station), [286, 215, 144, 73, 2]);
   assert.deepEqual(kilometerStops(0, 357, -1, 5000).map(stop => stop.station), [71, 142, 213, 284, 355]);
   assert.deepEqual(kilometerStops(50, 350, 1, 2000).map(stop => stop.station), [0, 300]);
-  assert.equal(kilometerStops(0, 357, 1, 999).length, 0);
+  assert.deepEqual(kilometerStops(0, 357, 1, 999), [{ kilometer: 0.999, station: 285, travel: 999 }]);
+});
+
+test('fractional kilometer finishes retain the exact distance and clock', () => {
+  const stops = kilometerStops(0, 350, 1, 7500);
+  assert.equal(stops.length, 8);
+  assert.deepEqual(stops.at(-1), { kilometer: 7.5, travel: 7500, station: 150 });
+  const finish = groupKilometerStops(stops, 350).find(stop => stop.kilometers.includes(7.5));
+  assert.deepEqual(finish.kilometers, [4, 7.5]);
+  assert.equal(markerNumber(finish, 1, 350), 'M+');
+  assert.equal(markerNumber(groupKilometerStops(stops.slice(-1), 350)[0], 1, 350), 'M');
+  assert.deepEqual(kilometerLabel(7.5, 350, 300, true), { title: 'Meta · 7.5 km', lines: ['21 vueltas + 150 m', 'Tiempo 37 min 30 s'] });
+  assert.equal(kilometerStops(0, 357, 1, 21097.5).at(-1).kilometer, 21.0975);
 });
 
 test('kilometer labels show the correct clock and lap count even at a shared station', () => {
