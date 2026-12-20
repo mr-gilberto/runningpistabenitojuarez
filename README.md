@@ -52,6 +52,28 @@ La calculadora muestra los resultados de tiempo y ritmo al segundo más cercano.
 
 **Calcular pace** en Entrenamiento carga la distancia y el tiempo de una repetición. En la vista por kilómetro carga el recorrido completo. El cálculo deja intacto el entrenamiento. Al abrir la pestaña **Pace** recuperas tu último cálculo. Al compartirlo, el enlace incluye únicamente los datos de la calculadora.
 
+### Proyectar tiempos de carrera
+
+En **Tiempos**, escribe la distancia de una carrera y tu tiempo o ritmo. La otra cifra, tu meta y la tabla cambian mientras escribes, ajustas los botones o mueves las ruedas. No hace falta confirmar. Por ejemplo, 5 km en 25:00 equivalen a 5:00 min/km. Para 10 km, McMillan estima 51:55, Daniels 51:53 y Riegel 52:07.
+
+Al cambiar la distancia se conserva el último dato editado, tiempo o ritmo. Los atajos cambian la distancia de tu marca. Para elegir la meta, escribe los kilómetros o toca una distancia de la tabla. Abre **Ver las 38 distancias** para fijar otras pruebas con la estrella. Todas las distancias se expresan en km. Los atajos 21K y 42K usan 21.0975 y 42.195 km.
+
+- **McMillan** es el método inicial. Muestra velocidad crítica, umbral de lactato, ritmo de VO₂ máx., rodajes, fondo, tempo y doble umbral. En **Intervalos**, compara los tiempos y ritmos de crucero, velocidad y sprint. Cambia entre **Fondista** y **Velocista** para ver los dos perfiles de velocidad y sprint.
+- **Daniels** calcula el VDOT y busca el tiempo equivalente para cada distancia. En **Opciones de cálculo** también aparece la proyección original a velocidad constante del 100 % del VDOT. Puedes introducir otro VDOT para consultar sus ritmos de entrenamiento. Deja el campo vacío para seguir tu marca.
+- **Riegel** usa el tiempo de partida multiplicado por la razón entre distancias elevada a 1.06. Solo estima tiempos y ritmos de carrera.
+
+**Frecuencia cardiaca** compara zonas por frecuencia máxima y de reserva. Escribe la edad y el pulso en reposo. Si dejas vacía la máxima, se usa el promedio de ocho fórmulas. **Convertir ritmo y velocidad** usa el ritmo de tu marca o el valor que introduzcas en min/km, km/h, min/mi o mph. Los ritmos estimados se muestran en min/km salvo que elijas min/mi en **Opciones de cálculo**.
+
+El navegador conserva la última marca válida, la meta y el método. **Guardar** añade la proyección a Favoritos. El enlace comparte la marca, la meta y el método. Los datos de pulso, las preferencias de presentación, las distancias fijadas, el VDOT manual y el conversor se guardan aparte y quedan fuera del historial, favoritos y enlaces.
+
+#### Fórmulas y límites
+
+La biblioteca local en `vendor/running-formulas/` se carga al abrir **Tiempos**. Usa JavaScript nativo y datos estáticos. No requiere Python, un servidor MCP, cuentas ni servicios de cálculo.
+
+- La aproximación independiente de McMillan usa por defecto los [factores de RunCalc](https://github.com/jrc-exp/runcalc/blob/052fe7e5582c219b88fb779f2dbb4b8d30b76a8d/app/model-data.ts) normalizados a 5 km. Para otras distancias se ajusta la prueba más cercana con Riegel.
+- **Opciones de cálculo** permite cambiar a **Modelo por distancia**. Usa los polinomios de [running-formulas-mcp](https://github.com/st3v/running-formulas-mcp/tree/e5c2ee2323a53716adfe1af438b2aa7e90ddf5f8/src/running_formulas_mcp/formulas) para 34 marcas de referencia. `models.js` contiene los coeficientes numéricos de `mcmillan.pkl`. La [licencia MIT](vendor/running-formulas/LICENSE) cubre esas fórmulas y datos.
+- La marca admite de 0.4 a 160.9344 km y ritmos de 1:00 a 20:00 min/km. La meta admite desde 0.1 km. Las proyecciones son estimaciones. La app omite rangos invertidos, valores no positivos y proyecciones polinómicas que difieren por más de un factor de dos de la estimación por equivalencias.
+
 ### Otras vistas
 
 En **Entrenamiento**, elige **Por km** para planear una carrera continua al mismo ritmo. La tabla se calcula desde la salida hasta el final de la distancia elegida.
@@ -204,6 +226,7 @@ Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kil
 La app usa una separación básica de modelo, vista y modelo de vista.
 
 - `route-optimizer.js` compara patrones de caminata sin depender de Vue ni del navegador. `core.js` construye la sesión y calcula los parciales. `map.js` y `playback.js` calculan posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo. `value-picker.js` convierte los valores entre las ruedas y la entrada manual.
+- `race-calculator.js` valida la marca y formatea los resultados. `race-planner.js` conecta la biblioteca de fórmulas con los controles de Tiempos.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
 - `site-usage.js` conecta las vistas y acciones de la interfaz con Google Analytics 4 (GA4).
 - `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.
@@ -254,7 +277,7 @@ Sitio: https://mr-gilberto.github.io/runningpistabenitojuarez/
 
 La propiedad [Pista BJ](https://analytics.google.com/analytics/web/#/a8107511p571005576/reports/intelligenthome) usa el flujo web `G-BTNKDZF30F`. La etiqueta de Google `GTM-MV5QHGDF` solo se carga en el sitio de GitHub Pages indicado arriba. Para desactivar la medición, deja vacío `TAG_ID` en `site-usage.js` y publica los cambios.
 
-La app envía un evento `page_view` al abrirse y otro al cambiar de pestaña. En GA4, usa el título de página para distinguir Entrenamiento, Por kilómetro, Ritmos y Pace. La medición mejorada está desactivada para evitar [vistas duplicadas](https://developers.google.com/analytics/devguides/collection/ga4/views) cuando la app actualiza el historial del navegador.
+La app envía un evento `page_view` al abrirse y otro al cambiar de pestaña. En GA4, usa el título de página para distinguir Entrenamiento, Por kilómetro, Ritmos, Pace y Tiempos. La medición mejorada está desactivada para evitar [vistas duplicadas](https://developers.google.com/analytics/devguides/collection/ga4/views) cuando la app actualiza el historial del navegador.
 
 Los eventos `view_map` y `view_splits` registran el uso de los accesos al mapa y los parciales. `start_simulation` cuenta cada inicio desde cero y `share` registra una copia exitosa al portapapeles. La app envía la URL base del sitio y omite los parámetros y el fragmento que contiene el entrenamiento compartido.
 

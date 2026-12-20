@@ -2,10 +2,11 @@ import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
 import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, formatMeters, formatSeconds, formatTime, formatTrackDistance, lapSplits, lookupTarget, mod, stepTarget } from './core.js';
 import { adjacentStation, cornerStations, defaultCalibration, describeTrackPoint, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
+import { exampleRace, methods, readRace } from './race-calculator.js';
 import { calculatePace, paceClock, paceFields, paceFieldError, paceResult, stepPaceField } from './pace-calculator.js?v=pace-tabs';
-import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs } from './preferences.js?v=pace-tabs';
-import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js?v=pace-tabs';
-import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js?v=pace-tabs';
+import { readPreferences, DISTANCE_GROUPS, MAX_LAPS, trainingInputs } from './preferences.js?v=times';
+import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js?v=times';
+import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js?v=times';
 
 const countSliderMax = 30;
 
@@ -35,7 +36,27 @@ export function usePlanner(browser, notify) {
   const prefs = computed(() => state.preferences);
   const paces = computed(() => prefs.value.view === 'paces');
   const calculator = computed(() => prefs.value.view === 'pace');
-  const onTrack = computed(() => !calculator.value && !paces.value);
+  const times = computed(() => prefs.value.view === 'times');
+  const onTrack = computed(() => !calculator.value && !paces.value && !times.value);
+  const raceDraft = ref(null);
+  const raceForm = computed(() => raceDraft.value ?? prefs.value.race ?? exampleRace);
+
+  function editRace(patch, action = 'draft') {
+    const form = { ...raceForm.value, ...patch };
+    const entry = readRace(form);
+    raceDraft.value = action === 'draft' || !entry ? form : null;
+    if (entry) prefs.value.race = entry;
+    else if (Object.hasOwn(methods, patch.method)) {
+      prefs.value.race = { ...prefs.value.race, method: patch.method };
+    } else return;
+    save(action);
+  }
+
+  function finishRace() {
+    if (!raceDraft.value || !readRace(raceDraft.value)) return;
+    raceDraft.value = null;
+    save();
+  }
   const paceDraft = ref(null);
   function resetPaceDraft() {
     paceDraft.value = null;
@@ -174,6 +195,7 @@ export function usePlanner(browser, notify) {
   function restore(data) {
     lastLaps = undefined;
     Object.assign(state, data);
+    raceDraft.value = null;
     resetPaceDraft();
     const { distance, distanceCount } = prefs.value;
     Object.assign(draft, { distance, count: distanceCount, editing: '', error: '' });
@@ -208,6 +230,7 @@ export function usePlanner(browser, notify) {
     return { entry, title: 'Tabla de ritmos', details: '10 km en ' + profile.time, target: profile.pace + '/km' };
   }));
   const currentFavorite = computed(() => {
+    if (times.value) return readRace(raceForm.value);
     if (paces.value) return { view: 'paces', key: table.value.key };
     if (calculator.value) return calculation.value?.entry;
     return validTime.value ? workout(state) : null;
@@ -232,6 +255,17 @@ export function usePlanner(browser, notify) {
 
   function loadLink() {
     const params = new URLSearchParams(browser.location.hash.slice(1));
+    if (params.has('times')) {
+      const race = readRace({ ...Object.fromEntries(params), detailed: params.get('detailed') === 'true' });
+      if (!race) {
+        notify('El enlace de tiempos no es válido.');
+        return false;
+      }
+      raceDraft.value = null;
+      Object.assign(prefs.value, { view: 'times', race });
+      past.value = history.update(race, 'switch');
+      return true;
+    }
     if (params.has('pace')) {
       const result = calculatePace({ ...Object.fromEntries(params), mode: params.get('solve') });
       if (!result) {
@@ -251,7 +285,9 @@ export function usePlanner(browser, notify) {
     const shared = params.get('session');
     if (!shared) return false;
     try {
-      restore(readPackage(shared));
+      const data = readPackage(shared);
+      if (prefs.value.race && data.preferences.view !== 'times') data.preferences.race = prefs.value.race;
+      restore(data);
       if (!paces.value) past.value = history.update(workout(state), 'switch');
       notify('Vista compartida cargada.');
       return true;
@@ -270,6 +306,10 @@ export function usePlanner(browser, notify) {
   function shareParams() {
     if (paces.value) return new URLSearchParams({ ritmos: table.value.key });
     history.settle();
+    if (times.value) {
+      const { view, ...fields } = currentFavorite.value;
+      return new URLSearchParams({ times: 1, ...fields });
+    }
     if (calculator.value) {
       const { mode, derived, distance, time, pace } = calculation.value.entry;
       return new URLSearchParams({ solve: mode, ...(derived && { derived }), distance, time, pace });
@@ -279,6 +319,7 @@ export function usePlanner(browser, notify) {
     if (prefs.value.laps) Object.assign(data.preferences, trainingInputs(prefs.value, state.plan.lane));
     delete data.preferences.customDistances;
     delete data.preferences.calculation;
+    delete data.preferences.race;
     return new URLSearchParams({ session: JSON.stringify(data) });
   }
 
@@ -293,6 +334,11 @@ export function usePlanner(browser, notify) {
   }
 
   function recall(entry) {
+    raceDraft.value = null;
+    if (entry.view === 'times') {
+      Object.assign(prefs.value, { view: 'times', race: entry });
+      return save('switch');
+    }
     if (entry.view === 'pace') {
       resetPaceDraft();
       Object.assign(prefs.value, { view: 'pace', calculation: entry });
@@ -495,6 +541,8 @@ export function usePlanner(browser, notify) {
   function changeView(view, fromTraining = false) {
     if (view === prefs.value.view) return;
     resetPaceDraft();
+    raceDraft.value = null;
+    if (view === 'times') prefs.value.race ??= { ...exampleRace };
     if (view === 'pace' && (fromTraining || !prefs.value.calculation)) {
       const { distance, seconds } = run.value;
       prefs.value.calculation = calculatePace({
@@ -523,6 +571,7 @@ export function usePlanner(browser, notify) {
     state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS,
     planDistance, planFinish, byLaps, maxLaps: MAX_LAPS, setLapMode, setLaps,
     shortcuts, distanceGroups: DISTANCE_GROUPS, presets, custom, recent, meterOffset,
+    times, raceForm, editRace, finishRace, adjustments,
     paces, table, tables: PACE_TABLES, selectTable,
     calculator, onTrack, paceForm, paceFields, calculatorFields, calculation, calculationSummary, repetitionTime,
     editCalculation, finishCalculation, setCalculationField, adjustCalculation,

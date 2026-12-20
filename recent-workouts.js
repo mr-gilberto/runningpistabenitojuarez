@@ -1,5 +1,6 @@
 import { LAP_LENGTHS, formatMeters, formatDuration, formatTime, parsePace, validateTarget } from './core.js';
-import { readPreferences, trainingInputs } from './preferences.js?v=pace-tabs';
+import { readPreferences, trainingInputs } from './preferences.js?v=times';
+import { methods, racePace, raceTime, raceValues, readRace } from './race-calculator.js';
 import { calculatePace, paceResult } from './pace-calculator.js?v=pace-tabs';
 
 const LIMIT = 8;
@@ -10,6 +11,7 @@ const EDIT_PAUSE = 2500;
 export function workout({ plan, preferences }) {
   const { view, kilometers, lookup, walkMode, walkLimit } = preferences;
   const inputs = trainingInputs(preferences, plan.lane);
+  if (view === 'times') return preferences.race;
   if (view === 'pace') return preferences.calculation;
   const target = lookup ?? plan.target;
   const entry = {
@@ -29,6 +31,7 @@ export function workout({ plan, preferences }) {
 export function readWorkout(value) {
   try {
     const { lane, start, view, distance, distanceCount, kilometers } = value;
+    if (view === 'times') return readRace(value);
     if (view === 'pace') return calculatePace(value)?.entry;
     if (!Number.isInteger(lane) || !Number.isFinite(start) || start < 0 || !(start < LAP_LENGTHS[lane])) return;
     const preferences = readPreferences({ ...value, lookup: validateTarget(value.lookup) });
@@ -58,6 +61,11 @@ export const workoutKey = entry => JSON.stringify(entry?.view === 'pace'
 export const sameWorkout = (a, b) => workoutKey(a) === workoutKey(b);
 
 export function describeWorkout(entry) {
+  if (entry.view === 'times') {
+    const { pace, time } = raceValues(entry);
+    return { entry, title: entry.distance + ' km', details: methods[entry.method] + ' · Meta de ' + entry.target + ' km',
+      target: raceTime(time), equivalent: racePace(pace) + ' min/km' };
+  }
   if (entry.view === 'pace') return {
     entry, title: entry.distance + ' km', details: 'Calculadora de pace',
     target: (entry.mode === 'pace' ? paceResult(entry) : entry.pace) + '/km',

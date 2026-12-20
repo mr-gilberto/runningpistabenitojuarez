@@ -1,0 +1,141 @@
+import { computed, reactive, ref, watch } from './vendor/vue.esm-browser.prod.js';
+import { convert, danielsTraining, distances, heartRate, predict } from './vendor/running-formulas/index.js';
+import { methods, racePace, raceTime, raceValues } from './race-calculator.js';
+import { paceFields, readField, stepPaceField } from './pace-calculator.js?v=pace-tabs';
+import { loadRaceOptions, persistRaceOptions } from './persistence.js?v=times';
+import { pickerColumns, pickerValue, wheelText } from './value-picker.js?v=mouse';
+
+const labels = {
+  recovery_jogs: 'Recuperación', easy_runs: 'Rodaje suave', long_runs: 'Fondo',
+  'steady-state_runs': 'Ritmo sostenido', double: 'Doble umbral', tempo_runs: 'Tempo',
+  tempo_intervals: 'Intervalos de tempo', cruise: 'Intervalos de crucero',
+  speed: 'Velocidad', sprint: 'Sprint', marathon: 'Maratón', threshold: 'Umbral',
+  interval: 'Intervalos', repetition: 'Repeticiones', CV: 'Velocidad crítica',
+  vLT: 'Umbral de lactato', vVO2: 'VO₂ máx.',
+};
+const groups = [
+  ['Resistencia', 'endurance', ['recovery_jogs', 'easy_runs', 'long_runs']],
+  ['Ritmos sostenidos', 'stamina', ['steady-state_runs', 'double', 'tempo_runs', 'tempo_intervals', 'cruise']],
+];
+const intervals = [
+  ['Crucero', 'stamina', [0.4, 0.6, 0.8, 1, 1.2]],
+  ['Velocidad', 'speed', [0.4, 0.6, 0.8, 1, 1.2, 1.6]],
+  ['Sprint', 'sprint', [0.1, 0.2, 0.3, 0.4, 0.6]],
+];
+const markDistances = distances.filter(km => km >= 0.4);
+const popular = [1, 1.609344, 5, 10, 21.0975, 42.195];
+const initialPins = [0.4, 3, 15];
+const units = { pace: 'min/km', kmh: 'km/h', mile: 'min/mi', mph: 'mph' };
+
+function decimal(text) {
+  return /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text) ? Number(text.replace(',', '.')) : NaN;
+}
+
+function localOptions() {
+  const saved = loadRaceOptions(window);
+  const options = reactive({
+    pins: Array.isArray(saved?.pins) ? distances.filter(d => saved.pins.includes(d) && !popular.includes(d)) : [...initialPins],
+    profile: saved?.profile === 'speedster' ? 'speedster' : 'endurance_monster',
+    age: '', rest: '', max: '', unit: 'pace', amount: '', score: '', imperial: saved?.imperial === true,
+  });
+  for (const key of ['age', 'rest', 'max', 'amount', 'score']) {
+    if (typeof saved?.[key] === 'string') options[key] = saved[key].slice(0, 12);
+  }
+  if (typeof saved?.unit === 'string' && Object.hasOwn(units, saved.unit)) options.unit = saved.unit;
+  options.sourceUnit = typeof saved?.sourceUnit === 'string' && Object.hasOwn(units, saved.sourceUnit) ? saved.sourceUnit : options.unit;
+  watch(options, () => persistRaceOptions(window, options));
+  return options;
+}
+
+export default {
+  template: '#race-tool',
+  props: ['form', 'edit', 'finish', 'adjustments'],
+  setup(props) {
+    const options = localOptions();
+    const values = computed(() => raceValues(props.form));
+    const result = computed(() => {
+      const { distance, time, target, error, targetError } = values.value;
+      return error ? null : predict(props.form.method, distance, time, targetError ? distance : target, props.form.detailed);
+    });
+    const goal = computed(() => values.value.targetError ? null : result.value?.goal);
+    const all = ref(false);
+    const rows = computed(() => (result.value?.races ?? []).filter(({ distance }) =>
+      all.value || popular.includes(distance) || options.pins.includes(distance) || distance === values.value.distance));
+    function pin(km) {
+      if (options.pins.includes(km)) options.pins = options.pins.filter(n => n !== km);
+      else options.pins.push(km);
+    }
+    const fields = computed(() => ['time', 'pace'].map(id => {
+      const field = paceFields.find(item => item.id === id);
+      const text = id === 'time' ? raceTime(values.value.time) : racePace(values.value.pace);
+      const value = props.form.input === id ? props.form.value : text === '—' ? '' : text;
+      return {
+        ...field, value, label: id === 'time' ? 'Tiempo' : 'Ritmo',
+        unit: id === 'time' && value.split(':').length < 3 ? 'min:seg' : field.unit,
+        adjustments: props.adjustments(field.steps, delta => stepPaceField(id, value, delta) !== null),
+      };
+    }));
+    const wheel = ref('');
+    const columns = ref([]);
+    function toggleWheel(field) {
+      wheel.value = wheel.value === field.id ? '' : field.id;
+      columns.value = pickerColumns(field.id, pickerValue(field.id, field.value));
+    }
+    function pick(column, number) {
+      column.part = number;
+      props.edit({ input: wheel.value, value: wheelText(wheel.value, columns.value) }, 'step');
+    }
+    function adjust(id, delta) {
+      const current = fields.value.find(field => field.id === id);
+      const value = stepPaceField(id, current.value, delta);
+      if (value !== null) props.edit({ input: id, value }, 'step');
+    }
+    function distanceChange(key, distance) {
+      wheel.value = '';
+      const patch = { [key]: String(distance) };
+      if (key === 'distance' && distance === values.value.target && !values.value.error) {
+        patch.target = props.form.distance;
+      }
+      props.edit(patch, 'preset');
+    }
+    watch(() => props.form.distance, () => { wheel.value = ''; });
+    watch(() => props.form.value, () => {
+      if (wheel.value && props.form.input !== wheel.value) wheel.value = '';
+    });
+    const training = computed(() => {
+      if (props.form.method !== 'daniels' || !options.score) return result.value?.training ?? {};
+      const score = decimal(options.score);
+      return score > 0 && score <= 100 ? danielsTraining(score) : {};
+    });
+    const paceUnit = computed(() => options.imperial ? units.mile : units.pace);
+    const showPace = n => racePace(options.imperial ? n * 1.609344 : n);
+    const range = (bounds, km) => bounds?.map(n => km ? raceTime(n * km) : showPace(n)).join(' – ') ?? '—';
+    function interval(type, km) {
+      const runner = type === 'stamina' ? 'cruise' : options.profile;
+      return training.value[[type, runner, km * 1000].join('/')];
+    }
+    const whole = text => /^\d{1,3}$/.test(text) ? Number(text) : NaN;
+    const heart = computed(() => heartRate(whole(options.age), whole(options.rest), options.max ? whole(options.max) : undefined));
+    const conversions = computed(() => {
+      const { sourceUnit, amount } = options;
+      if (!amount) return result.value && convert('pace', values.value.pace);
+      const value = ['pace', 'mile'].includes(sourceUnit) ? readField('pace', amount) : decimal(amount);
+      return convert(sourceUnit, value);
+    });
+    const converted = (unit, n) => ['pace', 'mile'].includes(unit) ? racePace(n) : String(+n.toFixed(3));
+    // Changing units alone must never turn a rounded display into a new input.
+    const conversionInput = computed({
+      get() {
+        if (!options.amount || options.sourceUnit === options.unit || !conversions.value) return options.amount;
+        return converted(options.unit, conversions.value[options.unit]);
+      },
+      set(value) {
+        options.sourceUnit = options.unit;
+        options.amount = value;
+      },
+    });
+    return { methods, labels, distances, markDistances, popular, options, values, result, goal, all, rows, pin, fields, adjust,
+      wheel, columns, toggleWheel, pick, distanceChange, training, groups, intervals, interval,
+      heart, conversions, converted, conversionInput, units, raceTime, showPace, paceUnit, range };
+  },
+};

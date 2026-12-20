@@ -1035,3 +1035,78 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .counters { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Race projections share the pace controls, tables and theme tokens. */
+.race-tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: var(--gap);
+  max-width: 1050px;
+  margin: var(--gap) auto;
+}
+.race-tool ~ .about-app { max-width: 1050px; }
+.race-tool .panel { overflow: hidden; }
+.race-inputs { padding: var(--pad) var(--pad) 0; }
+.race-inputs .solve-picker { margin-block: 16px; }
+.race-inputs .race-distances { margin-block: 8px 14px; }
+.race-inputs .race-distances button { min-height: 40px; }
+.race-inputs .picker-wheels { text-align: center; }
+.race-field { margin: 10px 0; }
+.race-field label { color: var(--ink); font-size: .95rem; font-weight: 650; }
+.race-field .pace-stepper { margin-top: 4px; }
+.race-field .heading button, .race-all { color: var(--emphasis); }
+.race-inputs > p { font-size: .8rem; }
+.race-goal {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--emphasis);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.race-goal span:last-child { text-align: right; }
+.race-goal strong { display: block; margin-top: 4px; font: 700 clamp(1.8rem, 8vw, 2.45rem)/1 Barlow, sans-serif; }
+.race-inputs details { margin-inline: calc(0px - var(--pad)); }
+.race-tool section > .heading { padding: 18px var(--pad); }
+.race-tool .heading > span { color: var(--emphasis); font-size: .85rem; font-weight: 650; }
+.race-tool :is(th, td) { padding-block: 12px; }
+.race-tool tbody th { white-space: normal; font-size: .84rem; color: var(--label); font-weight: 550; }
+.race-tool tbody td { font-weight: 620; }
+.race-tool small { color: var(--muted); margin-left: 4px; }
+.race-scroll { overflow: auto; max-height: min(60dvh, 504px); }
+.race-scroll:focus-visible { outline-offset: -3px; }
+.race-results :is(tbody th, td) { padding-block: 3px; }
+.race-results tbody th button { color: inherit; font-size: inherit; font-weight: inherit; }
+.race-results tr > :last-child { width: 44px; padding: 0 6px 0 0; }
+.race-tool .race-current, .race-current th { color: var(--emphasis); background: var(--tint); }
+.race-pin { width: 44px; }
+.race-pin[aria-pressed="true"] svg { fill: currentColor; color: var(--emphasis); }
+.race-all { width: 100%; margin-block: 6px 0; }
+.race-note { padding: 0 var(--pad) 16px; font-size: .8rem; }
+.race-training .training-mode { grid-template-columns: repeat(2, 1fr); margin: 0 var(--pad) 14px; }
+.race-training details, .race-extra details { border-top: 1px solid var(--line); }
+.race-training .race-group { background: var(--inset); font-weight: 650; }
+.race-score { grid-template-columns: auto 96px; align-items: center; margin: 0 var(--pad) 10px; }
+.race-hr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.race-extra > summary { color: var(--ink); font-size: 1rem; font-weight: 650; }
+@media (max-width: 900px) {
+  .race-tool { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 500px) {
+  .race-tool h2 { font-size: 1.03rem; }
+  .race-tool tbody th, .race-tool table { font-size: .79rem; }
+  .race-inputs .solve-picker { margin-block: 12px; }
+  .race-inputs .pair { gap: 8px; }
+  .race-inputs .pair input, .race-hr input { padding-inline: 7px; font-size: 1rem; }
+  .race-extra .race-hr label { font-size: .75rem; }
+  .race-results tr > :last-child { width: 42px; padding-right: 2px; }
+  .race-pin { width: 40px; }
+}
+@media (max-width: 374px) {
+  .race-tool tbody th, .race-tool table, .race-tool thead th { font-size: .72rem; }
+  .race-tool :is(td, th):not(:first-child, :last-child) { padding-inline: 3px; }
+}

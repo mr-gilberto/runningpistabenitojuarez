@@ -1,13 +1,13 @@
-import { createApp, computed, nextTick, onMounted, onUnmounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
+import { createApp, defineAsyncComponent, computed, nextTick, onMounted, onUnmounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
 import { formatMeters, formatTime, formatTrackDistance } from './core.js';
 import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint, initialFromRunStart } from './map.js';
 import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=time-units';
 import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=time-units';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
 import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints, stepPicker } from './value-picker.js?v=mouse';
-import { usePlanner } from './planner.js?v=training-km';
-import { favoritesKey } from './persistence.js?v=pace-tabs';
-import { useAnalytics } from './site-usage.js?v=ccb627e';
+import { usePlanner } from './planner.js?v=times';
+import { favoritesKey } from './persistence.js?v=times';
+import { useAnalytics } from './site-usage.js?v=times';
 
 const $ = id => document.getElementById(id);
 
@@ -246,7 +246,7 @@ function setup() {
       await navigator.clipboard.writeText(url.href);
       trackEvent('share');
       shareUrl.value = '';
-      notify(paces.value ? 'Enlace a la tabla de ritmos copiado.' : calculator.value
+      notify(planner.times.value ? 'Enlace a la proyección copiado.' : paces.value ? 'Enlace a la tabla de ritmos copiado.' : calculator.value
         ? 'Enlace al cálculo de pace copiado.' : 'Enlace copiado. Incluye el recorrido y el ritmo.');
     } catch {
       shareUrl.value = url.href;
@@ -515,8 +515,8 @@ function setup() {
       $('track-map').setAttribute('viewBox', '0 0 1148 1393');
     }
   });
-  watch(calculator, () => window.scrollTo(0, 0));
-  watch([state, planner.paceForm], () => { shareUrl.value = ''; });
+  watch([calculator, planner.times], () => window.scrollTo(0, 0));
+  watch([state, planner.paceForm, planner.raceForm], () => { shareUrl.value = ''; });
 
   function startCalibration() {
     const distance = anchorDistance.value;
@@ -693,7 +693,13 @@ function setup() {
   };
 }
 
-createApp({ setup }).component('number-wheel', {
+const raceTool = defineAsyncComponent({
+  loader: () => import('./race-planner.js'),
+  loadingComponent: { template: '<p class="panel pace-tool" role="status">Cargando fórmulas…</p>' },
+  errorComponent: { template: '<p class="panel pace-tool" role="alert">No se pudieron cargar las fórmulas. Recarga la página.</p>' },
+});
+
+createApp({ setup }).component('race-tool', raceTool).component('number-wheel', {
   template: '#number-wheel', props: ['column'], emits: ['pick'], setup: useNumberWheel,
 }).component('step-buttons', {
   template: '#step-buttons', props: ['field', 'adjust'], setup: useStepButtons,
