@@ -240,7 +240,7 @@ nav button:hover:not(:disabled) { background: transparent; color: var(--emphasis
 .pace-tool ~ .about-app { max-width: 560px; }
 .pace-reference ~ .about-app { max-width: 1050px; }
 .training { grid-area: training; padding: var(--pad); container-type: inline-size; }
-#training-title:focus, #splits-title:focus { outline: none; }
+#training-title:focus, #splits-title:focus, #pista:focus { outline: none; }
 .heading, h2 { display: flex; align-items: center; }
 .heading { justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .heading .text-button { margin-block: -8px; }
@@ -341,7 +341,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 2px s
 [aria-pressed="true"] .switch::after { transform: translateX(12px); }
 .km-hint { margin-top: 16px; }
 
-.edit-plan { display: none; }
+.jump-map, .edit-plan { display: none; }
 .metrics { grid-area: metrics; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 21px 0 22px; }
 .metrics > div { display: grid; min-width: 0; align-content: start; gap: 7px; padding: 0 12%; }
 .metrics > div + div { border-left: 1px solid var(--line); }
@@ -723,11 +723,49 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .brand { width: min(146px, 100%); }
   .workspace { grid-template-columns: minmax(0,1fr); grid-template-areas: "training" "metrics" "map" "splits"; grid-template-rows: auto; margin-top: 20px; }
 
+  .training > .heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: -10px calc(-1 * var(--pad)) 0;
+    padding: 6px var(--pad);
+    background: var(--surface);
+    border-radius: var(--corner) var(--corner) 0 0;
+    gap: 6px;
+  }
+  .training :is(button, input, select) { scroll-margin-top: 62px; }
+  .training .reset { margin-right: 0; }
+  .jump-map, .workspace:not(.map-expanded) .edit-plan {
+    display: inline-flex;
+    gap: 4px;
+    height: 44px;
+    background: var(--tint);
+    color: var(--emphasis);
+    border: 0;
+    font-size: .8125rem;
+    font-weight: 650;
+    padding: 0 11px;
+  }
+  .jump-map svg { width: 16px; height: 16px; }
+  @container (width < 29rem) {
+    .training .reset { width: 44px; }
+    .training .reset span { display: none; }
+  }
+  @container (width < 23rem) {
+    .training > .heading { gap: 2px; }
+    .training .heading .favorite-toggle { width: 44px; }
+    .training .favorite-toggle span { position: absolute; clip-path: inset(50%); }
+    .jump-map { padding-inline: 9px; }
+  }
+  @container (width < 18rem) {
+    #training-title svg { display: none; }
+  }
+
   .workspace.map-expanded > :not(.map-stage) { display: block; }
   .workspace.map-expanded > .metrics { display: grid; }
   .map-expanded #track-map { height: min(78vh, 135vw); }
-  .workspace:not(.map-expanded) .metrics { position: sticky; top: 0; z-index: 2; grid-template-columns: repeat(3, minmax(0,1fr)) 44px; align-items: center; }
-  .workspace:not(.map-expanded) .edit-plan { display: flex; flex-direction: column; gap: 3px; height: 44px; padding: 0; font-size: .69rem; border: 0; color: var(--label); background: transparent; }
+  .workspace:not(.map-expanded) .metrics { position: sticky; top: 0; z-index: 2; grid-template-columns: repeat(3, minmax(0,1fr)) 58px; align-items: center; }
+  .workspace:not(.map-expanded) .edit-plan { flex-direction: column; gap: 3px; padding: 0; font-size: .72rem; margin-right: 8px; }
   .metrics .edit-plan svg { display: block; width: 18px; height: 18px; }
   #splits-title { scroll-margin-top: 114px; }
   .workspace:has(.recent-bar) :is(#splits-title, .map-stage, #map-canvas, #track-map, .map-stage button, .map-stage select, .map-stage summary) { scroll-margin-top: 156px; }
@@ -739,6 +777,12 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .recent-bar { margin-top: 10px; }
   .map-stage:has(#map-settings[open]) { overflow: visible; }
   #track-map { height: min(100vw, 485px); }
+  .workspace:not(.map-expanded) #track-map { max-height: max(240px, 100svh - 148px); }
+  @media (orientation: portrait) {
+    .workspace:not(.map-expanded):has(.recent-bar) #lap-guide ~ #map-canvas #track-map {
+      max-height: max(280px, 100svh - 284px);
+    }
+  }
   .route-summary { padding-block: 12px; }
   .route-summary p { line-height: 1.4; }
   .metrics > div { padding-inline: 10%; text-align: left; }

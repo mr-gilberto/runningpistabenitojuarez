@@ -120,9 +120,27 @@ function setup() {
     $('splits-title').focus({ preventScroll: true });
     $('splits-title').scrollIntoView({ block: 'start' });
   }
+  let trainingOffset = 0;
+  function jumpTo(id, top) {
+    $(id).focus({ preventScroll: true });
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollBy({ top, behavior: reduced ? 'instant' : 'smooth' });
+  }
+  function showMap() {
+    planner.settleWorkout();
+    trainingOffset = Math.max(0, -$('training').getBoundingClientRect().top);
+    const inset = $('metrics').offsetHeight + 8;
+    const stage = $('pista').getBoundingClientRect();
+    const track = $('track-map').getBoundingClientRect();
+    // On short screens prioritize the track over the instructions above it.
+    const offset = Math.min(track.top - inset, track.bottom - window.innerHeight + 8);
+    jumpTo('pista', Math.max(stage.top - inset, offset));
+  }
   function backToTraining() {
-    $('training-title').focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    const panel = $('training').getBoundingClientRect();
+    const offset = Math.min(trainingOffset, Math.max(0, panel.height - window.innerHeight));
+    jumpTo('training-title', panel.top + offset);
+    trainingOffset = 0;
   }
   const nextRun = computed(() => session.value.rows[selection.value]);
   const activePoint = ref('');
@@ -482,7 +500,7 @@ function setup() {
   return {
     ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatDuration, formatTime,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
-    laneBreakdown, backToTraining, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
+    laneBreakdown, backToTraining, showMap, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, previewTime, nextPass, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
     startCalibration, resetCalibration,
   };

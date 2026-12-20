@@ -36,7 +36,7 @@ La calculadora muestra los resultados de tiempo y ritmo al segundo más cercano.
 
 **Ritmos** ofrece dos tablas de referencia según tu marca de 10 km, de 40 o de 52–53 minutos. Cada una conserva los tiempos, los ritmos y las zonas de frecuencia cardiaca de su ficha. Consultarla deja intactos tus datos de la calculadora. Al compartir desde esta pestaña, el enlace lleva solo la referencia elegida.
 
-En celular, **Parciales** junto al objetivo lleva a la tabla. El resumen permanece visible al desplazarte y **Editar** regresa a los controles.
+En celular, toca **Mapa** en el encabezado de los controles para ver la pista. El resumen permanece visible al desplazarte. Toca **Editar** para regresar a los campos, corrige el dato y pulsa **Mapa** para ver el cambio. **Parciales** junto al objetivo lleva a la tabla.
 
 ### Volver a un cálculo
 

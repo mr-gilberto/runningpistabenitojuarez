@@ -173,17 +173,20 @@
         </div>
       </section>
       <div v-show="onTrack" class="workspace" :class="{ 'map-expanded': expanded }">
-        <section class="panel training" aria-labelledby="training-title">
+        <section class="panel training" id="training" aria-labelledby="training-title">
           <div class="heading">
             <h2 id="training-title" tabindex="-1">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
               {{ km ? 'Por kilómetro' : 'Entrenamiento' }}
             </h2>
             <button class="text-button favorite-toggle" :aria-pressed="favorited" :disabled="!validTime" :title="favorited ? 'Quitar de Favoritos' : 'Guardar en Favoritos'" @click="changeFavorite()">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>{{ favorited ? 'Guardado' : 'Guardar' }}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg><span>{{ favorited ? 'Guardado' : 'Guardar' }}</span>
             </button>
             <button v-if="!km" class="text-button reset" @click="resetPlan" aria-label="Restablecer entrenamiento" title="Restablecer el ejemplo de 2 × 1 km sin borrar tus referencias">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2.1 8"/></svg><span>Restablecer</span>
+            </button>
+            <button class="jump-map" aria-label="Ver mapa" aria-controls="pista" :disabled="!km && !validRoute" @click="showMap">
+              Mapa<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg>
             </button>
           </div>
           <fieldset class="map-options" aria-label="Carril y metros por vuelta">
@@ -322,7 +325,7 @@
           <p v-if="km" class="km-hint">Usas el mismo ritmo que en Entrenamiento. Toca una marca en la pista para ver dónde termina ese kilómetro.</p>
         </section>
 
-        <section class="panel metrics" aria-label="Resumen del entrenamiento" aria-live="polite">
+        <section class="panel metrics" id="metrics" aria-label="Resumen del entrenamiento" aria-live="polite">
           <div>
             <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 1 0 0-6H6a3 3 0 1 1 0-6h10"/></svg>Distancia total</span>
             <strong>{{ km || validRoute ? formatMeters(totalMeters) : '—' }} <small>m</small></strong>
@@ -335,7 +338,7 @@
             <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.2 9a8.5 8.5 0 1 1-.1 6M12 8v4l3 1.5"/></svg>{{ shortRun ? 'Meta de ' + formatMeters(row.distance) + ' m' : 'Vuelta de ' + length + ' m' }}</span>
             <strong id="lap-time">{{ validTime ? formatTime(shortRun ? row.seconds : lapSeconds) : '—' }}</strong>
           </div>
-          <button class="edit-plan" aria-label="Editar entrenamiento" title="Volver a los controles" @click="backToTraining">
+          <button class="edit-plan" aria-label="Editar entrenamiento" aria-controls="training" title="Volver a los controles" @click="backToTraining">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Editar
           </button>
           <section v-if="recent.length" class="recent-bar" aria-label="Cálculos anteriores">
@@ -382,7 +385,7 @@
           </template>
         </section>
 
-        <section class="panel map-stage" id="pista" aria-label="Mapa de la pista">
+        <section class="panel map-stage" id="pista" aria-label="Mapa de la pista" tabindex="-1">
           <section id="lap-guide" class="lap-guide" aria-label="Repetición en el mapa" v-if="!km && prefs.distanceCount > 1 && validRoute">
             <div class="navigation">
               <button class="square" aria-label="Repetición anterior" :disabled="!selection" @click="chooseRun(selection - 1)">
