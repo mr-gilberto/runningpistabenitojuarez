@@ -169,3 +169,36 @@ test('short approaches preserve all repetitions and original running time across
     }
   }
 });
+
+test('nearest, initial and forward-only walks respect the same cap on every recovery', () => {
+  const start = 333.5;
+  const run = (walkMode, walkLimit, optimize = true) => buildDistanceSession(
+    { ...plan, lane: 0, start }, 200, 4, optimize, { walkMode, walkLimit });
+  const legs = session => session.rows.map(r => r.walkDistance ? r.walkDistance * r.walkDirection : 0);
+  assert.deepEqual(legs(run('nearest', 25)), [0, -25, -25, -25]);
+  assert.deepEqual(legs(run('origin', 150)), [0, 150, 150, 150]);
+  assert.deepEqual(legs(run('forward', 150)), [0, 150, 150, 150]);
+  assert.deepEqual(legs(run('origin', 149)), [0, 0, -50, 0]);
+  assert.deepEqual(legs(run('forward', 149)), [0, 0, 125, 0]);
+  for (const mode of ['nearest', 'origin', 'forward']) {
+    assert.equal(run(mode, 0).walk, null);
+    assert.equal(run(mode, 150, false).walk, null);
+    const session = run(mode, 150);
+    assert.equal(session.rows[0].start, start);
+    assert.equal(session.rows.at(-1).next, session.rows.at(-1).finish);
+    assert.equal(session.workDistance, 800);
+    assert.equal(session.targetSeconds, 240);
+    assert.equal(session.walk.distance, legs(session).reduce((sum, n) => sum + Math.abs(n), 0));
+  }
+  assert.throws(() => run('unknown', 150));
+});
+
+test('a calibrated opposite point changes the forward distance and can require more than half a lap', () => {
+  const run = walkLimit => buildDistanceSession({ ...plan, lane: 0, start: 302 }, 10, 2, true,
+    { walkMode: 'forward', oppositeOffset: 201.5, walkLimit });
+  assert.equal(run(191).walk, null);
+  const session = run(192);
+  assert.equal(session.walk.distance, 191.5);
+  assert.equal(session.rows[1].start, 153.5);
+  assert.equal(session.rows[1].finish, 163.5);
+});

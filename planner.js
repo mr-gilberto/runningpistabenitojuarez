@@ -1,14 +1,15 @@
 import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
 import { DEFAULT_PLAN, LAP_LENGTHS, buildDistanceSession, formatTime, lapSplits, lookupTarget, mod } from './core.js';
 import { cornerStations, defaultCalibration, mirroredStartOffset } from './map.js';
-import { readPreferences, QUICK_DISTANCES } from './preferences.js';
+import { PACE_TABLES } from './pace-tables.js';
+import { readPreferences, DISTANCE_GROUPS } from './preferences.js';
 import { persistSession, readPackage, storageKey } from './persistence.js';
 
 function example() {
   return {
     plan: { ...DEFAULT_PLAN, lane: 0 },
     calibration: defaultCalibration(),
-    preferences: readPreferences({ distance: 1000, lookup: lookupTarget('pace', '3:30') }),
+    preferences: readPreferences({ distance: 1000, distanceCount: 2, lookup: lookupTarget('pace', '3:30') }),
   };
 }
 
@@ -19,17 +20,30 @@ export function usePlanner(browser, notify) {
   const meterOffset = ref(0);
   let slideOrigin;
   const prefs = computed(() => state.preferences);
+  const paces = computed(() => prefs.value.view === 'paces');
+  const table = computed(() => PACE_TABLES[prefs.value.paceTable ?? 0]);
   const km = computed(() => prefs.value.view === 'km');
   const length = computed(() => LAP_LENGTHS[state.plan.lane]);
   const anchors = computed(() => state.calibration[state.plan.lane]);
   const corners = computed(() => cornerStations(state.plan.lane, length.value, anchors.value));
   const corner = computed(() => corners.value.indexOf(state.plan.start));
-  const session = computed(() => {
-    const { lookup, distance, distanceCount, optimize, walkLimit } = prefs.value;
-    const target = lookup ?? state.plan.target;
-    const oppositeOffset = mirroredStartOffset(state.plan.start, length.value, anchors.value);
-    return buildDistanceSession({ ...state.plan, target }, distance, distanceCount, optimize, { walkLimit, oppositeOffset });
+  const opposite = computed(() => mirroredStartOffset(state.plan.start, length.value, anchors.value));
+  const walkMode = computed(() => prefs.value.walkMode ?? 'nearest');
+  const walkMax = computed(() => {
+    const longestArc = Math.max(opposite.value, length.value - opposite.value);
+    if (walkMode.value === 'origin') return Math.ceil(length.value / 2);
+    return Math.ceil(walkMode.value === 'forward' ? longestArc : longestArc / 2);
   });
+  const walkLimit = computed(() => Math.min(prefs.value.walkLimit, walkMax.value));
+  const session = computed(() => {
+    const { lookup, distance, distanceCount, optimize } = prefs.value;
+    const target = lookup ?? state.plan.target;
+    return buildDistanceSession({ ...state.plan, target }, distance, distanceCount, optimize, {
+      walkMode: walkMode.value, walkLimit: walkLimit.value, oppositeOffset: opposite.value,
+    });
+  });
+  const blockedWalk = computed(() => session.value.rows.find(r => r.requestedWalk && !r.walkDistance));
+  const requiredLimit = computed(() => blockedWalk.value ? Math.ceil(Math.abs(blockedWalk.value.requestedWalk) - 1e-8) : 0);
   const row = computed(() => session.value.rows[0]);
   const countValid = computed(() => Number.isInteger(+draft.count) && +draft.count >= 1 && +draft.count <= 50);
   const distanceValid = computed(() => +draft.distance >= 1 && +draft.distance <= 10000 && Number.isInteger(+draft.distance * 10));
@@ -40,11 +54,15 @@ export function usePlanner(browser, notify) {
     const distance = prefs.value.kilometers;
     return { distance, seconds: distance * row.value.pace / 1000 };
   });
+  const runMeters = computed(() => run.value.distance);
   const totalMeters = computed(() => km.value ? run.value.distance : session.value.workDistance);
   const totalSeconds = computed(() => km.value ? run.value.seconds : session.value.targetSeconds);
   const lapSeconds = computed(() => row.value.seconds * length.value / row.value.distance);
-  const splits = computed(() => validTime.value ? lapSplits(run.value, length.value) : []);
-  const presets = computed(() => [...QUICK_DISTANCES.slice(0, 3), length.value, ...QUICK_DISTANCES.slice(3)]);
+  const shortRun = computed(() => !km.value && validRoute.value && row.value.distance < length.value);
+  const splitLength = computed(() => shortRun.value ? Math.min(100, row.value.distance) : length.value);
+  const splits = computed(() => validTime.value ? lapSplits(run.value, splitLength.value) : []);
+  const shortcuts = computed(() => DISTANCE_GROUPS.find(group => group.name === prefs.value.shortcuts) ?? DISTANCE_GROUPS[0]);
+  const presets = computed(() => [...shortcuts.value.meters, length.value].sort((a, b) => a - b));
   const recent = computed(() => prefs.value.customDistances.filter(d => !presets.value.includes(d) && d !== prefs.value.distance));
   const paceValue = computed(() => {
     if (draft.editing === 'pace') return draft.value;
@@ -68,7 +86,14 @@ export function usePlanner(browser, notify) {
   }
 
   function loadLink() {
-    const shared = new URLSearchParams(browser.location.hash.slice(1)).get('session');
+    const params = new URLSearchParams(browser.location.hash.slice(1));
+    const index = PACE_TABLES.findIndex(item => item.key === params.get('ritmos'));
+    if (index >= 0) {
+      if (!state.preferences) loadLocal();
+      Object.assign(prefs.value, { view: 'paces', paceTable: index });
+      return true;
+    }
+    const shared = params.get('session');
     if (!shared) return false;
     try {
       restore(readPackage(shared));
@@ -80,12 +105,12 @@ export function usePlanner(browser, notify) {
     }
   }
 
-  if (!loadLink()) {
+  function loadLocal() {
     try {
       const saved = browser.localStorage.getItem(storageKey);
       if (saved) {
         const data = readPackage(saved);
-        data.preferences.view = 'all';
+        if (data.preferences.view !== 'paces') data.preferences.view = 'all';
         restore(data);
       } else restore(example());
     } catch {
@@ -94,8 +119,14 @@ export function usePlanner(browser, notify) {
     }
   }
 
+  if (!loadLink()) loadLocal();
+
   function snapshot() {
     return { version: 1, ...state, preferences: readPreferences(prefs.value) };
+  }
+
+  function shareParams() {
+    return new URLSearchParams(paces.value ? { ritmos: table.value.key } : { session: JSON.stringify(snapshot()) });
   }
 
   function save() {
@@ -142,8 +173,11 @@ export function usePlanner(browser, notify) {
   }
 
   function stepDistance(direction, largeStep) {
-    const next = prefs.value.distance + direction * (largeStep ? 10 : 1);
-    setDistance(Math.min(10000, Math.max(1, +next.toFixed(1))));
+    adjustMeters(direction * (largeStep ? 10 : 1));
+  }
+
+  function adjustMeters(change) {
+    setDistance(Math.min(10000, Math.max(1, +(prefs.value.distance + change).toFixed(1))));
   }
 
   function slideMeters(offset) {
@@ -169,6 +203,23 @@ export function usePlanner(browser, notify) {
     }
   }
 
+  function selectTable(index) {
+    prefs.value.paceTable = index;
+    save();
+  }
+
+  function setWalkMode(mode) {
+    prefs.value.walkMode = mode;
+    prefs.value.walkLimit = walkLimit.value;
+    save();
+  }
+
+  function allowWalk() {
+    if (!blockedWalk.value) return;
+    prefs.value.walkLimit = requiredLimit.value;
+    save();
+  }
+
   function changeView(view) {
     if (view === prefs.value.view) return;
     // A seconds draft belongs to the repetition field, which is hidden in km mode.
@@ -184,8 +235,14 @@ export function usePlanner(browser, notify) {
   }
 
   return {
-    state, prefs, draft, km, length, anchors, corners, corner, session, row, countValid, distanceValid, validRoute,
-    validTime, totalMeters, totalSeconds, lapSeconds, splits, presets, recent, meterOffset, paceValue, secondsValue, editTarget, finishTarget, setCount,
-    setDistance, stepDistance, rememberDistance, slideMeters, finishSlide, changeView, chooseLane, setStart, resetPlan, snapshot, loadLink, save,
+    state, prefs, draft, km, length, anchors, corners, lanes: LAP_LENGTHS,
+    shortcuts, distanceGroups: DISTANCE_GROUPS, presets, recent, meterOffset,
+    paces, table, tables: PACE_TABLES, selectTable,
+    walkMode, walkMax, walkLimit, blockedWalk, requiredLimit, setWalkMode, allowWalk,
+    session, row, countValid, distanceValid, validRoute, validTime, shortRun, splitLength,
+    runMeters, totalMeters, totalSeconds, lapSeconds, splits, paceValue, secondsValue,
+    editTarget, finishTarget, setCount, setDistance, stepDistance, adjustMeters,
+    rememberDistance, slideMeters, finishSlide, changeView, chooseLane, setStart,
+    resetPlan, snapshot, loadLink, shareParams, save,
   };
 }

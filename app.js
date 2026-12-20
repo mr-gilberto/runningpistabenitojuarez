@@ -1,8 +1,8 @@
 import { createApp, computed, nextTick, onMounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
-import { formatMeters, formatTime, formatTrackDistance, mod } from './core.js';
+import { formatMeters, formatSeconds, formatTime, formatTrackDistance } from './core.js';
 import { TRACES, DEFAULT_CORNER, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint } from './map.js';
 import { renderTrackMap, renderPreviewPosition } from './map-view.js';
-import { finishLocation, trackMark, walkInstruction } from './map-presentation.js';
+import { finishCue, walkInstruction } from './map-presentation.js';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
 import { usePlanner } from './planner.js';
 
@@ -38,15 +38,15 @@ function setup() {
   }
 
   const planner = usePlanner(window, notify);
-  const { state, prefs, session, km, length, anchors, validRoute, setStart, save } = planner;
+  const { state, prefs, session, km, paces, length, anchors, validRoute, setStart, save } = planner;
   const shareUrl = ref('');
   async function share() {
     const url = new URL(location.href);
-    url.hash = new URLSearchParams({ session: JSON.stringify(planner.snapshot()) });
+    url.hash = planner.shareParams();
     try {
       await navigator.clipboard.writeText(url.href);
       shareUrl.value = '';
-      notify('Enlace copiado. Incluye el recorrido y el ritmo.');
+      notify(paces.value ? 'Enlace a la tabla de ritmos copiado.' : 'Enlace copiado. Incluye el recorrido y el ritmo.');
     } catch {
       shareUrl.value = url.href;
       await nextTick();
@@ -58,9 +58,33 @@ function setup() {
   const selection = ref(0); // Zero shows all repetitions.
   const selected = computed(() => (selection.value || session.value.rows.length) - 1);
   const current = computed(() => session.value.rows[selected.value]);
-  const relative = station => mod(station - state.plan.start, length.value);
-  const arrival = computed(() => finishLocation(relative(session.value.rows.at(-1).finish), length.value));
-  const zone = computed(() => describeTrackPoint(state.plan.lane, session.value.rows.at(-1).finish, length.value, anchors.value));
+  const overview = computed(() => !km.value && !selection.value && session.value.rows.length > 1);
+  const locate = station => describeTrackPoint(state.plan.lane, station, length.value, anchors.value);
+  const startZone = computed(() => locate(overview.value ? state.plan.start : current.value.start));
+  const finishZone = computed(() => locate(current.value.finish));
+  const routeTitle = computed(() => {
+    const distance = overview.value ? session.value.workDistance : current.value.distance;
+    const seconds = overview.value ? session.value.targetSeconds : current.value.seconds;
+    return formatMeters(distance) + ' m' + (planner.validTime.value ? ' en ' + formatTime(seconds) : '');
+  });
+  const routeCue = computed(() => {
+    const distance = current.value.distance;
+    if (overview.value) return session.value.rows.length + ' repeticiones de ' + formatMeters(distance) + ' m. Elige una para ver su recorrido.';
+    return finishCue(distance, length.value);
+  });
+  function laneBreakdown(distance, meters) {
+    return distance < meters ? 'Faltan ' + formatMeters(meters - distance) + '\u00a0m'
+      : formatTrackDistance(distance, meters).replace(/ completas?$/, '').replace(/ m$/, '\u00a0m');
+  }
+  function showSplits() {
+    $('splits-title').focus({ preventScroll: true });
+    $('splits-title').scrollIntoView({ block: 'start' });
+  }
+  function backToTraining() {
+    $('training-title').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  const nextRun = computed(() => session.value.rows[selection.value]);
   const activePoint = ref('');
   const expanded = ref(false);
   const mapAction = ref(null);
@@ -69,7 +93,7 @@ function setup() {
   let drag = null;
 
   function drawMap() {
-    if (!$('track-map')?.clientWidth) return;
+    if (paces.value || !$('track-map')?.clientWidth) return;
     if (!km.value && !validRoute.value) {
       $('point-detail').hidden = true;
       return;
@@ -79,12 +103,12 @@ function setup() {
       view: km.value ? 'km' : 'distance', filter: km.value ? 'finishes' : 'both',
       activePoint: activePoint.value, previewDistance: progress.value, previewMax: prefs.value.kilometers,
       previewActive: playing.value || progress.value > 0, showTicks: prefs.value.showTicks,
-      overview: !km.value && !selection.value && session.value.rows.length > 1,
+      overview: overview.value, validTime: planner.validTime.value,
     });
   }
 
   function resetPlan() {
-    chooseRun(0);
+    chooseRun(1);
     planner.resetPlan();
   }
 
@@ -163,18 +187,19 @@ function setup() {
   }
 
   watch(progress, distance => {
-    if (distance === 0 && !km.value) return;
+    if (paces.value || (distance === 0 && !km.value)) return;
     renderPreviewPosition({ plan: state.plan, session: session.value, calibration: state.calibration, distance, calculator: !km.value });
   }, { flush: 'post' });
-  watch([km, length, validRoute, () => prefs.value.distance, () => prefs.value.distanceCount,
-    () => prefs.value.optimize, () => prefs.value.walkLimit, () => prefs.value.kilometers, anchors], () => {
+  watch([paces, km, length, validRoute, () => prefs.value.distance, () => prefs.value.distanceCount,
+    () => prefs.value.optimize, planner.walkMode, () => prefs.value.walkLimit, () => prefs.value.kilometers, anchors], () => {
     resetPlayback();
     activePoint.value = '';
-    selection.value = prefs.value.optimize ? 1 : 0;
+    selection.value = !km.value && prefs.value.distanceCount > 1 ? 1 : 0;
     mapAction.value = null;
   }, { immediate: true });
-  watch([session, selection, activePoint, playing, km, validRoute, () => prefs.value.showTicks,
+  watch([session, anchors, selection, activePoint, playing, km, paces, planner.validTime, validRoute, () => prefs.value.showTicks,
     () => prefs.value.kilometers], drawMap, { flush: 'post' });
+  watch(paces, () => { if (expanded.value) toggleExpanded(); });
   watch(state, () => { shareUrl.value = ''; });
 
   function startCalibration() {
@@ -319,8 +344,8 @@ function setup() {
   });
 
   return {
-    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatTime,
-    formatTrackDistance, relative, trackMark, walkInstruction, selection, current, chooseRun, choosePoint, arrival, zone,
+    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatSeconds, formatTime,
+    laneBreakdown, backToTraining, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
     startCalibration, resetCalibration,
   };

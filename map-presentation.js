@@ -1,4 +1,4 @@
-import { formatMeters } from './core.js';
+import { formatMeters, formatTime, formatTrackDistance, mod } from './core.js';
 
 export function runDistanceText(meters) {
   return formatMeters(meters) + (meters === 1 ? ' m corrido' : ' m corridos');
@@ -6,7 +6,7 @@ export function runDistanceText(meters) {
 
 export function completedLaps(row, perRun = false) {
   if (row.laps < 2) return '';
-  return row.laps + (perRun ? ' vueltas por serie' : ' vueltas completas');
+  return row.laps + (perRun ? ' vueltas por repetición' : ' vueltas completas');
 }
 
 export function runBreakdown(row, length) {
@@ -29,12 +29,36 @@ export function finishLocation(offset, length) {
 export function runStopLabel(stop, offset, row, oneRun = false) {
   const start = stop.kind === 'start';
   const numbers = start ? stop.starts : stop.finishes;
-  const name = start ? 'Salida' : 'Llegada';
+  const name = start ? 'Salida' : 'Meta';
   const shared = numbers.length > 1;
-  const title = shared ? numbers.length + ' ' + name.toLowerCase() + 's' : oneRun ? name : name + ' ' + numbers[0];
+  const title = shared ? numbers.length + ' ' + name.toLowerCase() + 's' : oneRun ? name : name + ' de la repetición ' + numbers[0];
   const detail = start ? trackMark(offset) : shared ? formatMeters(row.distance) + ' m cada una' : runDistanceText(row.distance);
   const laps = start ? '' : completedLaps(row, shared);
   return { title, lines: laps ? [detail, laps] : [detail] };
+}
+
+// The map shows a single repetition by default. Only the overview needs numbers.
+export function checkpointLabel(stop, row, overview, validTime, compact = false) {
+  const start = stop.kind === 'start';
+  const numbers = start ? stop.starts : stop.finishes;
+  const title = start ? 'Salida' : 'Meta';
+  const number = numbers.includes(row.index + 1) ? row.index + 1 : numbers[0];
+  const group = numbers.length > 1 ? numbers.length + ' reps.' : 'Rep. ' + number;
+  const suffix = overview ? ' · ' + group : '';
+  const distance = formatMeters(row.distance) + ' m';
+  const target = validTime ? (compact ? '' : distance + ' · ') + formatTime(row.seconds) : distance;
+  return { title: title + suffix, lines: start ? [] : [target] };
+}
+
+export function finishCue(distance, length) {
+  const remainder = mod(distance, length);
+  const laps = Math.floor(distance / length);
+  if (!laps) return 'Termina ' + formatMeters(length - distance) + ' m antes de completar la vuelta.';
+  if (!remainder) return formatTrackDistance(distance, length) + '. Termina donde saliste.';
+  if (remainder > length / 2) {
+    return formatTrackDistance(distance, length) + '. Detente ' + formatMeters(length - remainder) + ' m antes de volver a tu salida.';
+  }
+  return 'Da ' + (laps === 1 ? '1 vuelta' : laps + ' vueltas') + ' y corre ' + formatMeters(remainder) + ' m más.';
 }
 
 export function walkInstruction(row) {

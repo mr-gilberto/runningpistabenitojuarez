@@ -4,19 +4,27 @@
 
 ## Leer los parciales
 
-En **Calculadora**, elige el carril, la distancia por repetición y el ritmo. Una **repetición** es el intervalo completo de entrenamiento. Una **vuelta** es un circuito del carril elegido. El resumen muestra la distancia y el tiempo de carrera de todas las repeticiones, además del tiempo objetivo de una vuelta completa a ese ritmo.
+En **Calculadora**, elige el carril, la distancia por repetición y el ritmo. Una **repetición** es el intervalo completo de entrenamiento. Una **vuelta** es un circuito del carril elegido. El resumen muestra la distancia y el tiempo de carrera de todas las repeticiones, además del tiempo objetivo por vuelta. Si la repetición es más corta que una vuelta, muestra el tiempo para llegar a la meta.
 
-En un navegador nuevo se abre el ejemplo de **1,000 m a 3:30 min/km** en el carril interior. **Restablecer** recupera el ejemplo y conserva las referencias físicas de la pista.
+En un navegador nuevo se abre el ejemplo de **2 × 1,000 m a 3:30 min/km** en el carril interior. Son 7 minutos de carrera en total. **Restablecer** recupera el ejemplo y conserva las referencias físicas de la pista.
 
-| Paso | Tramo | Parcial | Acumulado |
+Para correr 1,000 m necesitas dos vueltas completas y un tramo final que cambia con el carril. Ese tramo mide 300 m en el interior, 286 m en el medio y 272 m en el exterior. Los botones de los tres carriles muestran la comparación antes de elegir.
+
+En el interior, estos son los pasos de cada repetición.
+
+| Distancia | Tramo | Parcial | Cronómetro |
 | --- | --- | --- | --- |
-| 350 m | 350 m | 1:13.5 | 1:13.5 |
-| 700 m | 350 m | 1:13.5 | 2:27 |
-| 1,000 m | 300 m | 1:03 | 3:30 |
+| 350 m | 350 m | 1:13.5 (73.5 s) | 1:13.5 |
+| 700 m | 350 m | 1:13.5 (73.5 s) | 2:27 |
+| 1,000 m | 300 m | 1:03 (63 s) | 3:30 |
 
-**Parcial** indica cuánto debe durar ese tramo. **Acumulado** es lo que debes ver en el cronómetro al pasar por esa distancia. Reinicia el cronómetro al comenzar cada repetición. Los tiempos se calculan con la precisión original y se redondean a décimas al mostrarlos. Si el intervalo mide menos de una vuelta, la tabla solo muestra ese tramo.
+**Parcial** indica cuánto debe durar ese tramo. **Cronómetro** es lo que debes ver en el cronómetro al pasar por esa distancia. Reinicia el cronómetro al comenzar cada repetición. Los tiempos se calculan con la precisión original y se redondean a décimas al mostrarlos. Si el intervalo mide menos de una vuelta, la tabla señala cada 100 m y el tramo final. Hasta 100 m muestra solo el tiempo de meta.
 
 **Por kilómetro** usa el mismo ritmo para una carrera continua. La tabla se calcula desde la salida hasta el final de la distancia elegida.
+
+**Ritmos** ofrece dos tablas de referencia de Quiero Run según tu marca de 10 km, de 40 o de 52–53 minutos. Cada una conserva los tiempos, los ritmos y las zonas de frecuencia cardiaca de su ficha. Consultarla deja intactos tus datos de la calculadora. Al compartir desde esta pestaña, el enlace lleva solo la referencia elegida.
+
+En celular, **Parciales** junto al objetivo lleva a la tabla. El resumen permanece visible al desplazarte y **Editar** regresa a los controles.
 
 El botón de luna o sol cambia entre tema claro y oscuro. Se usa el tema del sistema hasta tu primera elección. La preferencia se guarda solo en ese navegador y queda fuera del enlace compartido.
 
@@ -34,24 +42,26 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 
 ## Configurar el entrenamiento
 
-- Ajusta **Repeticiones** entre 1 y 50 con los botones, el deslizador o el teclado. Al cambiar la distancia o el carril se conserva el número de repeticiones.
-- En **Distancia por rep.**, escribe de 1 a 10,000 m con un decimal. Las flechas ajustan 1 m y con Shift ajustan 10 m. El deslizador suma o resta hasta 100 m y vuelve al centro al soltarlo.
-- Los atajos incluyen 100, 200, 300, 400, 600, 800 y 1,000 m. La flecha circular elige la longitud del carril actual. Las tres longitudes medidas son 350 m en el interior, 357 m en el medio y 364 m en el exterior.
-- En **Ritmo por km**, escribe `5:30` o `530` para indicar cinco minutos y medio. También puedes escribir los segundos en **Tiempo por rep.** para obtener el ritmo. El último dato editado se mantiene al cambiar los metros.
+- Ajusta **Repeticiones** entre 1 y 50 con los botones o el teclado. En pantallas grandes también hay deslizadores. Al cambiar la distancia o el carril se conserva el número de repeticiones.
+- En **Metros por repetición**, usa − y + para ajustar de 50 en 50 m o escribe de 1 a 10,000 m con hasta un decimal. Las flechas ajustan 1 m y con Shift ajustan 10 m. El deslizador suma o resta hasta 100 m y vuelve al centro al soltarlo.
+- **Atajos** permite cambiar las distancias disponibles entre Base, 10K, 21K y 42K. La elección solo cambia los botones. Cada grupo incluye una vuelta del carril seleccionado. Las longitudes medidas son 350 m en el interior, 357 m en el medio y 364 m en el exterior.
+- En **Ritmo objetivo**, escribe `5:30` o `530` para indicar cinco minutos y medio. También puedes escribir los segundos en **Tiempo por repetición** para obtener el ritmo. El último dato editado se mantiene al cambiar los metros.
 - **Animar recorrido** o **Animar todo** mueve al corredor por las repeticiones. Puedes pausar, continuar o volver a animar. Cambiar metros, cantidad, carril o salida reinicia la simulación. La carrera siempre va en sentido antihorario.
 - **Compartir** copia el enlace del entrenamiento, con el ritmo, el carril, la salida y las referencias. Las sesiones antiguas conservan sus datos originales.
 
 Por ejemplo, 200 m en 40 s equivalen a 3:20 min/km. Cuatro repeticiones suman 2:40 de carrera. A 5:30 min/km, los mismos 200 m toman 66 s.
 
-### Optimizar las salidas
+### Optimizar la ruta
 
-Con dos o más repeticiones, activa **Optimizar salidas**. El recorrido empieza a contar cuando ya estás en tu salida y empiezas a correr. Solo puede añadir caminatas entre repeticiones. Una sola repetición no incluye caminata y el recorrido termina en la última llegada.
+Al iniciar, cada repetición empieza en la meta anterior. Con dos o más repeticiones puedes activar **Optimizar ruta**. Elige cómo caminar entre repeticiones.
 
-Entre repeticiones, la calculadora elige la salida más cercana a tu llegada. Compara tu salida inicial con la posición que resulta de girarla 180° alrededor del centro de la pista. Si arrastras al corredor, ambas posiciones cambian juntas. En caso de empate, se prefiere tu salida inicial. Puedes avanzar o retroceder a pie. Siempre corres en sentido antihorario.
+- **Ir a la salida más cercana** compara tu salida inicial con el punto opuesto de la pista. Elige la caminata más corta, hacia adelante o hacia atrás. En caso de empate prefiere la salida inicial.
+- **Volver a la salida inicial** busca el camino más corto para repetir el mismo recorrido.
+- **Caminar solo hacia adelante** usa la primera de las dos referencias que encuentres en el sentido de carrera.
 
-En **Opciones del mapa** puedes ajustar **Máximo a pie entre repeticiones**. El valor inicial es de 65 m. Cuando el ajuste supera ese máximo, sigues desde tu llegada y la siguiente repetición se calcula desde ahí.
+**Máximo por descanso** empieza en 65 m. Si una caminata supera el límite, sales desde la meta anterior y la app recalcula las siguientes repeticiones. Puedes aceptar el límite sugerido. Las caminatas solo se cuentan entre repeticiones. La carrera siempre sigue el sentido antihorario.
 
-Ejemplos con la salida original y el carril medio de 357 m.
+Ejemplos con la salida más cercana, el límite de 65 m y el carril medio de 357 m.
 
 | Carrera | Caminata entre repeticiones | Distancia total |
 | --- | --- | --- |
@@ -65,7 +75,7 @@ En el carril interior de 350 m, **3 × 1,000 m** con optimización incluye dos c
 
 Si sales de la esquina superior izquierda del mismo carril y corres 200 m, retrocedes 25 m para empezar la segunda repetición en la esquina inferior derecha. Si mueves la salida a una curva, la segunda empieza en la curva contraria. Las distancias se cuentan desde el corredor. Si calibraste el carril con varias mediciones, la calculadora usa esas medidas para convertir la posición en metros.
 
-El mapa solo señala las salidas y llegadas que usas. La línea amarilla punteada indica la caminata hacia la salida de la repetición seleccionada. **Animar todo** sigue las repeticiones en orden. Las caminatas se suman al trayecto total y se excluyen del tiempo y los metros de carrera. Desactiva **Optimizar salidas** para recuperar el recorrido continuo.
+El mapa solo señala las salidas y llegadas que usas. La línea amarilla punteada indica la caminata hacia la salida de la repetición seleccionada. **Animar todo** sigue las repeticiones en orden. Las caminatas se suman al trayecto total y se excluyen del tiempo y los metros de carrera. Desactiva **Optimizar ruta** para recuperar el recorrido continuo.
 
 ## Mapa interactivo
 
@@ -73,11 +83,11 @@ El plano toma como referencia la [vista satelital del Deportivo Benito Juárez](
 
 El rectángulo de juego mide aproximadamente 90.4 × 59.7 m dentro de la superficie azul de 94 × 63 m. La cancha queda unos 1.1 m al sur del centro de la pista. Las cuatro cubiertas del lado derecho, la cubierta curva al sur, las bancas y las porterías ayudan a ubicar la salida y la meta. Se omiten los árboles para mantener los bordes visibles.
 
-La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. Usa **Salida**, junto a **Carril**, para elegir cualquiera de las cuatro esquinas. La elección se conserva al cambiar de carril. **Inicio habitual** recupera la esquina superior izquierda.
+La salida predeterminada está en la esquina superior izquierda, donde se unen la recta y la curva. El corredor verde marca la salida y la bandera naranja indica la meta y su tiempo objetivo. **Inicio habitual** recupera la esquina superior izquierda.
 
 Arrastra la etiqueta del corredor o su punto sobre la pista para mover la salida. También admite flechas de teclado, Shift para pasos de 10 m, Home para el punto 0 calibrado y End para el final de esa vuelta.
 
-Cuando hay varias repeticiones, las flechas y el selector bajo el mapa permiten consultar la salida, la llegada y la caminata de cada una. **Todas las repeticiones** muestra el conjunto. Selecciona un círculo para ver su detalle. Si varias repeticiones coinciden, el selector permite abrir cualquiera de ellas. Tanto las posiciones como las marcas opcionales cada 50 m se cuentan desde la salida inicial en sentido antihorario.
+Cuando hay varias repeticiones, las flechas y el selector sobre el mapa permiten consultar la salida, la llegada y la caminata de cada una. **Todas las repeticiones** muestra el conjunto. Selecciona un círculo para ver su detalle. Si varias repeticiones coinciden, el selector permite abrir cualquiera de ellas. Tanto las posiciones como las marcas opcionales cada 50 m se cuentan desde la salida inicial en sentido antihorario.
 
 **Opciones del mapa** reúne las marcas cada 50 m, el regreso al inicio habitual y la calibración física. La ampliación conserva el tamaño de los círculos y recuadra la pista.
 
@@ -93,7 +103,7 @@ Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kil
 
 La app usa una separación básica de modelo, vista y modelo de vista.
 
-- `core.js`, `map.js` y `playback.js` calculan sesiones, parciales, posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos.
+- `core.js`, `map.js` y `playback.js` calculan sesiones, parciales, posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
 - `index.html` y `styles.css` definen la vista y los temas. `map-presentation.js` y `map-view.js` distribuyen y dibujan las referencias del SVG.
 - `vendor/` incluye la distribución de navegador de Vue 3.5.48. `fonts/` incluye Inter y Barlow Condensed. Las licencias se distribuyen junto a los archivos.
@@ -150,4 +160,4 @@ La revisión de interfaz en Chrome usó contextos aislados para conservar los da
 
 La matriz de cálculo contrasta 3,240 sesiones con una fórmula acumulada independiente: tres carriles, ambos sentidos, tres recuperaciones, salidas desplazadas, doce distancias y cinco objetivos por ritmo o segundos. El tiempo total suma solo el esfuerzo de las series; no incluye descansos ni el regreso a la salida. Las pruebas de persistencia comprueban que un fallo de almacenamiento conserva el enlace compartido y que los ajustes inactivos no se pierden al guardar.
 
-Las pruebas de repeticiones comprueban N × distancia, las posiciones de cada inicio y llegada en los tres carriles y la conservación de N al cambiar metros. Las pruebas de optimización verifican ambas referencias, los empates y las salidas desplazadas. Un cálculo independiente en decímetros revisa 535,500 repeticiones al combinar todas las posiciones posibles de cada carril con 50 repeticiones. Las pruebas de animación comprueban las transiciones entre caminata y carrera, las pausas y la parada exacta en la meta.
+Las pruebas de repeticiones comprueban N × distancia, las posiciones de cada inicio y llegada en los tres carriles y la conservación de N al cambiar metros. Las pruebas de optimización verifican las tres estrategias, el límite de cada caminata, ambas referencias, los empates y las salidas desplazadas. Un cálculo independiente en decímetros revisa 535,500 repeticiones al combinar todas las posiciones posibles de cada carril con 50 repeticiones. Las pruebas de animación comprueban las transiciones entre caminata y carrera, las pausas y la parada exacta en la meta.

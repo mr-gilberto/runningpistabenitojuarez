@@ -1,6 +1,13 @@
-import { DEFAULT_WALK_LIMIT, validateTarget } from './core.js';
+import { DEFAULT_WALK_LIMIT, MAX_WALK_LIMIT, WALK_MODES, validateTarget } from './core.js';
 
-export const QUICK_DISTANCES = [100, 200, 300, 400, 600, 800, 1000];
+// The shortcuts change only the buttons, never the session.
+export const DISTANCE_GROUPS = [
+  { name: 'Base', meters: [100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000] },
+  { name: '10K', meters: [100, 150, 200, 300, 400, 500, 800, 1000, 1200, 2000, 2500] },
+  { name: '21K', meters: [100, 200, 300, 400, 500, 800, 1000, 1200, 1600, 2000, 3000] },
+  { name: '42K', meters: [100, 200, 400, 500, 800, 1000, 1200, 1600, 2000, 3000, 4000] },
+];
+const QUICK_DISTANCES = new Set(DISTANCE_GROUPS.flatMap(group => group.meters));
 
 const validDistance = value => typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 10000;
 
@@ -14,12 +21,15 @@ export function readPreferences(raw, fallbackDistance = 100) {
   }
   return {
     distance,
+    ...(DISTANCE_GROUPS.some(group => group.name === data.shortcuts) && { shortcuts: data.shortcuts }),
     optimize: data.optimize === true,
-    walkLimit: Number.isInteger(data.walkLimit) && data.walkLimit >= 0 && data.walkLimit <= 91 ? data.walkLimit : DEFAULT_WALK_LIMIT,
+    walkLimit: Number.isInteger(data.walkLimit) && data.walkLimit >= 0 && data.walkLimit <= MAX_WALK_LIMIT ? data.walkLimit : DEFAULT_WALK_LIMIT,
+    ...(WALK_MODES.includes(data.walkMode) && { walkMode: data.walkMode }),
     ...(lookup && { lookup }),
     distanceCount: Number.isInteger(data.distanceCount) && data.distanceCount >= 1 && data.distanceCount <= 50 ? data.distanceCount : 1,
-    view: data.view === 'one' ? 'all' : ['distance', 'all', 'km'].includes(data.view) ? data.view : 'all',
-    customDistances: [...new Set([distance, ...recent].filter(value => validDistance(value) && !QUICK_DISTANCES.includes(value)))].slice(0, 3),
+    view: data.view === 'one' ? 'all' : ['distance', 'all', 'km', 'paces'].includes(data.view) ? data.view : 'all',
+    ...(data.paceTable === 1 && { paceTable: 1 }),
+    customDistances: [...new Set([distance, ...recent].filter(value => validDistance(value) && !QUICK_DISTANCES.has(value)))].slice(0, 3),
     showTicks: typeof data.showTicks === 'boolean' ? data.showTicks : true,
     markerFilter: ['finishes', 'starts', 'both'].includes(data.markerFilter) ? data.markerFilter : 'finishes',
     kilometers: [1000, 2000, 3000, 5000, 10000].includes(data.kilometers) ? data.kilometers : 5000,

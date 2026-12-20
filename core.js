@@ -1,5 +1,7 @@
 export const LAP_LENGTHS = [350, 357, 364];
 export const DEFAULT_WALK_LIMIT = 65;
+export const WALK_MODES = ['nearest', 'origin', 'forward'];
+export const MAX_WALK_LIMIT = Math.max(...LAP_LENGTHS);
 export const DEFAULT_PLAN = {
   lane: 1,
   start: 0,
@@ -83,7 +85,7 @@ export function buildSession(raw) {
   return calculateSession(validatePlan(raw));
 }
 
-function calculateSession(plan, { oppositeOffset, walkLimit = 0 } = {}) {
+function calculateSession(plan, { oppositeOffset, walkLimit = 0, walkMode } = {}) {
   const length = LAP_LENGTHS[plan.lane];
   const pace = plan.target.mode === 'pace' ? parsePace(plan.target.pace) : null;
   const rows = [];
@@ -94,7 +96,9 @@ function calculateSession(plan, { oppositeOffset, walkLimit = 0 } = {}) {
   plan.blocks.forEach((block, blockIndex) => {
     for (let repetition = 0; repetition < block.count; repetition++) {
       // The athlete is already at the first start. Only connect consecutive runs.
-      const approach = rows.length && walkLimit ? walkingOffset(origin - plan.start, length, walkLimit, oppositeOffset) : 0;
+      const requestedWalk = rows.length && walkMode
+        ? walkingOffset(origin - plan.start, length, walkMode, oppositeOffset) : 0;
+      const approach = Math.abs(requestedWalk) <= walkLimit + 1e-8 ? requestedWalk : 0;
       const walkDistance = Math.abs(approach);
       const start = approach ? mod(origin + approach, length) : origin;
       if (approach && rows.length) rows.at(-1).next = start;
@@ -104,7 +108,7 @@ function calculateSession(plan, { oppositeOffset, walkLimit = 0 } = {}) {
       const seconds = pace === null ? plan.target.seconds : block.distance * pace / 1000;
       rows.push({
         index: rows.length, blockIndex, distance: block.distance, start, finish, next,
-        origin, walkDistance, walkDirection: Math.sign(approach), travelBefore: travel,
+        origin, requestedWalk, walkDistance, walkDirection: Math.sign(approach), travelBefore: travel,
         laps: Math.floor(block.distance / length), remainder: mod(block.distance, length),
         seconds, pace: seconds * 1000 / block.distance,
       });
@@ -144,17 +148,21 @@ export function nearestFinishReference(distance, length, oppositeOffset = length
   return { opposite, delta: Math.abs(delta) < 1e-8 ? 0 : delta };
 }
 
-function walkingOffset(distance, length, limit, oppositeOffset) {
+function walkingOffset(distance, length, mode, oppositeOffset = length / 2) {
   // Shift the start by the opposite of the signed gap. The run stays counterclockwise.
-  const { delta } = nearestFinishReference(distance, length, oppositeOffset);
-  return delta && Math.abs(delta) <= limit + 1e-8 ? -delta : 0;
+  if (mode === 'origin') return signedGap(-distance, length);
+  if (mode === 'forward') return Math.min(mod(-distance, length), mod(oppositeOffset - distance, length));
+  return -nearestFinishReference(distance, length, oppositeOffset).delta || 0;
 }
 
-export function buildDistanceSession(plan, distance, count, optimize = false, { walkLimit = DEFAULT_WALK_LIMIT, oppositeOffset } = {}) {
+export function buildDistanceSession(plan, distance, count, optimize = false, {
+  walkLimit = DEFAULT_WALK_LIMIT, walkMode = 'nearest', oppositeOffset,
+} = {}) {
   const validated = validatePlan({ ...plan, direction: DEFAULT_PLAN.direction, blocks: [{ count, distance }], recovery: { mode: 'stay', distance: plan.recovery.distance } });
   const length = LAP_LENGTHS[validated.lane];
-  const limit = optimize ? numberIn(walkLimit, 0, 91, 'Elige un máximo de caminata entre 0 y 91 m.') : 0;
-  const session = calculateSession(validated, { oppositeOffset, walkLimit: limit });
+  if (optimize && !WALK_MODES.includes(walkMode)) throw new Error('Elige una opción de caminata.');
+  const limit = optimize ? numberIn(walkLimit, 0, MAX_WALK_LIMIT, 'Revisa el límite de caminata.') : 0;
+  const session = calculateSession(validated, { oppositeOffset, walkLimit: limit, walkMode: optimize ? walkMode : null });
   const reference = nearestFinishReference(session.rows.at(-1).finish - validated.start, length, oppositeOffset);
   return { ...session, reference };
 }
@@ -175,6 +183,7 @@ export function lapSplits({ distance, seconds }, length) {
 
 const formatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
 export const formatMeters = value => formatter.format(Math.abs(value) < 1e-8 ? 0 : value);
+export const formatSeconds = seconds => formatter.format(Math.round(seconds * 10) / 10);
 export function formatTrackDistance(distance, length) {
   const laps = Math.floor(distance / length);
   const remainder = mod(distance, length);

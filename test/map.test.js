@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLAN, LAP_LENGTHS, buildSession, buildDistanceSession, kilometerStops, positionInLap, formatTrackDistance } from '../core.js';
 import { MAP_SCALE, TRACK_METERS, TRACK_SHAPE, TRACES, defaultAnchors, defaultCalibration, cornerStations, upgradeDefaultAnchors, upgradeOffsetStart, pointAtFraction, pointAtDistance, describeTrackPoint, mirroredStartOffset, routePath } from '../map.js';
-import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation } from '../map-presentation.js';
+import { groupSessionStops, sessionMarkerStops, seriesColorToken, groupKilometerStops, layoutStart, layoutLabels, markerNumber, runStopLabel, runDistanceText, runBreakdown, finishLocation, checkpointLabel, finishCue } from '../map-presentation.js';
 
 test('three 1,000 m repetitions show the full run on every finish, excluding the two walks', () => {
   const session = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, start: 77.9 }, 1000, 3, true);
@@ -17,11 +17,11 @@ test('three 1,000 m repetitions show the full run on every finish, excluding the
     assert.equal(runBreakdown(row, length), '2 vueltas de 350 m + 300 m');
     assert.equal(finishLocation(offset, length), 'Terminas 50 m antes de tu salida inicial');
     assert.deepEqual(runStopLabel(stop, offset, row), {
-      title: 'Llegada ' + (row.index + 1), lines: ['1,000 m corridos', '2 vueltas completas'],
+      title: 'Meta de la repetición ' + (row.index + 1), lines: ['1,000 m corridos', '2 vueltas completas'],
     });
   }
   const shared = sessionMarkerStops(rows, 'both', 1).find(item => item.kind === 'finish');
-  assert.deepEqual(runStopLabel(shared, 300, rows[0]), { title: '3 llegadas', lines: ['1,000 m cada una', '2 vueltas por serie'] });
+  assert.deepEqual(runStopLabel(shared, 300, rows[0]), { title: '3 metas', lines: ['1,000 m cada una', '2 vueltas por repetición'] });
 });
 
 test('lane, initial position and intervening walks change the location but keep the full distance', () => {
@@ -46,7 +46,7 @@ test('short, exact and fractional runs never use the track remainder as the dist
   ]) {
     const { rows, length } = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0 }, distance, 1);
     const stop = sessionMarkerStops(rows, 'both', 0).find(item => item.kind === 'finish');
-    assert.deepEqual(runStopLabel(stop, stop.station, rows[0], true), { title: 'Llegada', lines });
+    assert.deepEqual(runStopLabel(stop, stop.station, rows[0], true), { title: 'Meta', lines });
     assert.equal(runBreakdown(rows[0], length), breakdown);
   }
 });
@@ -426,4 +426,23 @@ test('labels fit mobile and desktop maps without covering other labels or the dr
       labels.slice(index + 1).forEach(other => assert.ok(!overlaps(label, other), 'overlap at width ' + width));
     });
   }
+});
+
+test('a finish identifies the target time and uses repetition numbers only on the overview', () => {
+  const { rows } = buildDistanceSession({ ...DEFAULT_PLAN, lane: 0, target: { mode: 'pace', pace: '3:30' } }, 1000, 2, true);
+  const start = { kind: 'start', starts: [1] };
+  const finish = { kind: 'finish', finishes: [1] };
+  assert.deepEqual(checkpointLabel(start, rows[0], false, true), { title: 'Salida', lines: [] });
+  assert.deepEqual(checkpointLabel(finish, rows[0], false, true), { title: 'Meta', lines: ['1,000 m · 3:30'] });
+  assert.deepEqual(checkpointLabel(finish, rows[0], false, true, true), { title: 'Meta', lines: ['3:30'] });
+  assert.deepEqual(checkpointLabel(finish, rows[0], false, false, true), { title: 'Meta', lines: ['1,000 m'] });
+  assert.equal(checkpointLabel(finish, rows[0], true, true).title, 'Meta · Rep. 1');
+  assert.equal(checkpointLabel({ ...finish, finishes: [1, 2] }, rows[1], true, true).title, 'Meta · 2 reps.');
+});
+
+test('cues explain the last stretch relative to the start of that repeat', () => {
+  assert.equal(finishCue(1000, 350), '2 vueltas + 300 m. Detente 50 m antes de volver a tu salida.');
+  assert.equal(finishCue(400, 357), 'Da 1 vuelta y corre 43 m más.');
+  assert.equal(finishCue(728, 364), '2 vueltas completas. Termina donde saliste.');
+  assert.equal(finishCue(349.9, 350), 'Termina 0.1 m antes de completar la vuelta.');
 });

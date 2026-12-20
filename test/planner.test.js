@@ -18,7 +18,10 @@ test('a new browser opens the worked example and an existing plan keeps its inpu
   const fresh = usePlanner(browser(), assert.fail);
   assert.equal(fresh.length.value, 350);
   assert.equal(fresh.lapSeconds.value, 73.5);
-  assert.equal(fresh.totalMeters.value, 1000);
+  assert.equal(fresh.draft.count, 2);
+  assert.equal(fresh.totalMeters.value, 2000);
+  assert.equal(fresh.totalSeconds.value, 420);
+  assert.equal(fresh.splits.value.at(-1).elapsed, 210);
   const old = { version: 1, plan: DEFAULT_PLAN, preferences: { distance: 200, distanceCount: 4 } };
   const saved = usePlanner(browser(JSON.stringify(old)), assert.fail);
   assert.equal(saved.length.value, 357);
@@ -75,11 +78,124 @@ test('an unfinished input hides the old times without corrupting the saved targe
   app.setDistance(800);
   const restored = usePlanner(runtime, assert.fail);
   assert.equal(restored.paceValue.value, '5:30');
-  assert.equal(restored.totalSeconds.value, 264);
+  assert.equal(restored.totalSeconds.value, 528);
   restored.setDistance(800.11);
   assert.equal(restored.validRoute.value, false);
   restored.setDistance(800.1);
   assert.equal(restored.validRoute.value, true);
   restored.setCount(0);
   assert.equal(restored.validTime.value, false);
+});
+
+test('new and reset sessions default to two repeats, saved and shared counts take precedence', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.setCount(1);
+  assert.equal(usePlanner(runtime, assert.fail).draft.count, 1);
+  const copy = usePlanner(browser(null, '#' + app.shareParams()), () => {});
+  assert.equal(copy.draft.count, 1);
+  app.resetPlan();
+  assert.equal(app.draft.count, 2);
+  assert.equal(app.prefs.value.optimize, false);
+});
+
+test('shortcut groups change only the distance buttons and include the selected lane', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.setDistance(513.4);
+  app.setCount(4);
+  app.editTarget('seconds', '150');
+  for (const [i, key] of ['Base', '10K', '21K', '42K'].entries()) {
+    app.prefs.value.shortcuts = key;
+    app.chooseLane(i % 3);
+    assert.equal(app.shortcuts.value.name, key);
+    assert.equal(new Set(app.presets.value).size, 12);
+    assert.ok(app.presets.value.includes([2000, 150, 3000, 4000][i]));
+    assert.ok(app.presets.value.includes(app.length.value));
+    assert.equal(app.row.value.distance, 513.4);
+    assert.equal(app.totalSeconds.value, 600);
+  }
+  assert.equal(usePlanner(runtime, assert.fail).shortcuts.value.name, '42K');
+});
+
+test('distance buttons preserve tenths and clamp to the input bounds', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.setDistance(100.1);
+  app.adjustMeters(50);
+  assert.equal(app.draft.distance, 150.1);
+  app.adjustMeters(-50);
+  assert.equal(app.draft.distance, 100.1);
+  app.setDistance(25);
+  app.adjustMeters(-50);
+  assert.equal(app.draft.distance, 1);
+  app.setDistance(9995);
+  app.adjustMeters(50);
+  assert.equal(app.draft.distance, 10000);
+});
+
+test('short repeats show the goal, intermediate 100 m passes and the last partial stretch', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.setDistance(200);
+  app.editTarget('seconds', '40');
+  app.finishTarget();
+  assert.equal(app.shortRun.value, true);
+  assert.equal(app.paceValue.value, '3:20');
+  assert.deepEqual(app.splits.value.map(s => [s.at, s.elapsed]), [[100, 20], [200, 40]]);
+  app.setDistance(150);
+  assert.deepEqual(app.splits.value.map(s => s.meters), [100, 50]);
+  app.setDistance(60);
+  assert.deepEqual(app.splits.value.map(s => s.at), [60]);
+  app.setDistance(350);
+  assert.equal(app.shortRun.value, false);
+  assert.deepEqual(app.splits.value.map(s => s.at), [350]);
+  app.chooseLane(1);
+  assert.equal(app.shortRun.value, true);
+  assert.deepEqual(app.splits.value.map(s => s.at), [100, 200, 300, 350]);
+});
+
+test('the walking prompt offers the smallest whole-meter cap and saves the strategy', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.setDistance(400);
+  app.chooseLane(1);
+  app.setWalkMode('forward');
+  assert.equal(app.blockedWalk.value, undefined);
+  app.prefs.value.optimize = true;
+  assert.equal(app.blockedWalk.value.index, 1);
+  assert.equal(app.requiredLimit.value, 136);
+  assert.equal(app.session.value.walk, null);
+  app.allowWalk();
+  assert.equal(app.blockedWalk.value, undefined);
+  assert.equal(app.session.value.walk.distance, 135.5);
+  const shared = usePlanner(browser(null, '#' + app.shareParams()), () => {});
+  assert.equal(shared.walkMode.value, 'forward');
+  assert.equal(shared.walkLimit.value, 136);
+  assert.equal(shared.session.value.rows[1].walkDirection, 1);
+  shared.setWalkMode('nearest');
+  assert.equal(shared.walkLimit.value, 90);
+  assert.equal(shared.session.value.rows[1].walkDirection, -1);
+  shared.prefs.value.optimize = false;
+  assert.equal(shared.session.value.walk, null);
+});
+
+test('table links share only the 10K reference and preserve the recipient’s workout', () => {
+  const app = usePlanner(browser(), assert.fail);
+  const before = app.session.value;
+  app.changeView('paces');
+  assert.equal(String(app.shareParams()), 'ritmos=52-53');
+  assert.equal(app.table.value.intervals.length, 10);
+  assert.deepEqual(app.table.value.zones.map(z => z.fc), [4, 3, 2]);
+  assert.deepEqual(app.table.value.intervals[1], { distance: 300, seconds: 74, pace: '4:06' });
+  app.selectTable(1);
+  assert.equal(String(app.shareParams()), 'ritmos=40');
+  assert.deepEqual(app.table.value.intervals[7], { distance: 1200, seconds: 263, pace: '3:39–3:44' });
+  assert.deepEqual(app.table.value.zones.map(z => z.fc), [4, 3, 3]);
+  const recipient = browser(JSON.stringify({ version: 1, plan: DEFAULT_PLAN, preferences: { distance: 825, distanceCount: 7 } }), '#' + app.shareParams());
+  const copy = usePlanner(recipient, assert.fail);
+  assert.equal(copy.paces.value, true);
+  assert.equal(copy.table.value.time, '40 min');
+  copy.changeView('all');
+  assert.equal(copy.draft.distance, 825);
+  assert.equal(copy.draft.count, 7);
+  app.changeView('all');
+  assert.deepEqual(app.session.value, before);
 });
