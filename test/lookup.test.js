@@ -29,8 +29,21 @@ test('pace stays fixed when meters change and accepts numeric phone keyboards', 
   assert.equal(lookupTarget('seconds', '40.5').seconds, 40.5);
 });
 
+test('clock and seconds inputs distinguish compact minutes from total seconds', () => {
+  for (const [input, expected] of [['5:', 300], ['5:3', 303], ['530', 330], ['90', 90],
+    ['130', 90], ['1030', 630], ['113,5', 73.5], ['60000', 36000]]) {
+    const target = lookupTarget('clock', input);
+    assert.equal(target.mode, 'seconds');
+    assert.equal(target.seconds, expected);
+  }
+  assert.equal(lookupTarget('seconds', '530').seconds, 530);
+  assert.equal(lookupTarget('pace', '5:').pace, '5:00');
+  assert.equal(lookupTarget('pace', '5:3').pace, '5:03');
+  for (const input of ['0:', '5:60', '60001', '5::', '1e2']) assert.throws(() => lookupTarget('clock', input));
+});
+
 test('invalid lookups fail without invalidating the route or the previous workout', () => {
-  for (const entry of ['', '0', '5:60', '460', '0:00', '5:3', 'abc']) assert.throws(() => lookupTarget('pace', entry));
+  for (const entry of ['', '0', '5:60', '460', '0:00', '5::3', 'abc']) assert.throws(() => lookupTarget('pace', entry));
   for (const entry of ['', '0', '-1', 'NaN', '36001']) assert.throws(() => lookupTarget('seconds', entry));
   const restored = readPreferences({ distance: 250, optimize: true, lookup: { mode: 'pace', pace: '5:99' } });
   assert.equal(restored.distance, 250);

@@ -1,4 +1,4 @@
-import { createApp, computed, nextTick, onMounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
+import { createApp, computed, nextTick, onMounted, onUnmounted, ref, watch } from './vendor/vue.esm-browser.prod.js';
 import { formatMeters, formatDuration, formatTime, formatTrackDistance } from './core.js';
 import { TRACES, DEFAULT_CORNER, defaultAnchors, validateAnchors, nearestFraction, distanceAtFraction, describeTrackPoint, initialFromRunStart } from './map.js';
 import { renderTrackMap, renderPreviewPosition } from './map-view.js';
@@ -25,6 +25,46 @@ function useTheme() {
   return { theme, setTheme };
 }
 
+function useStepButtons(props) {
+  let repeatTimer;
+  let repeated = false;
+  function stopAdjustment() {
+    clearTimeout(repeatTimer);
+  }
+  function startAdjustment(event, change) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    stopAdjustment();
+    repeated = false;
+    const button = event.currentTarget;
+    button.setPointerCapture(event.pointerId);
+    const start = performance.now();
+    function repeat() {
+      if (!button.isConnected || button.disabled || !button.hasPointerCapture(event.pointerId)) return;
+      repeated = true;
+      props.adjust(props.field.id, change);
+      repeatTimer = setTimeout(repeat, performance.now() - start > 1400 ? 70 : 150);
+    }
+    repeatTimer = setTimeout(repeat, 400);
+  }
+  function clickAdjustment(event, change) {
+    // A held pointer also fires click on release. Keyboard activation has detail zero.
+    if (!repeated || !event.detail) props.adjust(props.field.id, change);
+  }
+  function stopWhenHidden() {
+    if (document.hidden) stopAdjustment();
+  }
+  onMounted(() => {
+    window.addEventListener('blur', stopAdjustment);
+    document.addEventListener('visibilitychange', stopWhenHidden);
+  });
+  onUnmounted(() => {
+    stopAdjustment();
+    window.removeEventListener('blur', stopAdjustment);
+    document.removeEventListener('visibilitychange', stopWhenHidden);
+  });
+  return { startAdjustment, stopAdjustment, clickAdjustment };
+}
+
 function setup() {
   const message = ref('');
   let noticeTimer;
@@ -36,30 +76,6 @@ function setup() {
 
   const planner = usePlanner(window, notify);
   const { state, prefs, session, km, paces, calculator, onTrack, length, anchors, validRoute, setStart, save } = planner;
-  let repeatTimer;
-  let repeated = false;
-  function stopAdjustment() {
-    clearTimeout(repeatTimer);
-  }
-  function startAdjustment(event, id, change) {
-    if (event.button !== 0 || !event.isPrimary) return;
-    stopAdjustment();
-    repeated = false;
-    const button = event.currentTarget;
-    button.setPointerCapture(event.pointerId);
-    const start = performance.now();
-    function repeat() {
-      if (!button.isConnected || button.disabled || !button.hasPointerCapture(event.pointerId)) return;
-      repeated = true;
-      planner.adjustCalculation(id, change);
-      repeatTimer = setTimeout(repeat, performance.now() - start > 1400 ? 70 : 150);
-    }
-    repeatTimer = setTimeout(repeat, 400);
-  }
-  function clickAdjustment(event, id, change) {
-    // A held pointer also fires click on release. Keyboard activation has detail zero.
-    if (!repeated || !event.detail) planner.adjustCalculation(id, change);
-  }
   const shareUrl = ref('');
   async function share() {
     const url = new URL(location.href);
@@ -449,8 +465,7 @@ function setup() {
         if (expanded.value) toggleExpanded();
       }
     });
-    window.addEventListener('blur', stopAdjustment);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAdjustment(); finishDrag(null, true); pause(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { finishDrag(null, true); pause(); } });
     window.addEventListener('storage', event => {
       if (event.key === favoritesKey || event.key === null) planner.refreshFavorites();
     });
@@ -466,7 +481,6 @@ function setup() {
 
   return {
     ...planner, ...useTheme(), resetPlan, message, shareUrl, share, moveStart, DEFAULT_CORNER, formatMeters, formatDuration, formatTime,
-    startAdjustment, stopAdjustment, clickAdjustment,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
     laneBreakdown, backToTraining, showSplits, walkInstruction, overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
     expanded, toggleExpanded, progress, previewTime, nextPass, playing, limit, playLabel, togglePlayback, seek, mapAction, anchorDistance,
@@ -474,4 +488,6 @@ function setup() {
   };
 }
 
-createApp({ setup }).mount('#app');
+createApp({ setup }).component('step-buttons', {
+  template: '#step-buttons', props: ['field', 'adjust'], setup: useStepButtons,
+}).mount('#app');

@@ -1,6 +1,6 @@
 import { LAP_LENGTHS, formatMeters, formatDuration, formatTime, parsePace, validateTarget } from './core.js';
 import { readPreferences } from './preferences.js';
-import { calculatePace } from './pace-calculator.js';
+import { calculatePace, paceResult } from './pace-calculator.js';
 
 const LIMIT = 8;
 const EDIT_PAUSE = 2500;
@@ -59,7 +59,8 @@ export const sameWorkout = (a, b) => workoutKey(a) === workoutKey(b);
 export function describeWorkout(entry) {
   if (entry.view === 'pace') return {
     entry, title: entry.distance + ' km', details: 'Calculadora de pace',
-    target: entry.pace + '/km', equivalent: entry.time + ' en total',
+    target: (entry.mode === 'pace' ? paceResult(entry) : entry.pace) + '/km',
+    equivalent: (entry.mode === 'time' ? paceResult(entry) : entry.time) + ' en total',
   };
   const { lookup, distance, distanceCount, kilometers, view, lane, start, optimize, walkMode, walkLimit } = entry;
   const pace = lookup.mode === 'pace' ? parsePace(lookup.pace) : lookup.seconds * 1000 / distance;

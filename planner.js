@@ -1,11 +1,18 @@
 import { computed, reactive, ref } from './vendor/vue.esm-browser.prod.js';
-import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, formatTime, lapSplits, lookupTarget, mod } from './core.js';
+import { DEFAULT_PLAN, DEFAULT_WALK_LIMIT, LAP_LENGTHS, buildDistanceSession, formatTime, lapSplits, lookupTarget, mod, stepTarget } from './core.js';
 import { cornerStations, defaultCalibration, mirroredStartOffset } from './map.js';
 import { PACE_TABLES } from './pace-tables.js';
-import { calculatePace, paceClock, paceFields, paceFieldError, stepPaceField } from './pace-calculator.js';
+import { calculatePace, paceClock, paceFields, paceFieldError, paceResult, stepPaceField } from './pace-calculator.js';
 import { readPreferences, DISTANCE_GROUPS } from './preferences.js';
 import { loadFavorites, persistFavorites, persistSession, readPackage, storageKey } from './persistence.js';
 import { describeWorkout, recentWorkouts, sameWorkout, workout, workoutKey } from './recent-workouts.js';
+
+function adjustments([small, large], canStep) {
+  return [large, small, small, large].map((step, index) => {
+    const change = index < 2 ? -step.amount : step.amount;
+    return { change, label: step.label, disabled: !canStep(change) };
+  });
+}
 
 function example() {
   return {
@@ -18,7 +25,9 @@ function example() {
 export function usePlanner(browser, notify) {
   const state = reactive({});
   /* The form keeps the incomplete draft; the map keeps the last valid value. */
-  const draft = reactive({ count: '', distance: '', editing: '', value: '', error: '' });
+  const draft = reactive({ count: '', distance: '', editing: '', value: '', error: '', showError: false });
+  const timeFormat = ref('clock');
+  const targetError = computed(() => draft.showError ? draft.error : '');
   const meterOffset = ref(0);
   let slideOrigin;
   const prefs = computed(() => state.preferences);
@@ -33,14 +42,10 @@ export function usePlanner(browser, notify) {
     if (!form) return [];
     return paceFields.map(field => {
       const result = field.id === form.mode;
-      const value = result ? calculation.value?.entry[field.id] ?? '' : form[field.id];
+      const value = result ? paceResult(calculation.value?.entry) : form[field.id];
       const unit = field.id === 'time' && !/^\d+:\d\d:/.test(value) ? 'min:seg' : field.unit;
-      const [small, large] = field.steps;
-      const adjustments = result ? [] : [large, small, small, large].map((step, index) => {
-        const change = index < 2 ? -step.amount : step.amount;
-        return { change, label: step.label, disabled: stepPaceField(field.id, value, change) === null };
-      });
-      return { ...field, result, value, unit, adjustments, error: result ? '' : paceFieldError(field.id, value) };
+      const buttons = result ? [] : adjustments(field.steps, change => stepPaceField(field.id, value, change) !== null);
+      return { ...field, result, value, unit, adjustments: buttons, error: result ? '' : paceFieldError(field.id, value) };
     }).sort((a, b) => Number(a.result) - Number(b.result));
   });
   const calculationHint = computed(() => {
@@ -110,8 +115,25 @@ export function usePlanner(browser, notify) {
     const { target } = session.value.plan;
     return target.mode === 'seconds' ? target.seconds : distanceValid.value ? +row.value.seconds.toFixed(3) : '';
   });
-  const repetitionTime = computed(() => draft.editing !== 'seconds' && secondsValue.value >= 60
-    ? paceClock(secondsValue.value) : secondsValue.value);
+  const repetitionTime = computed(() => {
+    const seconds = secondsValue.value;
+    if (draft.editing === 'seconds' || seconds === '') return seconds;
+    const displayed = session.value.plan.target.mode === 'pace' && seconds >= 1 ? Math.round(seconds) : seconds;
+    return timeFormat.value === 'clock' ? paceClock(displayed) : displayed;
+  });
+  const targetFields = computed(() => {
+    const fields = [
+      { id: 'pace', label: 'Ritmo objetivo', unit: 'min/km', value: paceValue.value, example: '5:00' },
+    ];
+    if (!km.value) fields.push({
+      id: 'seconds', label: 'Tiempo por repetición', value: repetitionTime.value,
+      unit: timeFormat.value === 'clock' ? 'min:seg' : 's', example: timeFormat.value === 'clock' ? '1:30' : '90',
+    });
+    return fields.map(field => {
+      const { steps } = paceFields.find(item => item.id === (field.id === 'pace' ? 'pace' : 'time'));
+      return { ...field, steps, adjustments: adjustments(steps, change => nextTarget(field.id, change) !== null) };
+    });
+  });
 
   function restore(data) {
     Object.assign(state, data);
@@ -315,14 +337,39 @@ export function usePlanner(browser, notify) {
   }
 
   function editTarget(mode, value) {
-    draft.editing = mode;
+    draft.editing = mode === 'clock' ? 'seconds' : mode;
     draft.value = value;
+    draft.showError = false;
     try {
       prefs.value.lookup = lookupTarget(mode, value);
       draft.error = '';
       save('draft');
     } catch {
-      draft.error = mode === 'pace' ? 'Escribe el ritmo como 5:30 o 530.' : 'Escribe el tiempo en minutos y segundos o solo en segundos. Por ejemplo, 1:30 o 90.';
+      draft.error = mode === 'pace' ? 'Usa un ritmo de 0:01 a 99:59.'
+        : mode === 'clock' ? 'Usa 1:30 o 130. Los segundos van de 00 a 59.'
+        : 'Escribe entre 0.1 y 36,000 segundos.';
+    }
+  }
+
+  function nextTarget(id, change) {
+    if (!km.value && !distanceValid.value && session.value.plan.target.mode !== id) return null;
+    return stepTarget(id, row.value[id], change);
+  }
+
+  function adjustTarget(id, change) {
+    const target = nextTarget(id, change);
+    if (!target) return;
+    prefs.value.lookup = target;
+    Object.assign(draft, { editing: '', error: '' });
+    save();
+  }
+
+  function setTimeFormat(format) {
+    if (format === timeFormat.value) return;
+    timeFormat.value = format;
+    if (draft.editing === 'seconds') {
+      if (draft.error) editTarget(format, draft.value);
+      finishTarget();
     }
   }
 
@@ -388,6 +435,7 @@ export function usePlanner(browser, notify) {
   function finishTarget() {
     // Keep a pointer action stable: inserting an error before mouseup can move
     // the button away from the pointer and swallow the user's click.
+    draft.showError = !!draft.error;
     if (!draft.error && draft.editing) {
       draft.editing = '';
       save();
@@ -404,7 +452,8 @@ export function usePlanner(browser, notify) {
     walkMode, walkMax, walkLimit, blockedWalk, requiredLimit, setWalkMode, limitWalk, allowWalk,
     session, row, countValid, distanceValid, validRoute, validTime, shortRun, splitLength,
     runMeters, totalMeters, totalSeconds, lapSeconds, splits, paceValue, secondsValue,
-    editTarget, finishTarget, setCount, setDistance, stepDistance, adjustMeters,
+    targetFields, targetError, timeFormat, setTimeFormat, editTarget, finishTarget, adjustTarget,
+    setCount, setDistance, stepDistance, adjustMeters,
     rememberDistance, slideMeters, finishSlide, changeView, chooseLane, setStart,
     resetPlan, snapshot, loadLink, shareParams, save,
     favorites, currentFavorite, isFavorite, toggleFavorite, refreshFavorites,

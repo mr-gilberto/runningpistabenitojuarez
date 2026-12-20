@@ -170,7 +170,7 @@ test('an unfinished input hides the old times without corrupting the saved targe
   const runtime = browser();
   const app = usePlanner(runtime, assert.fail);
   app.editTarget('pace', '5:30');
-  app.editTarget('pace', '5:');
+  app.editTarget('pace', '');
   assert.equal(app.validTime.value, false);
   assert.equal(app.splits.value.length, 0);
   app.setDistance(800);
@@ -183,6 +183,76 @@ test('an unfinished input hides the old times without corrupting the saved targe
   assert.equal(restored.validRoute.value, true);
   restored.setCount(0);
   assert.equal(restored.validTime.value, false);
+});
+
+test('training clocks normalize on blur, switch units and keep the last adjusted target fixed', () => {
+  const runtime = browser();
+  const app = usePlanner(runtime, assert.fail);
+  app.editTarget('clock', '5:');
+  assert.equal(app.repetitionTime.value, '5:');
+  assert.equal(app.validTime.value, true);
+  app.finishTarget();
+  assert.equal(app.repetitionTime.value, '5:00');
+  app.setTimeFormat('seconds');
+  assert.equal(app.repetitionTime.value, 300);
+  app.adjustTarget('seconds', -1);
+  app.setTimeFormat('clock');
+  assert.equal(app.repetitionTime.value, '4:59');
+  app.setDistance(500);
+  assert.equal(app.paceValue.value, '9:58');
+  app.adjustTarget('pace', 10);
+  app.setDistance(1000);
+  assert.equal(app.repetitionTime.value, '10:08');
+  assert.equal(usePlanner(runtime, assert.fail).paceValue.value, '10:08');
+  app.changeView('km');
+  assert.deepEqual(app.targetFields.value.map(field => field.id), ['pace']);
+});
+
+test('a clock error waits until blur and the seconds selector can recover the same digits', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.editTarget('clock', '180');
+  assert.equal(app.targetError.value, '');
+  app.finishTarget();
+  assert.ok(app.targetError.value);
+  app.setTimeFormat('seconds');
+  assert.equal(app.targetError.value, '');
+  assert.equal(app.repetitionTime.value, 180);
+  app.setTimeFormat('clock');
+  assert.equal(app.repetitionTime.value, '3:00');
+});
+
+test('training adjustments use whole seconds and stop at target limits', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.setDistance(350);
+  assert.equal(app.repetitionTime.value, '1:14');
+  assert.equal(app.row.value.seconds, 73.5);
+  app.adjustTarget('seconds', 1);
+  assert.equal(app.secondsValue.value, 75);
+  for (const [id, value, change] of [['seconds', '1', -1], ['seconds', '36000', 1],
+    ['pace', '0:01', -1], ['pace', '99:59', 1]]) {
+    app.editTarget(id, value);
+    app.finishTarget();
+    const field = app.targetFields.value.find(item => item.id === id);
+    assert.ok(field.adjustments.find(step => step.change === change).disabled);
+    const before = app.prefs.value.lookup;
+    app.adjustTarget(id, change);
+    assert.equal(app.prefs.value.lookup, before);
+  }
+});
+
+test('pace rounds the result for display and keeps exact time when switching fields', () => {
+  const app = usePlanner(browser(), assert.fail);
+  app.changeView('pace');
+  app.setCalculationField('distance', '2');
+  app.setCalculationField('time', '539');
+  const result = () => app.calculatorFields.value.find(field => field.result).value;
+  assert.equal(result(), '2:50');
+  assert.equal(app.calculation.value.pace, 169.5);
+  app.setCalculationField('mode', 'time');
+  assert.equal(result(), '5:39');
+  app.adjustCalculation('pace', 1);
+  assert.equal(app.paceForm.value.pace, '2:51');
+  assert.equal(result(), '5:42');
 });
 
 test('new and reset sessions default to two repeats, saved and shared counts take precedence', () => {

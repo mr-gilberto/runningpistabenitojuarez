@@ -26,6 +26,8 @@ En **Pace**, elige el dato que buscas y completa los otros dos. La distancia se 
 
 Los botones **−** y **+** ajustan la distancia en pasos de 100 m o 1 km, el tiempo en pasos de 1 s o 1 min y el pace en pasos de 1 o 10 s por kilómetro. Mantén pulsado un botón para repetir el ajuste. Con el teclado, usa las flechas arriba y abajo para el paso corto o combínalas con Mayús para el paso largo.
 
+La calculadora muestra los resultados de tiempo y ritmo al segundo más cercano. Por ejemplo, 2 km en 5:39 dan 2:50 min/km en pantalla. El cálculo conserva los 169.5 s por kilómetro para que recuperes 5:39 al cambiar el dato que buscas.
+
 **Calcular pace** en Entrenamiento carga la distancia y el tiempo de una repetición. En la vista por kilómetro carga el recorrido completo. El cálculo deja intacto el entrenamiento. Al abrir la pestaña **Pace** recuperas tu último cálculo. Al compartirlo, el enlace incluye únicamente los datos de la calculadora.
 
 ### Otras vistas
@@ -68,7 +70,8 @@ Usa un servidor HTTP: los módulos JavaScript no se cargan correctamente al abri
 - Ajusta **Repeticiones** entre 1 y 50 con los botones o el teclado. En pantallas grandes también hay deslizadores. Al cambiar la distancia o el carril se conserva el número de repeticiones.
 - En **Metros por repetición**, usa − y + para ajustar de 50 en 50 m o escribe de 1 a 10,000 m con hasta un decimal. Las flechas ajustan 1 m y con Shift ajustan 10 m. El deslizador suma o resta hasta 100 m y vuelve al centro al soltarlo.
 - **Atajos** permite cambiar las distancias disponibles entre Base, 10K, 21K y 42K. La elección solo cambia los botones. Cada grupo incluye una vuelta del carril seleccionado. Las longitudes medidas son 350 m en el interior, 357 m en el medio y 364 m en el exterior.
-- En **Ritmo objetivo**, escribe `5:30` o `530` para indicar cinco minutos y medio. En **Tiempo por repetición** puedes escribir `1:30` o `90`. Los tiempos de un minuto o más se muestran en minutos y segundos. El último dato editado se mantiene al cambiar los metros.
+- En **Ritmo objetivo** y **Tiempo por repetición**, toca **−** o **+** para ajustar un segundo. Los botones exteriores ajustan 10 s/km o un minuto por repetición. Mantén pulsado para repetir. Las flechas arriba y abajo también funcionan, con Mayús para el paso largo. El último dato editado se mantiene al cambiar los metros.
+- Puedes escribir `530` para obtener `5:30` o dejar `5:` para obtener `5:00`. En **Tiempo por repetición**, `90` y `130` equivalen a `1:30` en formato **min:seg**. Elige **Segundos** para introducir cantidades como `300` y obtener cinco minutos. Cambiar el formato conserva la duración.
 - **Animar recorrido** o **Animar todo** mueve al corredor por las repeticiones. Puedes pausar, continuar o volver a animar. Cambiar metros, cantidad, carril o salida reinicia la simulación. La carrera siempre va en sentido antihorario.
 - **Compartir** copia el enlace del entrenamiento, con el ritmo, el carril, la salida y las referencias. Las sesiones antiguas conservan sus datos originales.
 

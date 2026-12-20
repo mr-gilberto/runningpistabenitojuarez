@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { calculatePace, paceClock, stepPaceField } from '../pace-calculator.js';
 import { formatDuration, lookupTarget } from '../core.js';
 
-test('calculator steps preserve exact distance and clock fractions across boundaries', () => {
+test('calculator steps preserve exact distance and adjust clocks in whole seconds', () => {
   assert.equal(stepPaceField('distance', '21,0975', 0.1), '21.1975');
   assert.equal(stepPaceField('distance', '0.3', -0.1), '0.2');
-  assert.equal(stepPaceField('time', '59:59.125', 1), '1:00:00.125');
+  assert.equal(stepPaceField('time', '59:59.125', 1), '1:00:00');
+  assert.equal(stepPaceField('time', '5:', -1), '4:59');
+  assert.equal(stepPaceField('pace', '2:49.5', -1), '2:49');
   assert.equal(stepPaceField('time', '1:00:00', -60), '59:00');
   assert.equal(stepPaceField('pace', '500', -1), '4:59');
   assert.equal(stepPaceField('pace', '0:10', -10), null);

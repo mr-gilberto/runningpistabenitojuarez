@@ -18,6 +18,15 @@
 </head>
 <body>
   <noscript>Activa JavaScript para calcular los parciales y ver la pista.</noscript>
+  <template id="step-buttons">
+    <button v-for="step in field.adjustments" :key="step.change" :disabled="step.disabled"
+      :aria-label="(step.change < 0 ? 'Restar ' : 'Sumar ') + step.label + ' en ' + field.label"
+      @pointerdown="startAdjustment($event, step.change)" @lostpointercapture="stopAdjustment"
+      @pointerup="stopAdjustment" @pointercancel="stopAdjustment" @contextmenu.prevent
+      @click="clickAdjustment($event, step.change)">
+      <span aria-hidden="true">{{ step.change < 0 ? '−' : '+' }}</span>{{ step.label }}
+    </button>
+  </template>
   <div id="app" v-cloak>
     <svg class="visually-hidden" aria-hidden="true">
       <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z"/></symbol>
@@ -101,13 +110,7 @@
                   @keydown.down.prevent="adjustCalculation(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
                 <span>{{ field.unit }}</span>
               </span>
-              <button v-for="step in field.adjustments" :key="step.change" :disabled="step.disabled"
-                :aria-label="(step.change < 0 ? 'Restar ' : 'Sumar ') + step.label + ' en ' + field.label"
-                @pointerdown="startAdjustment($event, field.id, step.change)" @lostpointercapture="stopAdjustment"
-                @pointerup="stopAdjustment" @pointercancel="stopAdjustment" @contextmenu.prevent
-                @click="clickAdjustment($event, field.id, step.change)">
-                <span aria-hidden="true">{{ step.change < 0 ? '−' : '+' }}</span>{{ step.label }}
-              </button>
+              <step-buttons v-if="!field.result" :field="field" :adjust="adjustCalculation"></step-buttons>
             </div>
             <template v-if="!field.result">
               <div v-if="field.id === 'distance'" class="race-distances" role="group" aria-label="Distancias frecuentes en km">
@@ -238,32 +241,37 @@
               <button v-for="d in custom" :key="d" @click="setDistance(d, 'preset')">{{ formatMeters(d) }} m</button>
             </div>
           </div>
-          <div class="pair pace" :id="km ? 'km-controls' : null">
+          <div class="targets" :id="km ? 'km-controls' : null">
             <label v-if="km">Distancia total
               <select id="km-distance" v-model.number="prefs.kilometers" @change="save('preset')">
                 <option v-for="n in [1,2,3,5,10]" :key="n" :value="n * 1000">{{ n }} km</option>
               </select>
             </label>
-            <label>Ritmo objetivo
-              <span class="unit-input">
-                <input id="lookup-pace" type="text" inputmode="decimal" maxlength="8" placeholder="5:00" autocomplete="off"
-                  :value="paceValue" @focus="$event.target.select()" @input="editTarget('pace', $event.target.value)" @blur="finishTarget" @keydown.enter="$event.target.blur()"
-                  :aria-invalid="!!draft.error && draft.editing === 'pace'" aria-describedby="lookup-hint lookup-error">
-                <span>min/km</span>
-              </span>
-            </label>
-            <svg v-if="!km" class="exchange" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-4-4m5 12H4l4 4"/></svg>
-            <label v-if="!km">Tiempo por repetición
-              <span class="unit-input">
-                <input id="lookup-seconds" type="text" inputmode="decimal" placeholder="1:30 o 90" autocomplete="off"
-                  :value="repetitionTime" @focus="$event.target.select()" @input="editTarget('seconds', $event.target.value)" @blur="finishTarget" @keydown.enter="$event.target.blur()"
-                  :aria-invalid="!!draft.error && draft.editing === 'seconds'" aria-describedby="lookup-hint lookup-error">
-                <span>{{ String(repetitionTime).includes(':') ? 'min' : 's' }}</span>
-              </span>
-            </label>
+            <div v-for="field in targetFields" :key="field.id" class="target">
+              <div class="target-heading">
+                <label :for="'lookup-' + field.id">{{ field.label }}</label>
+                <div v-if="field.id === 'seconds'" class="time-format" role="group" aria-label="Formato del tiempo por repetición">
+                  <button :aria-pressed="timeFormat === 'clock'" @click="setTimeFormat('clock')">min:seg</button>
+                  <button :aria-pressed="timeFormat === 'seconds'" @click="setTimeFormat('seconds')">Segundos</button>
+                </div>
+              </div>
+              <div class="pace-stepper">
+                <span class="unit-input">
+                  <input :id="'lookup-' + field.id" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
+                    :value="field.value" :placeholder="field.example" :class="{ long: String(field.value).length > 7 }"
+                    :aria-invalid="!!targetError && draft.editing === field.id" :aria-describedby="targetError && draft.editing === field.id ? 'lookup-error' : 'lookup-hint'"
+                    @focus="$event.target.select()" @input="editTarget(field.id === 'pace' ? 'pace' : timeFormat, $event.target.value)"
+                    @blur="finishTarget" @keydown.enter="$event.target.blur()"
+                    @keydown.up.prevent="adjustTarget(field.id, field.steps[$event.shiftKey ? 1 : 0].amount)"
+                    @keydown.down.prevent="adjustTarget(field.id, -field.steps[$event.shiftKey ? 1 : 0].amount)">
+                  <span>{{ field.unit }}</span>
+                </span>
+                <step-buttons :field="field" :adjust="adjustTarget"></step-buttons>
+              </div>
+            </div>
+            <p id="lookup-hint" v-show="!targetError">{{ !km && timeFormat === 'seconds' ? '90 s equivalen a 1:30.' : 'Escribe 530 para 5:30.' }} Mantén pulsado + o −.</p>
+            <p class="error" role="alert" id="lookup-error" v-show="targetError">{{ targetError }}</p>
           </div>
-          <span id="lookup-hint" class="visually-hidden">El último dato que edites se conserva al cambiar la distancia. Para el ritmo usa 5:30 o 530. Para el tiempo de repetición usa 1:30 o 90 segundos.</span>
-          <p class="error" role="alert" id="lookup-error" v-show="draft.error">{{ draft.error }}</p>
           <div class="optimization">
             <div class="training-tools">
               <button v-if="!km && prefs.distanceCount > 1 && validRoute" id="optimize" class="text-button" :aria-pressed="prefs.optimize" @click="prefs.optimize = !prefs.optimize; save()">

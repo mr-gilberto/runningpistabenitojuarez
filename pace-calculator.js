@@ -17,6 +17,7 @@ function readClock(text, hours) {
     text = (hh && hours ? hh + ':' : hh) + digits.slice(-4, -2) + ':' + digits.slice(-2);
   }
   if (!text.includes(':')) text = text.replace(/[.,]/, ':');
+  if (text.endsWith(':')) text += '00';
   const parts = /^(?:(\d{1,6}):)?(\d{1,6}):([0-5]\d(?:[.,]\d{1,3})?)$/.exec(text);
   if (!parts || (parts[1] && (!hours || +parts[2] >= 60))) return NaN;
   return +(parts[1] || 0) * 3600 + Number(parts[2]) * 60 + Number(parts[3].replace(',', '.'));
@@ -29,10 +30,20 @@ function readField(id, raw) {
 }
 
 export function stepPaceField(id, raw, change) {
-  const next = readField(id, raw) + change;
+  const current = readField(id, raw);
+  const next = (id === 'distance' ? current : Math.round(current)) + change;
   if (!(next > 0)) return null;
   const text = id === 'distance' ? String(+next.toFixed(4)) : paceClock(next, id === 'time');
   return readField(id, text) > 0 ? text : null;
+}
+
+// Keep the exact entry for links and for solving another field with the same inputs.
+export function paceResult(entry) {
+  if (!entry) return '';
+  const { mode } = entry;
+  if (mode === 'distance') return entry.distance;
+  const seconds = readField(mode, entry[mode]);
+  return paceClock(seconds < 1 ? seconds : Math.round(seconds), mode === 'time');
 }
 
 export function paceClock(seconds, hours = false) {

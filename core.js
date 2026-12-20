@@ -52,17 +52,26 @@ export function validateTarget(raw) {
 }
 
 export function lookupTarget(mode, value) {
-  if (mode === 'seconds') {
-    const text = String(value).trim().replace(',', '.');
-    const clock = /^(\d{1,3}):([0-5]\d(?:\.\d+)?)$/.exec(text);
-    const seconds = clock ? Number(clock[1]) * 60 + Number(clock[2]) : Number(text);
-    return validateTarget({ mode, seconds });
-  }
+  let text = String(value).trim().replace(',', '.');
+  // A clock is an input format only. Sessions always store repetition times in seconds.
   // Numeric phone keyboards often lack a colon. Accept 530 as well as 5:30.
-  let pace = String(value).trim().replace(/[.,]/, ':');
-  if (/^\d{3,4}$/.test(pace)) pace = pace.slice(0, -2) + ':' + pace.slice(-2);
-  else if (/^\d{1,2}$/.test(pace)) pace += ':00';
+  if (mode === 'clock' || mode === 'pace') text = text.replace(/^(\d{1,3})(\d{2})(\.\d+)?$/, '$1:$2$3');
+  if (mode === 'pace') text = text.replace('.', ':');
+  text = text.replace(/^(\d+):(\d?)$/, (_, minutes, seconds) => minutes + ':' + seconds.padStart(2, '0'));
+  if (mode === 'seconds' || mode === 'clock') {
+    const clock = /^(\d{1,3}):([0-5]\d(?:\.\d+)?)$/.exec(text);
+    const seconds = clock ? Number(clock[1]) * 60 + Number(clock[2])
+      : /^(?:\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+    return validateTarget({ mode: 'seconds', seconds });
+  }
+  const pace = /^\d{1,2}$/.test(text) ? text + ':00' : text;
   return validateTarget({ mode, pace });
+}
+
+export function stepTarget(mode, current, change) {
+  const seconds = Math.round(current) + change;
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > (mode === 'pace' ? 5999 : 36000)) return null;
+  return validateTarget(mode === 'pace' ? { mode, pace: formatTime(seconds) } : { mode, seconds });
 }
 
 export function validatePlan(raw) {
