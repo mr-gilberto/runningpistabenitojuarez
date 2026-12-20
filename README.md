@@ -10,6 +10,12 @@ Toca **Ver salida y meta** y arrastra la etiqueta verde hasta el punto donde qui
 
 Para correr intervalos, toca **Series en metros**. El resumen indica los metros totales de carrera, las vueltas por repetición y la ubicación de la primera meta. **Ver salida y meta** abre la primera repetición. Usa las flechas del mapa para ver las siguientes.
 
+### Ingresar valores en el celular
+
+En **Entrenamiento**, **Por km** y **Pace**, toca un número editable para abrir el selector. En **Ruedas** puedes deslizar cada columna o tocar un número. En **Manual** escribe con el teclado. Por ejemplo, para un ritmo de 5:30 min/km escribe `530`.
+
+Puedes cambiar de modo antes de confirmar y ver el valor que se aplicará. **Aceptar** actualiza el cálculo y recuerda el modo elegido hasta que recargues la página. **Cancelar** descarta los cambios. En la calculadora, usa **Manual** para distancias desde 100 km, tiempos desde 100 horas o ritmos desde 100 min/km.
+
 ## Leer los parciales
 
 En **Series en metros**, elige el carril, la distancia por repetición y el ritmo. Una **repetición** es el intervalo completo de entrenamiento. Una **vuelta** es un circuito del carril elegido. El resumen muestra el ritmo, el tiempo por repetición y el tiempo por vuelta. Debajo aparecen la distancia total y el tiempo de carrera. Si la repetición es más corta que una vuelta, **≈** indica cuánto tardarías en completar la vuelta al mismo ritmo.
@@ -195,7 +201,7 @@ Ejemplo en carril medio, desde la referencia 0 y en sentido antihorario: los kil
 
 La app usa una separación básica de modelo, vista y modelo de vista.
 
-- `route-optimizer.js` compara patrones de caminata sin depender de Vue ni del navegador. `core.js` construye la sesión y calcula los parciales. `map.js` y `playback.js` calculan posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo.
+- `route-optimizer.js` compara patrones de caminata sin depender de Vue ni del navegador. `core.js` construye la sesión y calcula los parciales. `map.js` y `playback.js` calculan posiciones y progreso. `preferences.js` y `persistence.js` validan y conservan los datos. `pace-tables.js` contiene las referencias de ritmo. `pace-calculator.js` convierte distancia, tiempo y ritmo. `value-picker.js` convierte los valores entre las ruedas y la entrada manual.
 - `planner.js` expone el estado reactivo, las acciones y los valores calculados de Vue 3. `app.js` monta la vista y coordina las interacciones del navegador y el mapa.
 - `site-usage.js` conecta las vistas y acciones de la interfaz con Google Analytics 4 (GA4).
 - `recent-workouts.js` agrupa los cambios, valida el historial local y prepara los resúmenes de cada cálculo.

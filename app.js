@@ -4,6 +4,7 @@ import { TRACES, defaultAnchors, validateAnchors, nearestFraction, distanceAtFra
 import { renderTrackMap, renderPreviewPosition } from './map-view.js?v=time-units';
 import { finishCue, formatElapsed, walkInstruction } from './map-presentation.js?v=time-units';
 import { advancePlayback, advanceCalculatorPlayback, calculatorPosition } from './playback.js';
+import { pickerValue, pickerText, pickerColumns, wheelText, pickerHints } from './value-picker.js';
 import { usePlanner } from './planner.js?v=pace-tabs';
 import { favoritesKey } from './persistence.js?v=pace-tabs';
 import { useAnalytics } from './site-usage.js?v=ccb627e';
@@ -64,6 +65,106 @@ function useStepButtons(props) {
     document.removeEventListener('visibilitychange', stopWhenHidden);
   });
   return { startAdjustment, stopAdjustment, clickAdjustment };
+}
+
+function useNumberWheel(props, { emit }) {
+  const scroller = ref(null);
+  const selected = computed(() => Math.floor(props.column.part));
+  function choose(number) {
+    const { min, max } = props.column;
+    const index = Math.max(min, Math.min(max, number));
+    scroller.value.scrollTop = (index - min) * scroller.value.firstElementChild.offsetHeight;
+    if (selected.value !== index) emit('pick', index);
+  }
+  function onScroll() {
+    const el = scroller.value;
+    const { min, max } = props.column;
+    const index = Math.round(el.scrollTop / el.firstElementChild.offsetHeight) + min;
+    if (index !== selected.value && index >= min && index <= max) emit('pick', index);
+  }
+  function onKey(event) {
+    const { min, max } = props.column;
+    const steps = { ArrowUp: -1, ArrowDown: 1, PageUp: -10, PageDown: 10 };
+    if (event.key === 'Home') choose(min);
+    else if (event.key === 'End') choose(max);
+    else if (Object.hasOwn(steps, event.key)) choose(selected.value + steps[event.key]);
+    else return;
+    event.preventDefault();
+  }
+  function optionText(index) {
+    const { part, digits } = props.column;
+    return index === selected.value && !Number.isInteger(part) ? String(part) : String(index).padStart(digits, '0');
+  }
+  onMounted(() => nextTick(() => choose(selected.value)));
+  return { scroller, selected, choose, onScroll, onKey, optionText };
+}
+
+function useValuePicker(planner) {
+  const picker = ref(null);
+  const manual = ref(false);
+  let preferManual = false;
+  const text = ref('');
+  const columns = ref([]);
+  const value = computed(() => picker.value ? pickerValue(picker.value.kind, text.value) : NaN);
+  const preview = computed(() => value.value > 0 ? pickerText(picker.value.kind, value.value) : '');
+  const pickerUnit = computed(() => picker.value.kind === 'time'
+    ? (preview.value.split(':').length === 3 ? 'h:mm:ss' : 'min:seg') : picker.value.unit);
+  const canScroll = computed(() => pickerColumns(picker.value.kind, value.value)
+    .every(col => Math.floor(col.part) <= col.max));
+  const pickerHint = computed(() => {
+    if (!preview.value) return 'Revisa el valor. ' + pickerHints[picker.value.kind];
+    if (manual.value && !canScroll.value) return 'Para este valor, usa la entrada manual.';
+    return manual.value ? pickerHints[picker.value.kind] : 'Desliza o toca un número.';
+  });
+
+  function prepareWheels() {
+    columns.value = pickerColumns(picker.value.kind, value.value);
+  }
+  function pick(column, number) {
+    column.part = number;
+    text.value = wheelText(picker.value.kind, columns.value);
+  }
+  async function setManual(enabled) {
+    manual.value = enabled;
+    if (!enabled) {
+      prepareWheels();
+      if (!preview.value) text.value = wheelText(picker.value.kind, columns.value);
+    }
+    await nextTick();
+    if (enabled) {
+      $('picker-number').focus();
+      $('picker-number').select();
+    }
+  }
+  async function openPicker(kind, field) {
+    if (field.result) return;
+    picker.value = { kind, label: field.label, unit: field.unit, original: String(field.value) };
+    text.value = picker.value.original;
+    prepareWheels();
+    manual.value = preferManual || !canScroll.value || !(value.value > 0);
+    await nextTick();
+    $('value-dialog').showModal();
+    if (manual.value) {
+      $('picker-number').focus();
+      $('picker-number').select();
+    }
+  }
+  function acceptPicker() {
+    const { kind, original } = picker.value;
+    if (!preview.value) return;
+    if (canScroll.value) preferManual = manual.value;
+    if (pickerValue(kind, original) !== value.value) {
+      if (kind === 'count') planner.setCount(value.value);
+      else if (kind === 'meters') planner.setDistance(value.value, 'preset');
+      else if (['clock', 'seconds', 'rhythm'].includes(kind)) {
+        planner.editTarget(kind === 'rhythm' ? 'pace' : kind, preview.value);
+        planner.finishTarget();
+      } else planner.setCalculationField(kind, preview.value);
+    }
+    $('value-dialog').close();
+  }
+  return { picker, manual, pickerText: text, columns, preview, canScroll, pickerHint, pickerUnit,
+    pick, setManual, openPicker, acceptPicker };
 }
 
 function setup() {
@@ -501,7 +602,7 @@ function setup() {
     });
     document.addEventListener('keydown', event => {
       track.classList.remove('pointer-focus');
-      if ($('recent-dialog').open) return;
+      if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape') {
         finishDrag(null, true);
         mapAction.value = null;
@@ -524,7 +625,7 @@ function setup() {
   });
 
   return {
-    ...planner, ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatTime, formatElapsed,
+    ...planner, ...useValuePicker(planner), ...useTheme(), resetPlan, message, shareUrl, share, formatMeters, formatTime, formatElapsed,
     openRecent, useRecent, removeRecent, confirmingClear, savedItems, showFavorites, selectList, listMessage, changeFavorite, favorited,
     laneBreakdown, showFirstRun, backToTraining, showMap, showSplits, toggleRoute, showWalk, walkInstruction,
     overview, selection, current, nextRun, chooseRun, choosePoint, startZone, finishZone, routeTitle, routeCue,
@@ -533,6 +634,8 @@ function setup() {
   };
 }
 
-createApp({ setup }).component('step-buttons', {
+createApp({ setup }).component('number-wheel', {
+  template: '#number-wheel', props: ['column'], emits: ['pick'], setup: useNumberWheel,
+}).component('step-buttons', {
   template: '#step-buttons', props: ['field', 'adjust'], setup: useStepButtons,
 }).mount('#app');

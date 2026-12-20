@@ -23,7 +23,7 @@ function readClock(text, hours) {
   return +(parts[1] || 0) * 3600 + Number(parts[2]) * 60 + Number(parts[3].replace(',', '.'));
 }
 
-function readField(id, raw) {
+export function readField(id, raw) {
   const text = String(raw ?? '').trim();
   if (id !== 'distance') return readClock(text, id === 'time');
   return /^(?:\d{1,5}(?:[.,]\d{0,4})?|[.,]\d{1,4})$/.test(text) ? Number(text.replace(',', '.')) : NaN;
